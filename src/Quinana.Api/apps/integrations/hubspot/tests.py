@@ -502,6 +502,14 @@ class PerfilEnPropiedadesTests(Base):
         self.assertEqual(hs.contactos[cid]["intereses_de_viaje"], "playa")
         self.assertEqual(hs.contactos[cid]["phone"], "+1 415 555 0134")
 
+    def test_no_envia_intereses_que_no_existen_en_hubspot(self):
+        # «naturaleza» es una categoría del sitio sin opción en HubSpot: se omite y se envía el resto.
+        usuario = self.crear_viajero(email="ana.perez@example.com", intereses=["playa"])
+        usuario.perfil_viajero.intereses.add(Categoria.objects.get_or_create(slug="naturaleza", defaults={"nombre": "Naturaleza"})[0])
+        hs = FakeHubSpot()
+        cid = services.sincronizar_contacto(hs, self.crear_lead())
+        self.assertEqual(hs.contactos[cid]["intereses_de_viaje"], "playa")
+
     def test_cotizacion_sin_cuenta_no_envia_preferencias(self):
         hs = FakeHubSpot()
         cid = services.sincronizar_contacto(hs, self.crear_lead())

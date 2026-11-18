@@ -20,7 +20,7 @@ class Base(TestCase):
         cls.destino = Destination.objects.create(name="Galápagos perfil")
         cls.otro_destino = Destination.objects.create(name="Andes perfil")
         cls.categorias = {
-            slug: Categoria.objects.create(slug=slug, nombre=nombre)
+            slug: Categoria.objects.get_or_create(slug=slug, defaults={"nombre": nombre})[0]
             for slug, nombre in INTERESES_HUBSPOT.items()
         }
 

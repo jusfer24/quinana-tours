@@ -2,9 +2,11 @@
 
 Ejecutar con:  python manage.py cargar_catalogo
 
-Se puede correr varias veces: crea lo que falta y actualiza lo existente por título,
-sin duplicar. Sirve para que cada base local y el servidor del despliegue tengan el
-mismo catálogo que se ve en la página pública.
+Se puede correr varias veces sin duplicar: solo crea lo que falta. El catálogo se edita
+en el CRM, así que el comando no toca los tours que ya existen (se buscan por título) y a
+los destinos solo les completa los textos y la foto vacíos, y les asigna categoría a los
+tours de ejemplo que no tengan ninguna (ver tours/datos). Sirve para
+arrancar una base nueva, local o del despliegue, con el catálogo del sitio público.
 """
 
 from decimal import Decimal
@@ -12,16 +14,13 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from tours.models import INTERESES_HUBSPOT, Categoria, Destination, Tour
-
-# Las cuatro regiones de la página pública (sección "Destinos").
-DESTINOS = ["Galápagos", "Andes", "Amazonía", "Costa"]
+from tours.datos import DESTINOS, completar_categorias, completar_destinos, completar_iconos
+from tours.models import Categoria, Destination, Tour
 
 TOURS = [
     {
         "title": "Galápagos: crucero por las islas centrales",
         "destination": "Galápagos",
-        "categorias": ["crucero", "lujo", "aventura"],
         "duration_days": 5,
         "price_usd": "2890.00",
         "description": (
@@ -32,7 +31,6 @@ TOURS = [
     {
         "title": "Galápagos island hopping",
         "destination": "Galápagos",
-        "categorias": ["playa", "aventura"],
         "duration_days": 6,
         "price_usd": "2190.00",
         "description": (
@@ -43,7 +41,6 @@ TOURS = [
     {
         "title": "Laguna del Quilotoa y Cotopaxi",
         "destination": "Andes",
-        "categorias": ["aventura"],
         "duration_days": 3,
         "price_usd": "690.00",
         "description": (
@@ -54,7 +51,6 @@ TOURS = [
     {
         "title": "Avenida de los Volcanes y Baños",
         "destination": "Andes",
-        "categorias": ["aventura", "cultural"],
         "duration_days": 5,
         "price_usd": "1190.00",
         "description": (
@@ -65,7 +61,6 @@ TOURS = [
     {
         "title": "Quito colonial y Mitad del Mundo",
         "destination": "Andes",
-        "categorias": ["cultural"],
         "duration_days": 2,
         "price_usd": "390.00",
         "description": (
@@ -76,7 +71,6 @@ TOURS = [
     {
         "title": "Lodge en la Reserva Cuyabeno",
         "destination": "Amazonía",
-        "categorias": ["aventura", "cultural"],
         "duration_days": 4,
         "price_usd": "1150.00",
         "description": (
@@ -87,7 +81,6 @@ TOURS = [
     {
         "title": "Río Napo y selva de Tena",
         "destination": "Amazonía",
-        "categorias": ["aventura"],
         "duration_days": 4,
         "price_usd": "980.00",
         "description": (
@@ -98,7 +91,6 @@ TOURS = [
     {
         "title": "Puerto López e Isla de la Plata",
         "destination": "Costa",
-        "categorias": ["playa", "aventura"],
         "duration_days": 3,
         "price_usd": "590.00",
         "description": (
@@ -109,7 +101,6 @@ TOURS = [
     {
         "title": "Ruta del Spondylus: Montañita y Puerto López",
         "destination": "Costa",
-        "categorias": ["playa", "cultural"],
         "duration_days": 5,
         "price_usd": "890.00",
         "description": (
@@ -125,39 +116,25 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        destinos = {}
-        for name in DESTINOS:
-            destino = Destination.objects.filter(name__iexact=name).first()
-            if destino is None:
-                destino = Destination.objects.create(name=name)
-            destinos[name] = destino
+        completar_destinos(Destination, crear=True, con_fotos=True)
+        destinos = {d["name"]: Destination.objects.get(name__iexact=d["name"]) for d in DESTINOS}
 
-        # Etiquetas de interés: el slug es el mismo valor que la opción en HubSpot.
-        categorias = {}
-        for slug, nombre in INTERESES_HUBSPOT.items():
-            categoria, _ = Categoria.objects.update_or_create(slug=slug, defaults={"nombre": nombre})
-            categorias[slug] = categoria
-
-        creados = actualizados = 0
+        creados = 0
         for data in TOURS:
-            values = {**data, "destination": destinos[data["destination"]], "price_usd": Decimal(data["price_usd"])}
-            title = values.pop("title")
-            etiquetas = values.pop("categorias", [])
-            # full_clean aplica las mismas validaciones del modelo que el CRUD.
-            tour = Tour.objects.filter(title=title).first() or Tour(title=title)
-            created = tour.pk is None
-            for field, value in values.items():
-                setattr(tour, field, value)
+            if Tour.objects.filter(title=data["title"]).exists():
+                continue
+            tour = Tour(**{**data, "destination": destinos[data["destination"]], "price_usd": Decimal(data["price_usd"])})
+            # full_clean aplica las mismas validaciones del modelo que el CRM.
             tour.full_clean()
             tour.save()
-            # Las relaciones ManyToMany solo se pueden asignar cuando el tour ya tiene ID.
-            tour.categorias.set([categorias[slug] for slug in etiquetas])
-            creados += created
-            actualizados += not created
+            creados += 1
+
+        completar_categorias(Categoria, Tour)
+        completar_iconos(Categoria)
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Catálogo listo: {len(destinos)} destinos, {len(categorias)} categorías, "
-                f"{creados} tours creados, {actualizados} actualizados."
+                f"Catálogo listo: {len(destinos)} destinos, {creados} tours creados "
+                f"({len(TOURS) - creados} ya existían y no se tocaron)."
             )
         )

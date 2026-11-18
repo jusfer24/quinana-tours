@@ -19,7 +19,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
-from tours.models import LeadCotizacion
+from tours.models import INTERESES_HUBSPOT, LeadCotizacion
 
 from .exceptions import DatosInvalidosError
 
@@ -58,7 +58,9 @@ def propiedades_perfil(perfil):
         return {}
     props = {}
     # `intereses_de_viaje` es un checkbox múltiple: HubSpot espera los valores con ";".
-    intereses = list(perfil.intereses.values_list("slug", flat=True))
+    # Solo las categorías que existen como opción en HubSpot: las demás (p. ej. «naturaleza» o
+    # las creadas en el CRM) harían que HubSpot rechace el contacto entero.
+    intereses = [slug for slug in perfil.intereses.values_list("slug", flat=True) if slug in INTERESES_HUBSPOT]
     if intereses:
         props[PROP_INTERESES] = ";".join(sorted(intereses))
     if perfil.frecuencia_viaje:
