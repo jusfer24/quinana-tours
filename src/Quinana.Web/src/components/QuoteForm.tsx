@@ -7,6 +7,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+
+import { trackOrigin } from "../lib/attribution";
 import { z } from "zod";
 import { ApiError, post } from "../lib/api";
 import type { ui } from "../i18n/ui";
@@ -107,6 +109,9 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 				fecha: values.date,
 				mensaje: values.message,
 				website: values.website,
+				// De dónde llegó la visita (Instagram, un buscador, directo…). Django lo traduce
+				// a una etiqueta del CRM; ver src/lib/attribution.ts.
+				origen: trackOrigin(),
 			});
 			setSent({ name: values.name.split(" ")[0], email: values.email });
 			reset();

@@ -12,7 +12,7 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from tours.models import Destination, Tour
+from tours.models import INTERESES_HUBSPOT, Categoria, Destination, Tour
 
 # Las cuatro regiones de la página pública (sección "Destinos").
 DESTINOS = ["Galápagos", "Andes", "Amazonía", "Costa"]
@@ -21,6 +21,7 @@ TOURS = [
     {
         "title": "Galápagos: crucero por las islas centrales",
         "destination": "Galápagos",
+        "categorias": ["crucero", "lujo", "aventura"],
         "duration_days": 5,
         "price_usd": "2890.00",
         "description": (
@@ -31,6 +32,7 @@ TOURS = [
     {
         "title": "Galápagos island hopping",
         "destination": "Galápagos",
+        "categorias": ["playa", "aventura"],
         "duration_days": 6,
         "price_usd": "2190.00",
         "description": (
@@ -41,6 +43,7 @@ TOURS = [
     {
         "title": "Laguna del Quilotoa y Cotopaxi",
         "destination": "Andes",
+        "categorias": ["aventura"],
         "duration_days": 3,
         "price_usd": "690.00",
         "description": (
@@ -51,6 +54,7 @@ TOURS = [
     {
         "title": "Avenida de los Volcanes y Baños",
         "destination": "Andes",
+        "categorias": ["aventura", "cultural"],
         "duration_days": 5,
         "price_usd": "1190.00",
         "description": (
@@ -61,6 +65,7 @@ TOURS = [
     {
         "title": "Quito colonial y Mitad del Mundo",
         "destination": "Andes",
+        "categorias": ["cultural"],
         "duration_days": 2,
         "price_usd": "390.00",
         "description": (
@@ -71,6 +76,7 @@ TOURS = [
     {
         "title": "Lodge en la Reserva Cuyabeno",
         "destination": "Amazonía",
+        "categorias": ["aventura", "cultural"],
         "duration_days": 4,
         "price_usd": "1150.00",
         "description": (
@@ -81,6 +87,7 @@ TOURS = [
     {
         "title": "Río Napo y selva de Tena",
         "destination": "Amazonía",
+        "categorias": ["aventura"],
         "duration_days": 4,
         "price_usd": "980.00",
         "description": (
@@ -91,6 +98,7 @@ TOURS = [
     {
         "title": "Puerto López e Isla de la Plata",
         "destination": "Costa",
+        "categorias": ["playa", "aventura"],
         "duration_days": 3,
         "price_usd": "590.00",
         "description": (
@@ -101,6 +109,7 @@ TOURS = [
     {
         "title": "Ruta del Spondylus: Montañita y Puerto López",
         "destination": "Costa",
+        "categorias": ["playa", "cultural"],
         "duration_days": 5,
         "price_usd": "890.00",
         "description": (
@@ -123,10 +132,17 @@ class Command(BaseCommand):
                 destino = Destination.objects.create(name=name)
             destinos[name] = destino
 
+        # Etiquetas de interés: el slug es el mismo valor que la opción en HubSpot.
+        categorias = {}
+        for slug, nombre in INTERESES_HUBSPOT.items():
+            categoria, _ = Categoria.objects.update_or_create(slug=slug, defaults={"nombre": nombre})
+            categorias[slug] = categoria
+
         creados = actualizados = 0
         for data in TOURS:
             values = {**data, "destination": destinos[data["destination"]], "price_usd": Decimal(data["price_usd"])}
             title = values.pop("title")
+            etiquetas = values.pop("categorias", [])
             # full_clean aplica las mismas validaciones del modelo que el CRUD.
             tour = Tour.objects.filter(title=title).first() or Tour(title=title)
             created = tour.pk is None
@@ -134,12 +150,14 @@ class Command(BaseCommand):
                 setattr(tour, field, value)
             tour.full_clean()
             tour.save()
+            # Las relaciones ManyToMany solo se pueden asignar cuando el tour ya tiene ID.
+            tour.categorias.set([categorias[slug] for slug in etiquetas])
             creados += created
             actualizados += not created
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Catálogo listo: {len(destinos)} destinos, {creados} tours creados, "
-                f"{actualizados} actualizados."
+                f"Catálogo listo: {len(destinos)} destinos, {len(categorias)} categorías, "
+                f"{creados} tours creados, {actualizados} actualizados."
             )
         )

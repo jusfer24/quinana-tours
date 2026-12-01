@@ -31,6 +31,19 @@ sys.path.insert(0, os.path.join(BASE_DIR, 'apps'))
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
 
+# Integración outbound con HubSpot (comando sincronizar_hubspot). Sin token el CDP y los
+# formularios funcionan igual; solo el comando se niega a ejecutarse.
+# HUBSPOT_API_KEY se acepta como nombre antiguo del mismo token.
+HUBSPOT_ACCESS_TOKEN = os.getenv("HUBSPOT_ACCESS_TOKEN") or os.getenv("HUBSPOT_API_KEY", "")
+HUBSPOT_ENABLED = bool(HUBSPOT_ACCESS_TOKEN)
+HUBSPOT_PIPELINE_ID = os.getenv("HUBSPOT_PIPELINE_ID", "default")
+# Etapa en la que nace un Deal. Las demás etapas salen del estado del embudo
+# (ver integrations/hubspot/mapper.py: ETAPAS_HUBSPOT).
+HUBSPOT_DEAL_STAGE_ID = os.getenv("HUBSPOT_DEAL_STAGE_ID", "")
+# Nombre interno de la propiedad personalizada de Deal donde guardar el origen (WhatsApp,
+# Instagram, Sitio web…). Vacío = no se envía; hay que crearla antes en HubSpot.
+HUBSPOT_PROP_CANAL_ORIGEN = os.getenv("HUBSPOT_PROP_CANAL_ORIGEN", "")
+
 # SECURITY WARNING: don't run with debug turned on in production!
 # En local queda activo si no se define; en producción (render.yaml) se pone DJANGO_DEBUG=False.
 DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() == 'true'
@@ -99,6 +112,7 @@ INSTALLED_APPS = [
     "tours",
     "accounts",
     "crm",
+    "integrations.hubspot",
 ]
 
 MIDDLEWARE = [

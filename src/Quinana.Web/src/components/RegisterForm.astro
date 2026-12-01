@@ -1,6 +1,34 @@
 ---
 // Formulario de registro. Estilos en src/styles/auth.css y
 // validación en src/scripts/auth-forms.ts.
+//
+// El bloque "Cómo te gusta viajar" es opcional y alimenta el perfil del viajero
+// (PerfilViajero en Django). Los `value` son los mismos que las etiquetas de los tours
+// y que las opciones en HubSpot: cambiarlos aquí los rompe en los tres lados.
+
+import { regions } from "../lib/regions";
+
+const INTERESES = [
+	{ value: "aventura", label: "Aventura" },
+	{ value: "cultural", label: "Cultural" },
+	{ value: "playa", label: "Playa" },
+	{ value: "crucero", label: "Crucero" },
+	{ value: "lujo", label: "Lujo" },
+];
+
+const FRECUENCIAS = [
+	{ value: "una_vez_al_ano", label: "Una vez al año" },
+	{ value: "varias_veces_al_ano", label: "Varias veces al año" },
+	{ value: "mensual", label: "Mensual" },
+	{ value: "ocasional", label: "Ocasional" },
+];
+
+const CANALES = [
+	{ value: "email", label: "Correo electrónico" },
+	{ value: "telefono", label: "Teléfono" },
+	{ value: "whatsapp", label: "WhatsApp" },
+	{ value: "redes_sociales", label: "Redes sociales" },
+];
 ---
 
 <form class="auth-form" id="register-form" novalidate>
@@ -86,6 +114,59 @@
 		</div>
 		<p class="auth-error" id="register-password-confirm-error" aria-live="polite"></p>
 	</div>
+
+	<fieldset class="auth-prefs">
+		<legend class="auth-prefs-legend">
+			Cómo te gusta viajar <span class="auth-prefs-optional">(opcional)</span>
+		</legend>
+		<p class="auth-prefs-hint">
+			Nos sirve para recomendarte los paquetes que encajan contigo. Puedes cambiarlo después.
+		</p>
+
+		<div class="auth-field">
+			<span class="auth-prefs-label" id="register-intereses-label">Qué te interesa</span>
+			<div class="auth-prefs-options" role="group" aria-labelledby="register-intereses-label">
+				{
+					INTERESES.map((interes) => (
+						<label class="auth-chip">
+							<input type="checkbox" name="intereses" value={interes.value} />
+							<span>{interes.label}</span>
+						</label>
+					))
+				}
+			</div>
+		</div>
+
+		<div class="auth-field">
+			<label for="register-destino">Destino que más te llama</label>
+			<div class="auth-control">
+				<select class="auth-input" id="register-destino" name="destino_preferido">
+					<option value="">— Sin preferencia —</option>
+					{regions.map((region) => <option value={region.name}>{region.label.es}</option>)}
+				</select>
+			</div>
+		</div>
+
+		<div class="auth-field">
+			<label for="register-frecuencia">Con qué frecuencia viajas</label>
+			<div class="auth-control">
+				<select class="auth-input" id="register-frecuencia" name="frecuencia_viaje">
+					<option value="">— Sin preferencia —</option>
+					{FRECUENCIAS.map((opcion) => <option value={opcion.value}>{opcion.label}</option>)}
+				</select>
+			</div>
+		</div>
+
+		<div class="auth-field">
+			<label for="register-canal">Cómo prefieres que te contactemos</label>
+			<div class="auth-control">
+				<select class="auth-input" id="register-canal" name="canal_preferido">
+					<option value="">— Sin preferencia —</option>
+					{CANALES.map((opcion) => <option value={opcion.value}>{opcion.label}</option>)}
+				</select>
+			</div>
+		</div>
+	</fieldset>
 
 	<div class="auth-field">
 		<div class="auth-check">
