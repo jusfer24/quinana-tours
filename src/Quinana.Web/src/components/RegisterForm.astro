@@ -3,18 +3,13 @@
 // validación en src/scripts/auth-forms.ts.
 //
 // El bloque "Cómo te gusta viajar" es opcional y alimenta el perfil del viajero
-// (PerfilViajero en Django). Los `value` son los mismos que las etiquetas de los tours
-// y que las opciones en HubSpot: cambiarlos aquí los rompe en los tres lados.
+// (PerfilViajero en Django). Los intereses y destinos vienen del CRM (/api/categorias/ y
+// /api/destinos/), igual que en la portada: el `value` es el slug de la categoría y el
+// nombre del destino. A HubSpot solo llegan los intereses que existen allí (INTERESES_HUBSPOT).
 
-import { regions } from "../lib/regions";
+import { categoriaLabel, destinoText, fetchCategorias, fetchDestinos } from "../lib/tours";
 
-const INTERESES = [
-	{ value: "aventura", label: "Aventura" },
-	{ value: "cultural", label: "Cultural" },
-	{ value: "playa", label: "Playa" },
-	{ value: "crucero", label: "Crucero" },
-	{ value: "lujo", label: "Lujo" },
-];
+const [categorias, destinos] = await Promise.all([fetchCategorias(), fetchDestinos()]);
 
 const FRECUENCIAS = [
 	{ value: "una_vez_al_ano", label: "Una vez al año" },
@@ -127,10 +122,10 @@ const CANALES = [
 			<span class="auth-prefs-label" id="register-intereses-label">Qué te interesa</span>
 			<div class="auth-prefs-options" role="group" aria-labelledby="register-intereses-label">
 				{
-					INTERESES.map((interes) => (
+					categorias.map((categoria) => (
 						<label class="auth-chip">
-							<input type="checkbox" name="intereses" value={interes.value} />
-							<span>{interes.label}</span>
+							<input type="checkbox" name="intereses" value={categoria.slug} />
+							<span>{categoriaLabel(categoria, "es")}</span>
 						</label>
 					))
 				}
@@ -142,7 +137,7 @@ const CANALES = [
 			<div class="auth-control">
 				<select class="auth-input" id="register-destino" name="destino_preferido">
 					<option value="">— Sin preferencia —</option>
-					{regions.map((region) => <option value={region.name}>{region.label.es}</option>)}
+					{destinos.map((destino) => <option value={destino.name}>{destinoText(destino, "es").label}</option>)}
 				</select>
 			</div>
 		</div>
