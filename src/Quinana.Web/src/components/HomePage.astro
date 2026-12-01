@@ -11,6 +11,7 @@ import Layout from "../layouts/Layout.astro";
 import HeroOferta from "./HeroOferta.astro";
 import { medidasDeFotos } from "../lib/fotos";
 import { categoriaLabel, destinoText, fetchCategorias, fetchDestinos, fetchTours, formatPrice } from "../lib/tours";
+import AntesDeViajar from "./AntesDeViajar.astro";
 import PerfilAltitud from "./PerfilAltitud.astro";
 import RutaViaje from "./RutaViaje.astro";
 import TourDetalle from "./TourDetalle.astro";
@@ -292,19 +293,7 @@ const selectClass =
 	</section>
 
 	<!-- ===================== Antes de viajar ===================== -->
-	<section class="mx-auto grid max-w-6xl gap-10 px-4 py-24 sm:px-6 md:py-32 lg:grid-cols-[1fr_2fr]">
-		<h2 class="text-4xl font-extrabold tracking-tight text-selva md:text-5xl">{text.tips.title}</h2>
-		<dl class="grid gap-8 sm:grid-cols-2">
-			{
-				text.tips.items.map((tip, index) => (
-					<div class:list={[index === 0 && "sm:col-span-2"]}>
-						<dt class="font-display text-xl font-bold text-tinta">{tip.title}</dt>
-						<dd class="mt-2 max-w-prose leading-relaxed text-musgo">{tip.text}</dd>
-					</div>
-				))
-			}
-		</dl>
-	</section>
+	<AntesDeViajar lang={lang} destinos={destinos} />
 
 	<!-- ===================== Solicitar cotización ===================== -->
 	<!-- Formulario en React (QuoteForm) que crea la cotización en el CRM de Django. -->

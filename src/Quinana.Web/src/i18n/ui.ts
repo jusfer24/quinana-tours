@@ -143,6 +143,25 @@ export const ui = {
 					text: "Ropa en capas para los Andes, manga larga ligera y repelente para la Amazonía, y protector solar para Galápagos y la Costa.",
 				},
 			],
+			// Gráficos de las tarjetas (AntesDeViajar.astro).
+			intro: "Tres cosas que conviene saber para disfrutar el viaje desde el primer día.",
+			meses: ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"],
+			temporadas: [
+				{ nombre: "Agua más cálida · Galápagos", desde: 12, hasta: 5 },
+				{ nombre: "Más vida marina · Galápagos", desde: 6, hasta: 11 },
+				{ nombre: "Ballenas · Costa", desde: 6, hasta: 9 },
+			],
+			alturas: [
+				{ lugar: "Costa", metros: 0 },
+				{ lugar: "Quito", metros: 2850 },
+				{ lugar: "Cotopaxi", metros: 5897 },
+			],
+			llevar: [
+				{ icono: "mountain", cosa: "Ropa en capas", donde: "Andes" },
+				{ icono: "leaf", cosa: "Manga larga ligera y repelente", donde: "Amazonía" },
+				{ icono: "sun", cosa: "Protector solar", donde: "Galápagos y Costa" },
+			],
+			fotoAlt: "Paisaje de los Andes ecuatorianos",
 		},
 		cta: {
 			imageAlt: "El volcán Cotopaxi cubierto de nieve y nubes sobre el páramo",
@@ -329,6 +348,24 @@ export const ui = {
 					text: "Layers for the Andes, light long sleeves and insect repellent for the Amazon, and sunscreen for the Galápagos and the coast.",
 				},
 			],
+			intro: "Three things worth knowing to enjoy the trip from day one.",
+			meses: ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"],
+			temporadas: [
+				{ nombre: "Warmer water · Galápagos", desde: 12, hasta: 5 },
+				{ nombre: "More marine life · Galápagos", desde: 6, hasta: 11 },
+				{ nombre: "Whales · Coast", desde: 6, hasta: 9 },
+			],
+			alturas: [
+				{ lugar: "Coast", metros: 0 },
+				{ lugar: "Quito", metros: 2850 },
+				{ lugar: "Cotopaxi", metros: 5897 },
+			],
+			llevar: [
+				{ icono: "mountain", cosa: "Layers", donde: "Andes" },
+				{ icono: "leaf", cosa: "Light long sleeves and repellent", donde: "Amazon" },
+				{ icono: "sun", cosa: "Sunscreen", donde: "Galápagos and coast" },
+			],
+			fotoAlt: "Landscape of the Ecuadorian Andes",
 		},
 		cta: {
 			imageAlt: "Snow-capped Cotopaxi volcano rising above clouds and the páramo",
