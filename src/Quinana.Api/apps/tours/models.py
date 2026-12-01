@@ -48,6 +48,14 @@ class Destination(models.Model):
 # ==========================================================
 
 class Categoria(models.Model):
+    """Etiqueta de interés de un tour (aventura, cultural, playa…).
+
+    El `slug` es el vocabulario compartido con HubSpot: debe coincidir exactamente con una
+    opción de la propiedad de contacto `intereses_de_viaje` (ver INTERESES_HUBSPOT), porque
+    el perfil del viajero se sincroniza con esos mismos valores. Añadir una etiqueta nueva
+    aquí exige añadir la opción en HubSpot; si no, HubSpot rechaza el valor.
+    """
+
     nombre = models.CharField("nombre", max_length=100)
     slug = models.SlugField("slug", max_length=120, unique=True)
 
@@ -58,6 +66,18 @@ class Categoria(models.Model):
 
     def __str__(self):
         return self.nombre
+
+
+# Opciones de `intereses_de_viaje` en HubSpot (propiedad de Contact ya creada en el portal).
+# Un tour se describe con estas mismas etiquetas, así las preferencias del viajero se pueden
+# cruzar con el catálogo sin traducir nada.
+INTERESES_HUBSPOT = {
+    "aventura": "Aventura",
+    "cultural": "Cultural",
+    "playa": "Playa",
+    "crucero": "Crucero",
+    "lujo": "Lujo",
+}
 
 
 # ==========================================================
@@ -81,12 +101,12 @@ class Tour(models.Model):
         related_name="tours",
     )
 
-    categoria = models.ForeignKey(
+    # Varias etiquetas por tour: un crucero de lujo es "crucero" y "lujo" a la vez. Son las
+    # mismas que elige el viajero en su perfil, así se puede recomendar por coincidencia.
+    categorias = models.ManyToManyField(
         Categoria,
-        on_delete=models.PROTECT,
         related_name="tours",
-        verbose_name="categoría",
-        null=True,
+        verbose_name="categorías",
         blank=True,
     )
 
@@ -469,6 +489,167 @@ class Contacto(models.Model):
 
     def __str__(self):
         return f"{self.nombre} ({self.email})"
+
+
+# ==========================================================
+# 8b. PERFIL_VIAJERO (preferencias de la cuenta del sitio público)
+# ==========================================================
+
+class PerfilViajero(models.Model):
+    """Cómo le gusta viajar al viajero registrado: alimenta las recomendaciones y HubSpot.
+
+    Los valores de `frecuencia_viaje` y `canal_preferido` son exactamente las opciones de las
+    propiedades `frecuencia_de_viaje` y `canal_de_contacto_preferido` que ya existen en HubSpot;
+    `intereses` usa el slug de Categoria (ver INTERESES_HUBSPOT). Todo es opcional: el registro
+    funciona igual si el viajero no responde nada.
+    """
+
+    class Frecuencia(models.TextChoices):
+        UNA_VEZ_AL_ANO = "una_vez_al_ano", "Una vez al año"
+        VARIAS_VECES_AL_ANO = "varias_veces_al_ano", "Varias veces al año"
+        MENSUAL = "mensual", "Mensual"
+        OCASIONAL = "ocasional", "Ocasional"
+
+    class Canal(models.TextChoices):
+        EMAIL = "email", "Email"
+        TELEFONO = "telefono", "Teléfono"
+        WHATSAPP = "whatsapp", "WhatsApp"
+        REDES_SOCIALES = "redes_sociales", "Redes sociales"
+
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="perfil_viajero",
+        verbose_name="viajero",
+    )
+
+    destino_preferido = models.ForeignKey(
+        Destination,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="perfiles",
+        verbose_name="destino preferido",
+    )
+
+    intereses = models.ManyToManyField(
+        Categoria,
+        related_name="perfiles",
+        verbose_name="intereses de viaje",
+        blank=True,
+    )
+
+    frecuencia_viaje = models.CharField(
+        "frecuencia de viaje",
+        max_length=30,
+        choices=Frecuencia.choices,
+        blank=True,
+    )
+
+    canal_preferido = models.CharField(
+        "canal de contacto preferido",
+        max_length=20,
+        choices=Canal.choices,
+        blank=True,
+    )
+
+    actualizado_en = models.DateTimeField("última actualización", auto_now=True)
+
+    class Meta:
+        verbose_name = "perfil de viajero"
+        verbose_name_plural = "perfiles de viajeros"
+
+    def __str__(self):
+        return f"Perfil de {self.usuario.get_username()}"
+
+    @property
+    def tiene_preferencias(self):
+        """Si el viajero respondió algo: evita sincronizar perfiles vacíos a HubSpot."""
+        return bool(
+            self.destino_preferido_id
+            or self.frecuencia_viaje
+            or self.canal_preferido
+            or self.intereses.exists()
+        )
+
+    def tours_recomendados(self, limite=6):
+        """Tours que comparten etiquetas con los intereses del viajero, los que más primero."""
+        intereses = list(self.intereses.values_list("pk", flat=True))
+        if not intereses:
+            return Tour.objects.none()
+        consulta = Tour.objects.filter(categorias__in=intereses)
+        if self.destino_preferido_id:
+            # El destino preferido no excluye: solo pesa si además hay tours de otros destinos.
+            del_destino = consulta.filter(destination_id=self.destino_preferido_id)
+            if del_destino.exists():
+                consulta = del_destino
+        return (
+            consulta.annotate(coincidencias=models.Count("categorias", filter=Q(categorias__in=intereses)))
+            .order_by("-coincidencias", "-created_at")
+            .distinct()[:limite]
+        )
+
+
+# ==========================================================
+# 8c. SINCRONIZACION_CONTACTO (cola de viajeros registrados hacia HubSpot)
+# ==========================================================
+
+class SincronizacionContacto(models.Model):
+    """Estado de sincronización del viajero registrado como Contact de HubSpot.
+
+    Existe porque la sincronización del CDP arranca desde `LeadCotizacion`, y un viajero
+    puede crear su cuenta y su perfil **sin pedir todavía ninguna cotización**: sin esta cola
+    no llegaría nunca al CRM. Se crea al registrarse y vuelve a PENDIENTE cada vez que el
+    viajero cambia sus preferencias, para que el comando reenvíe lo nuevo.
+
+    Ojo: aquí `hubspot_id` guarda el ID del **Contact** (en LeadCotizacion guarda el del Deal).
+    """
+
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sincronizacion_hubspot",
+        verbose_name="viajero",
+    )
+
+    estado_sincronizacion = models.CharField(
+        "estado de sincronización",
+        max_length=20,
+        choices=LeadCotizacion.EstadoSincronizacion.choices,
+        default=LeadCotizacion.EstadoSincronizacion.PENDIENTE,
+    )
+
+    hubspot_id = models.CharField(
+        "ID del Contact en HubSpot",
+        max_length=100,
+        blank=True,
+    )
+    fecha_ultima_sincronizacion = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        verbose_name = "sincronización de contacto"
+        verbose_name_plural = "sincronizaciones de contactos"
+        indexes = [models.Index(fields=["estado_sincronizacion"])]
+
+    def __str__(self):
+        return f"{self.usuario.get_username()} → {self.get_estado_sincronizacion_display()}"
+
+
+def marcar_contacto_pendiente(usuario):
+    """Pone al viajero en la cola de HubSpot (al registrarse o al cambiar sus preferencias).
+
+    Solo toca la base de datos: nunca llama a HubSpot desde la petición del usuario, así el
+    registro y el perfil siguen funcionando aunque la integración esté caída o sin configurar.
+    """
+    Sync = LeadCotizacion.EstadoSincronizacion
+    fila, creada = SincronizacionContacto.objects.get_or_create(usuario=usuario)
+    if not creada and fila.estado_sincronizacion != Sync.PENDIENTE:
+        fila.estado_sincronizacion = Sync.PENDIENTE
+        fila.save(update_fields=["estado_sincronizacion"])
+    return fila
 
 
 # ==========================================================

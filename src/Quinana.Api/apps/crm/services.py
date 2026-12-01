@@ -34,6 +34,19 @@ def _registrar(lead, autor, tipo, texto):
     return ActividadLead.objects.create(lead=lead, autor=autor, tipo=tipo, texto=texto)
 
 
+def _reencolar_para_hubspot(lead):
+    """Deja la cotización PENDIENTE para que el comando reenvíe su etapa a HubSpot.
+
+    Solo escribe en la base de datos: el panel no llama nunca a HubSpot, así el CRM sigue
+    funcionando igual si la integración está caída o sin configurar. Se usa `update()` para no
+    interferir con los `update_fields` de cada acción ni pisar una sincronización en curso.
+    El `hubspot_id` se conserva, así que el Deal se actualiza en vez de duplicarse.
+    """
+    LeadCotizacion.objects.filter(pk=lead.pk).update(
+        estado_sincronizacion=LeadCotizacion.EstadoSincronizacion.PENDIENTE
+    )
+
+
 @transaction.atomic
 def registrar_creacion(lead, autor):
     texto = f"Cotización registrada para «{lead.tour}»"
@@ -58,6 +71,7 @@ def cambiar_estado(lead, nuevo, autor):
         lead, autor, ActividadLead.Tipo.ESTADO,
         f"Estado: {anterior} → {lead.get_estado_embudo_display()}.",
     )
+    _reencolar_para_hubspot(lead)
 
 
 @transaction.atomic
@@ -83,6 +97,7 @@ def cerrar(lead, resultado, motivo, autor):
     if motivo:
         texto += f" Motivo: {motivo}"
     _registrar(lead, autor, ActividadLead.Tipo.ESTADO, texto)
+    _reencolar_para_hubspot(lead)
 
 
 @transaction.atomic
@@ -100,6 +115,7 @@ def reabrir(lead, autor):
         lead, autor, ActividadLead.Tipo.ESTADO,
         f"Reabierta (antes: cerrada como {anterior.lower()}). Estado: En seguimiento.",
     )
+    _reencolar_para_hubspot(lead)
 
 
 @transaction.atomic

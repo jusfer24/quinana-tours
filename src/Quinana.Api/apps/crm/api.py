@@ -22,10 +22,9 @@ from rest_framework.views import APIView
 
 from tours.models import Contacto, LeadCotizacion, Tour
 
-from . import services
+from . import origenes, services
 
 MAX_PASAJEROS = 30
-ORIGEN = "Sitio web"
 
 
 class SolicitudCotizacionSerializer(serializers.Serializer):
@@ -37,6 +36,10 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
     fecha = serializers.DateField()
     mensaje = serializers.CharField(max_length=2000, required=False, allow_blank=True)
     website = serializers.CharField(required=False, allow_blank=True)  # campo trampa
+    # De dónde llegó la visita: el sitio manda el utm_source (o el dominio que la refirió) y
+    # aquí se traduce a una etiqueta del CRM. Nunca se guarda tal cual lo que venga del
+    # navegador: ver crm/origenes.py.
+    origen = serializers.CharField(max_length=100, required=False, allow_blank=True)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -80,7 +83,7 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
             numero_pasajeros=data["pasajeros"],
             fecha_estimada=data["fecha"],
             mensaje=data.get("mensaje", "").strip(),
-            origen_lead=ORIGEN,
+            origen_lead=origenes.normalizar(data.get("origen")),
         )
         telefono = data.get("telefono", "")
         Contacto.objects.create(

@@ -6,6 +6,7 @@ from django.db.models import Q
 
 from tours.models import Contacto, LeadCotizacion, PagoHito, Tour
 
+from .origenes import ORIGENES
 from .services import ESTADOS_ABIERTOS
 
 Estado = LeadCotizacion.EstadoEmbudo
@@ -90,8 +91,6 @@ class LeadFiltroForm(EstiloPanelMixin, forms.Form):
 
 
 # ---------- Nueva cotización (registrada a mano por el equipo) ----------
-
-ORIGENES = ["Teléfono", "WhatsApp", "Email", "Redes sociales", "Referido", "Feria / evento", "Sitio web", "Otro"]
 
 
 class LeadForm(EstiloPanelMixin, forms.ModelForm):

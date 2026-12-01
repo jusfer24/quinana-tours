@@ -13,17 +13,29 @@ from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import LoginSerializer, RegisterSerializer, StaffLoginSerializer
+from .serializers import (
+    LoginSerializer,
+    PerfilViajeroSerializer,
+    RegisterSerializer,
+    StaffLoginSerializer,
+    datos_perfil,
+    guardar_preferencias,
+)
 
 User = get_user_model()
 
 
 def user_data(user):
     return {"email": user.email, "full_name": user.first_name}
+
+
+def perfil_de(user):
+    """Perfil del viajero, o None si todavía no respondió las preferencias."""
+    return getattr(user, "perfil_viajero", None)
 
 
 class CsrfView(APIView):
@@ -114,4 +126,26 @@ class MeView(APIView):
 
     def get(self, request):
         user = request.user
-        return Response({"user": user_data(user) if user.is_authenticated else None})
+        if not user.is_authenticated:
+            return Response({"user": None})
+        return Response({"user": user_data(user), "perfil": datos_perfil(perfil_de(user))})
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class PerfilViajeroView(APIView):
+    """Preferencias de viaje del viajero con sesión: cómo le gusta viajar.
+
+    Alimenta las recomendaciones del catálogo y, más adelante, el perfil del contacto en
+    HubSpot. Solo el dueño de la sesión ve y cambia su propio perfil.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({"perfil": datos_perfil(perfil_de(request.user))})
+
+    def patch(self, request):
+        serializer = PerfilViajeroSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        perfil = guardar_preferencias(request.user, serializer.validated_data)
+        return Response({"perfil": datos_perfil(perfil)})

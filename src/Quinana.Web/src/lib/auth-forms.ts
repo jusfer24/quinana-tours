@@ -106,10 +106,27 @@ const HANDLERS: Record<string, Handler> = {
 				full_name: data.get("full_name"),
 				email: data.get("email"),
 				password: data.get("password"),
+				// Se omite si el viajero no respondió nada: el registro no depende de esto.
+				preferencias: preferencesFrom(data),
 			}),
 		done: (form, data) => showLoginAfterRegister(form, String(data.get("email"))),
 	},
 };
+
+/**
+ * Preferencias de viaje del bloque "Cómo te gusta viajar", o undefined si está vacío
+ * (JSON.stringify descarta la clave y Django recibe el registro de siempre).
+ */
+function preferencesFrom(data: FormData): Record<string, unknown> | undefined {
+	const preferences: Record<string, unknown> = {};
+	const intereses = data.getAll("intereses").map(String).filter(Boolean);
+	if (intereses.length > 0) preferences.intereses = intereses;
+	for (const name of ["destino_preferido", "frecuencia_viaje", "canal_preferido"]) {
+		const value = String(data.get(name) ?? "").trim();
+		if (value) preferences[name] = value;
+	}
+	return Object.keys(preferences).length > 0 ? preferences : undefined;
+}
 
 /** Tras crear la cuenta, vuelve a "Iniciar sesión" con el correo ya escrito y un aviso. */
 function showLoginAfterRegister(registerForm: HTMLFormElement, email: string): void {
@@ -125,16 +142,25 @@ function showLoginAfterRegister(registerForm: HTMLFormElement, email: string): v
 	loginForm?.querySelector<Field>('[name="password"]')?.focus();
 }
 
-/** Muestra los errores por campo que devolvió la API bajo cada input (por su atributo name). */
-function showFieldErrors(form: HTMLFormElement, fields: Record<string, string[]>): void {
+/**
+ * Muestra los errores por campo que devolvió la API bajo cada input (por su atributo name).
+ * Devuelve true si pudo mostrar al menos uno; si no, quien llama muestra el mensaje general
+ * (p. ej. errores anidados como `preferencias`, que no corresponden a un input suelto).
+ */
+function showFieldErrors(form: HTMLFormElement, fields: Record<string, string[]>): boolean {
+	let shown = false;
 	for (const [name, messages] of Object.entries(fields)) {
+		// Un error anidado llega como objeto, no como lista: no tiene dónde mostrarse.
+		if (!Array.isArray(messages)) continue;
 		const input = form.querySelector<Field>(`[name="${name}"]`);
 		const error = input && document.getElementById(`${input.id}-error`);
 		if (!input || !error) continue;
 		error.textContent = messages.join(" ");
 		input.setAttribute("aria-invalid", "true");
+		shown = true;
 	}
 	form.querySelector<Field>('[aria-invalid="true"]')?.focus();
+	return shown;
 }
 
 /** Estado de espera del botón de envío: spinner (ver .auth-submit[aria-busy] en auth.css) y texto opcional. */
@@ -186,8 +212,8 @@ function initForm(form: HTMLFormElement): void {
 			handler.done(form, data);
 		} catch (error) {
 			if (error instanceof ApiError) {
-				showFieldErrors(form, error.fields);
-				if (status && Object.keys(error.fields).length === 0) status.textContent = error.message;
+				const shown = showFieldErrors(form, error.fields);
+				if (status && !shown) status.textContent = error.message;
 			} else if (status) {
 				status.textContent = "Algo salió mal. Inténtalo de nuevo.";
 			}
