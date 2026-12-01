@@ -1,0 +1,15 @@
+{# Una foto de la galería (formset «galeria»). Recibe `f`. #}
+<li class="formset-fila formset-fila--foto" data-fila{% if f.DELETE.value %} hidden{% endif %}>
+  {% for campo in f.hidden_fields %}{{ campo }}{% endfor %}
+  {% for error in f.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  {% if f.instance.foto %}<img class="formset-miniatura" src="{{ f.instance.foto.url }}" alt="" loading="lazy" width="160" height="107">{% endif %}
+  <div class="formset-campos">
+    {% include "crm/_campo.html" with field=f.foto %}
+    {% include "crm/_campo.html" with field=f.foto_alt %}
+    <div class="formset-fila-cabecera">
+      <div class="formset-dia">{% include "crm/_campo.html" with field=f.orden %}</div>
+      <button type="button" class="link link--danger formset-quitar" data-formset-quitar>Quitar</button>
+    </div>
+  </div>
+  <span hidden>{{ f.DELETE }}</span>
+</li>

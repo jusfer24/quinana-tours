@@ -80,7 +80,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS(f"{borradas} cotizaciones de ejemplo eliminadas."))
             return
 
-        tours = list(Tour.objects.order_by("id"))
+        tours = list(Tour.objects.filter(publicado=True).order_by("id"))
         if not tours:
             raise CommandError("No hay tours. Ejecuta antes: python manage.py cargar_catalogo")
         equipo = list(get_user_model().objects.filter(is_staff=True, is_active=True).order_by("id"))

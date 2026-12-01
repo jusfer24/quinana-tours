@@ -9,6 +9,7 @@ el navegador: un dato inválido no se puede guardar aunque se desactive JavaScri
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import (
     MaxValueValidator,
     MinLengthValidator,
@@ -167,14 +168,57 @@ class Tour(models.Model):
         validators=[MinLengthValidator(10)],
     )
 
+    # Precio por persona que se muestra en el sitio. Puede quedar vacío mientras el tour es un
+    # borrador (publicado=False): para publicarlo hay que ponerlo (ver clean()).
     price_usd = models.DecimalField(
         "precio (USD)",
         max_digits=10,
         decimal_places=2,
+        null=True,
+        blank=True,
         validators=[
             MinValueValidator(Decimal("0.01")),
             MaxValueValidator(MAX_PRICE_USD),
         ],
+    )
+
+    # ---------- Información adicional (ventana del tour en el sitio) ----------
+    publicado = models.BooleanField(
+        "publicado en el sitio",
+        default=True,
+        help_text="Desmárcalo para guardarlo como borrador: no aparece en el sitio hasta publicarlo.",
+    )
+    subtitulo = models.CharField(
+        "subtítulo",
+        max_length=200,
+        blank=True,
+        help_text="Una línea bajo el título. Ej.: «Full Day – Naturaleza y alta montaña».",
+    )
+    horario = models.CharField(
+        "horario",
+        max_length=200,
+        blank=True,
+        help_text="Ej.: «Salida 07:00 · Retorno 17:00 aprox.».",
+    )
+    precio_anterior = models.DecimalField(
+        "precio anterior (USD)",
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(MAX_PRICE_USD)],
+        help_text="Solo si hay oferta: se muestra tachado junto al precio actual.",
+    )
+    notas_precio = models.CharField(
+        "notas del precio",
+        max_length=300,
+        blank=True,
+        help_text="Ej.: «$355 en compartido / $575 en privado».",
+    )
+    informacion_adicional = models.TextField(
+        "información adicional",
+        blank=True,
+        help_text="Recomendaciones, qué llevar, condiciones, alojamiento u operador local. Un párrafo por línea.",
     )
 
     # Foto de la tarjeta en el sitio. Sin foto, el sitio usa la de su destino.
@@ -203,11 +247,11 @@ class Tour(models.Model):
         ordering = ["-created_at"]
         constraints = [
             models.CheckConstraint(
-                condition=Q(price_usd__gt=0),
+                condition=Q(price_usd__isnull=True) | Q(price_usd__gt=0),
                 name="tour_price_gt_0",
             ),
             models.CheckConstraint(
-                condition=Q(price_usd__lte=Decimal("100000.00")),
+                condition=Q(price_usd__isnull=True) | Q(price_usd__lte=Decimal("100000.00")),
                 name="tour_price_lte_max",
             ),
             models.CheckConstraint(
@@ -222,6 +266,16 @@ class Tour(models.Model):
 
     def __str__(self):
         return self.title
+
+    def clean(self):
+        super().clean()
+        errores = {}
+        if self.publicado and self.price_usd is None:
+            errores["price_usd"] = "Pon el precio para publicar el tour (o desmarca «Publicado» para dejarlo como borrador)."
+        if self.precio_anterior is not None and self.price_usd is not None and self.precio_anterior <= self.price_usd:
+            errores["precio_anterior"] = "El precio anterior debe ser mayor que el precio actual (es el precio antes de la oferta)."
+        if errores:
+            raise ValidationError(errores)
 
     @property
     def duration_label(self):
@@ -294,6 +348,7 @@ class InclusionExclusion(models.Model):
     )
 
     class Meta:
+        ordering = ["id"]
         verbose_name = "inclusión o exclusión"
         verbose_name_plural = "inclusiones y exclusiones"
 
@@ -317,6 +372,25 @@ class ImagenTour(models.Model):
 
     def __str__(self):
         return f"Imagen de {self.tour}"
+
+
+# ==========================================================
+# 6b. FOTO_TOUR (galería de la ventana del tour; se suben en el CRM)
+# ==========================================================
+
+class FotoTour(models.Model):
+    tour = models.ForeignKey(Tour, on_delete=models.CASCADE, related_name="galeria", verbose_name="tour")
+    foto = models.ImageField("foto", upload_to="tours/galeria/")
+    foto_alt = models.CharField("descripción de la foto", max_length=250)
+    orden = models.PositiveSmallIntegerField("orden", default=0)
+
+    class Meta:
+        ordering = ["orden", "id"]
+        verbose_name = "foto de la galería"
+        verbose_name_plural = "galería de fotos"
+
+    def __str__(self):
+        return f"Foto de {self.tour}"
 
 
 # ==========================================================
@@ -459,7 +533,8 @@ class LeadCotizacion(models.Model):
     @property
     def valor_estimado(self):
         """Precio del tour por el número de pasajeros (referencia para el embudo)."""
-        return self.tour.price_usd * self.numero_pasajeros
+        # Un tour en borrador puede no tener precio todavía.
+        return (self.tour.price_usd or Decimal("0")) * self.numero_pasajeros
 
 
 # ==========================================================

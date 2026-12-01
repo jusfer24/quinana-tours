@@ -12,7 +12,7 @@
       <div>
         <h1>Tours</h1>
         <p class="muted muted--tight">
-          {{ tours|length }} tour{{ tours|length|pluralize }} en el sitio público, en el mismo orden que la portada.
+          {{ tours|length }} tour{{ tours|length|pluralize }}{% if borradores %} · {{ borradores }} en borrador (no aparece{{ borradores|pluralize:"n" }} en el sitio){% endif %}, en el mismo orden que la portada.
         </p>
       </div>
       <div class="header-actions">
@@ -41,11 +41,12 @@
             <p class="catalog-card-meta">
               <span class="catalog-card-dest">{{ tour.destination }}</span>
               <span>{{ tour.duration_label }}</span>
+              {% if not tour.publicado %}<span class="badge badge--borrador" title="No aparece en el sitio hasta publicarlo">Borrador</span>{% endif %}
             </p>
             <h2 class="catalog-card-title">{{ tour.title }}</h2>
             <p class="catalog-card-desc">{{ tour.description }}</p>
             <div class="catalog-card-foot">
-              <p class="catalog-card-price"><strong>${{ tour.price_usd|floatformat:"0g" }}</strong> por persona</p>
+              <p class="catalog-card-price">{% if tour.price_usd is not None %}<strong>${{ tour.price_usd|floatformat:"0g" }}</strong> por persona{% else %}<strong>Sin precio</strong>{% endif %}</p>
               <p class="actions">
                 {% if perms.tours.change_tour %}<a href="{% url 'tour_update' tour.pk %}" class="link">Editar</a>{% endif %}
                 {% if perms.tours.delete_tour %}<a href="{% url 'tour_delete' tour.pk %}" class="link link--danger">Eliminar</a>{% endif %}

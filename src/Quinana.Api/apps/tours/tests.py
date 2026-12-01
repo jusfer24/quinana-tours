@@ -138,6 +138,7 @@ class CatalogoEnElCrmTestCase(TestCase):
             "duration_days": 1,
             "description": self.tour.description,
             "price_usd": "690.00",
+            "publicado": "on",
             "foto_alt": "",
             **datos,
         }
@@ -283,7 +284,7 @@ class CategoriasTestCase(TestCase):
         naturaleza = Categoria.objects.get(slug="naturaleza")
         response = self.client.post(reverse("tour_update", args=[self.tour.pk]), {
             "title": self.tour.title, "destination": self.andes.pk, "duration_days": 1,
-            "description": self.tour.description, "price_usd": "690.00", "foto_alt": "",
+            "description": self.tour.description, "price_usd": "690.00", "publicado": "on", "foto_alt": "",
             "categorias": [aventura.pk, naturaleza.pk],
         })
         self.assertRedirects(response, reverse("tour_list"))

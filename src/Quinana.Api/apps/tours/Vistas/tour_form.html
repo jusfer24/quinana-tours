@@ -1,4 +1,11 @@
 {% extends "crm/base_crm.html" %}
+{% comment %}
+  Formulario del tour: la tarjeta del sitio (título, destino, días, descripción, precio, foto) y la
+  información adicional que el viajero ve al abrir el tour (subtítulo, horario, oferta, itinerario
+  por días, incluye / no incluye, información adicional y galería).
+  El itinerario y la galería son formsets: «Agregar» clona la fila vacía (<template>) y «Quitar»
+  marca la fila para borrarla. Todo se guarda junto al pulsar «Guardar».
+{% endcomment %}
 
 {% block title %}{% if object %}Editar «{{ object.title }}»{% else %}Nuevo tour{% endif %} · CRM Quinana Tours{% endblock %}
 
@@ -6,35 +13,96 @@
   <div class="card">
     <a class="link back-link" href="{% url 'tour_list' %}">← Tours</a>
     <h1>{% if object %}Editar tour{% else %}Nuevo tour{% endif %}</h1>
-    <p class="muted">Lo que guardes aquí es lo que ve el viajero en la tarjeta del tour, en la portada del sitio.</p>
+    <p class="muted">Lo que guardes aquí es lo que ve el viajero: la tarjeta del tour en la portada y, al abrirla, toda la información adicional.</p>
 
     <form method="post" enctype="multipart/form-data" class="form" novalidate>
       {% csrf_token %}
       {% for error in form.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
 
       <div class="form-layout">
-        <fieldset class="form-section form-main">
-          <legend>Contenido de la tarjeta</legend>
-          <div class="form--grid form--trio">
-            <div class="form-span">{% include "crm/_campo.html" with field=form.title %}</div>
-            {% include "crm/_campo.html" with field=form.destination %}
-            {% include "crm/_campo.html" with field=form.duration_days %}
-            {% include "crm/_campo.html" with field=form.price_usd %}
-            <div class="form-span">{% include "crm/_campo.html" with field=form.categorias %}</div>
-            <div class="form-span">{% include "crm/_campo.html" with field=form.description %}</div>
-          </div>
-        </fieldset>
-
-        <fieldset class="form-section form-side">
-          <legend>Foto</legend>
-          <div class="photo-edit">
-            {% include "crm/_foto_actual.html" with foto=object.foto respaldo=object.destination.foto nota_respaldo="Este tour no tiene foto propia: el sitio usa la de su destino." %}
-            <div class="form">
-              {% include "crm/_campo.html" with field=form.foto %}
-              {% include "crm/_campo.html" with field=form.foto_alt %}
+        <div class="form-main">
+          <fieldset class="form-section">
+            <legend>Contenido de la tarjeta</legend>
+            <div class="form--grid form--trio">
+              <div class="form-span">{% include "crm/_campo.html" with field=form.title %}</div>
+              <div class="form-span">{% include "crm/_campo.html" with field=form.subtitulo %}</div>
+              {% include "crm/_campo.html" with field=form.destination %}
+              {% include "crm/_campo.html" with field=form.duration_days %}
+              {% include "crm/_campo.html" with field=form.horario %}
+              <div class="form-span">{% include "crm/_campo.html" with field=form.categorias %}</div>
+              <div class="form-span">{% include "crm/_campo.html" with field=form.description %}</div>
             </div>
-          </div>
-        </fieldset>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Precio y publicación</legend>
+            <div class="form--grid form--trio">
+              {% include "crm/_campo.html" with field=form.price_usd %}
+              {% include "crm/_campo.html" with field=form.precio_anterior %}
+              <div class="field-check">
+                {{ form.publicado }}
+                <label for="{{ form.publicado.id_for_label }}">{{ form.publicado.label|capfirst }}</label>
+                <p class="field-help">{{ form.publicado.help_text }}</p>
+                {% for error in form.publicado.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+              </div>
+              <div class="form-span">{% include "crm/_campo.html" with field=form.notas_precio %}</div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section" data-formset="dias">
+            <legend>Itinerario por días</legend>
+            <p class="muted">Lo que se hace cada día. Para tours de un día, basta con la descripción; el itinerario es opcional.</p>
+            {{ itinerario.management_form }}
+            {% for error in itinerario.non_form_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            <ol class="formset-lista" data-formset-lista>
+              {% for f in itinerario %}
+                {% include "tours/_fila_dia.html" with f=f %}
+              {% endfor %}
+            </ol>
+            <template data-formset-vacia>{% include "tours/_fila_dia.html" with f=itinerario.empty_form %}</template>
+            <button type="button" class="btn btn-secondary btn-sm" data-formset-agregar>+ Agregar día</button>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Incluye / No incluye</legend>
+            <div class="form--grid form--duo">
+              {% include "crm/_campo.html" with field=form.incluye %}
+              {% include "crm/_campo.html" with field=form.no_incluye %}
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Información adicional</legend>
+            {% include "crm/_campo.html" with field=form.informacion_adicional %}
+          </fieldset>
+        </div>
+
+        <div class="form-side">
+          <fieldset class="form-section">
+            <legend>Foto de la tarjeta</legend>
+            <div class="photo-edit">
+              {% include "crm/_foto_actual.html" with foto=object.foto respaldo=object.destination.foto nota_respaldo="Este tour no tiene foto propia: el sitio usa la de su destino." %}
+              <div class="form">
+                {% include "crm/_campo.html" with field=form.foto %}
+                {% include "crm/_campo.html" with field=form.foto_alt %}
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section" data-formset="galeria" data-galeria>
+            <legend>Galería de fotos</legend>
+            <p class="muted">Se ven al abrir el tour en el sitio, en el orden indicado.</p>
+            {{ galeria.management_form }}
+            {% for error in galeria.non_form_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            <ul class="formset-lista formset-lista--fotos" data-formset-lista>
+              {% for f in galeria %}
+                {% include "tours/_fila_foto.html" with f=f %}
+              {% endfor %}
+            </ul>
+            <template data-formset-vacia>{% include "tours/_fila_foto.html" with f=galeria.empty_form %}</template>
+            <button type="button" class="btn btn-secondary btn-sm" data-formset-agregar>+ Agregar foto</button>
+          </fieldset>
+        </div>
       </div>
 
       <div class="form-actions">
@@ -45,4 +113,44 @@
       {% include "crm/_formulario_catalogo.html" %}
     </form>
   </div>
+
+  <script>
+    // Filas del itinerario y de la galería: agregar (desde la fila vacía) y quitar.
+    (function () {
+      document.querySelectorAll("[data-formset]").forEach(function (bloque) {
+        const prefijo = bloque.dataset.formset;
+        const total = bloque.querySelector("#id_" + prefijo + "-TOTAL_FORMS");
+        const lista = bloque.querySelector("[data-formset-lista]");
+        const vacia = bloque.querySelector("[data-formset-vacia]");
+
+        function visibles() {
+          return lista.querySelectorAll("[data-fila]:not([hidden])").length;
+        }
+
+        bloque.querySelector("[data-formset-agregar]").addEventListener("click", function () {
+          const indice = Number(total.value);
+          const html = vacia.innerHTML.replace(/__prefix__/g, String(indice));
+          lista.insertAdjacentHTML("beforeend", html);
+          total.value = String(indice + 1);
+          const fila = lista.lastElementChild;
+          // El día nuevo se numera solo (el siguiente al último visible).
+          const numero = fila.querySelector("[name$='-numero_dia']");
+          if (numero) numero.value = String(visibles());
+          const orden = fila.querySelector("[name$='-orden']");
+          if (orden) orden.value = String(visibles());
+          const primero = fila.querySelector("input:not([type=hidden]), textarea");
+          if (primero) primero.focus();
+        });
+
+        lista.addEventListener("click", function (e) {
+          const boton = e.target.closest("[data-formset-quitar]");
+          if (!boton) return;
+          const fila = boton.closest("[data-fila]");
+          const borrar = fila.querySelector("[name$='-DELETE']");
+          if (borrar) borrar.checked = true;
+          fila.hidden = true;
+        });
+      });
+    })();
+  </script>
 {% endblock %}

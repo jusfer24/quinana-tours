@@ -3,7 +3,7 @@ from django.core.validators import FileExtensionValidator
 from django.utils.text import slugify
 
 from . import iconos
-from .models import Categoria, Destination, Tour
+from .models import Categoria, DiaItinerario, Destination, FotoTour, InclusionExclusion, Tour
 
 FOTO_MAX_MB = 5
 FOTO_FORMATOS = ["jpg", "jpeg", "png", "webp"]
@@ -75,12 +75,33 @@ class IconoSelect(forms.RadioSelect):
         return option
 
 
+def _lista(texto):
+    """Una línea por elemento: quita viñetas, espacios y líneas vacías."""
+    return [linea.strip().lstrip("-•*·").strip() for linea in texto.splitlines() if linea.strip().lstrip("-•*·").strip()]
+
+
 class TourForm(forms.ModelForm):
     foto = campo_foto("Subir foto propia", "Quitar la foto propia (vuelve a la del destino)")
+    # Incluye / No incluye: una línea por elemento (se guardan como InclusionExclusion).
+    incluye = forms.CharField(
+        label="Incluye",
+        required=False,
+        help_text="Una línea por cada cosa que incluye el tour.",
+        widget=forms.Textarea(attrs={"class": "form-input", "rows": 6, "placeholder": "Transporte autorizado\nGuía de turismo\nAlmuerzo"}),
+    )
+    no_incluye = forms.CharField(
+        label="No incluye",
+        required=False,
+        help_text="Una línea por cada cosa que no incluye.",
+        widget=forms.Textarea(attrs={"class": "form-input", "rows": 6, "placeholder": "Comidas y bebidas extras\nPropinas"}),
+    )
 
     class Meta:
         model = Tour
-        fields = ["title", "destination", "categorias", "duration_days", "description", "price_usd", "foto", "foto_alt"]
+        fields = [
+            "title", "subtitulo", "destination", "categorias", "duration_days", "horario", "description",
+            "price_usd", "precio_anterior", "notas_precio", "publicado", "informacion_adicional", "foto", "foto_alt",
+        ]
         labels = {"foto_alt": "Descripción de la foto", "categorias": "Tipo de viaje"}
         help_texts = {
             "categorias": "Marca todas las que apliquen: en el sitio se puede filtrar los tours por tipo de viaje.",
@@ -94,6 +115,11 @@ class TourForm(forms.ModelForm):
             "duration_days": forms.NumberInput(attrs={"class": "form-input", "min": "1", "max": str(Tour.MAX_DURATION_DAYS), "step": "1"}),
             "description": forms.Textarea(attrs={"class": "form-input", "rows": 4}),
             "price_usd": forms.NumberInput(attrs={"class": "form-input", "step": "0.01", "min": "0.01"}),
+            "precio_anterior": forms.NumberInput(attrs={"class": "form-input", "step": "0.01", "min": "0.01"}),
+            "notas_precio": _texto("Ej. $355 en compartido / $575 en privado"),
+            "subtitulo": _texto("Ej. Full Day – Naturaleza y alta montaña"),
+            "horario": _texto("Ej. Salida 07:00 · Retorno 17:00 aprox."),
+            "informacion_adicional": forms.Textarea(attrs={"class": "form-input", "rows": 6}),
             "foto_alt": _descripcion_foto(),
         }
         error_messages = {
@@ -115,6 +141,35 @@ class TourForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["destination"].queryset = Destination.objects.all()
         self.fields["destination"].empty_label = "— Selecciona un destino —"
+        self.fields["price_usd"].help_text = "Por persona. Puede quedar vacío solo si el tour no está publicado."
+        if self.instance.pk:
+            items = self.instance.inclusiones_exclusiones.all()
+            Tipo = InclusionExclusion.Tipo
+            self.fields["incluye"].initial = "\n".join(i.descripcion for i in items if i.tipo == Tipo.INCLUYE)
+            self.fields["no_incluye"].initial = "\n".join(i.descripcion for i in items if i.tipo == Tipo.NO_INCLUYE)
+
+    def _validar_lista(self, campo):
+        lineas = _lista(self.cleaned_data.get(campo, ""))
+        maximo = InclusionExclusion._meta.get_field("descripcion").max_length
+        largas = [n for n, linea in enumerate(lineas, start=1) if len(linea) > maximo]
+        if largas:
+            raise forms.ValidationError(f"La línea {largas[0]} pasa de {maximo} caracteres: divídela en dos.")
+        return lineas
+
+    def clean_incluye(self):
+        return self._validar_lista("incluye")
+
+    def clean_no_incluye(self):
+        return self._validar_lista("no_incluye")
+
+    def guardar_inclusiones(self, tour):
+        """Reemplaza el incluye / no incluye del tour por las líneas del formulario."""
+        Tipo = InclusionExclusion.Tipo
+        tour.inclusiones_exclusiones.all().delete()
+        InclusionExclusion.objects.bulk_create(
+            [InclusionExclusion(tour=tour, tipo=Tipo.INCLUYE, descripcion=d) for d in self.cleaned_data["incluye"]]
+            + [InclusionExclusion(tour=tour, tipo=Tipo.NO_INCLUYE, descripcion=d) for d in self.cleaned_data["no_incluye"]]
+        )
 
     def clean_title(self):
         title = " ".join(self.cleaned_data["title"].split())
@@ -231,3 +286,69 @@ class CategoriaForm(forms.ModelForm):
         if commit:
             categoria.save()
         return categoria
+
+
+# ---------------------------------------------------------------- Itinerario y galería del tour
+
+class DiaItinerarioForm(forms.ModelForm):
+    class Meta:
+        model = DiaItinerario
+        fields = ["numero_dia", "titulo_dia", "descripcion_detallada"]
+        labels = {"numero_dia": "Día", "titulo_dia": "Título del día", "descripcion_detallada": "Qué se hace"}
+        widgets = {
+            "numero_dia": forms.NumberInput(attrs={"class": "form-input", "min": "1", "max": str(Tour.MAX_DURATION_DAYS)}),
+            "titulo_dia": _texto("Ej. Parque Nacional Cotopaxi – Refugio José Rivas"),
+            "descripcion_detallada": forms.Textarea(attrs={"class": "form-input", "rows": 4}),
+        }
+        error_messages = {
+            "titulo_dia": {"required": "Ponle un título al día."},
+            "descripcion_detallada": {"required": "Describe qué se hace este día."},
+            "numero_dia": {"required": "Indica el número del día."},
+        }
+
+
+class BaseItinerarioFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        # Antes que la validación de Django, para mostrar el error en el día repetido
+        # (la de Django solo da un mensaje general de «información duplicada»).
+        vistos = set()
+        for form in self.forms:
+            if not form.cleaned_data or form.cleaned_data.get("DELETE"):
+                continue
+            numero = form.cleaned_data.get("numero_dia")
+            if numero in vistos:
+                form.add_error("numero_dia", f"El día {numero} está repetido.")
+            vistos.add(numero)
+        super().clean()
+
+
+ItinerarioFormSet = forms.inlineformset_factory(
+    Tour, DiaItinerario, form=DiaItinerarioForm, formset=BaseItinerarioFormSet, extra=0, can_delete=True,
+)
+
+
+class FotoTourForm(forms.ModelForm):
+    foto = forms.ImageField(
+        label="Foto",
+        help_text=FOTO_AYUDA,
+        validators=[FileExtensionValidator(FOTO_FORMATOS), validar_peso_foto],
+        widget=forms.ClearableFileInput(attrs={"class": "form-input", "accept": "image/jpeg,image/png,image/webp"}),
+        error_messages={
+            "required": "Elige una foto.",
+            "invalid_image": "El archivo no es una imagen válida. Sube una foto JPG, PNG o WebP.",
+            "invalid_extension": "Formato no admitido. Sube una foto JPG, PNG o WebP.",
+        },
+    )
+
+    class Meta:
+        model = FotoTour
+        fields = ["foto", "foto_alt", "orden"]
+        labels = {"foto_alt": "Descripción de la foto", "orden": "Orden"}
+        widgets = {
+            "foto_alt": _texto("Ej. Tortuga gigante en la Reserva El Chato"),
+            "orden": forms.NumberInput(attrs={"class": "form-input", "min": "0"}),
+        }
+        error_messages = {"foto_alt": {"required": "Describe la foto: la leen los lectores de pantalla y Google."}}
+
+
+GaleriaFormSet = forms.inlineformset_factory(Tour, FotoTour, form=FotoTourForm, extra=0, can_delete=True)
