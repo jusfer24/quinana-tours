@@ -25,6 +25,18 @@ export interface Tour {
 	foto_alt: string;
 	/** Slugs de sus categorías (tipos de viaje). */
 	categorias: string[];
+	// Información adicional (ventana del tour, ver TourDetalle.astro).
+	subtitulo: string;
+	horario: string;
+	/** Precio antes de la oferta (se muestra tachado) o null. */
+	precio_anterior: string | null;
+	notas_precio: string;
+	itinerario: { dia: number; titulo: string; descripcion: string }[];
+	incluye: string[];
+	no_incluye: string[];
+	/** Texto con «## Encabezado» y líneas «- elemento» para listas. */
+	informacion_adicional: string;
+	galeria: { foto: string; foto_alt: string }[];
 }
 
 export interface Categoria {

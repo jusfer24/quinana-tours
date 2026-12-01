@@ -12,6 +12,7 @@ import HeroOferta from "./HeroOferta.astro";
 import { medidasDeFotos } from "../lib/fotos";
 import { categoriaLabel, destinoText, fetchCategorias, fetchDestinos, fetchTours, formatPrice } from "../lib/tours";
 import PerfilAltitud from "./PerfilAltitud.astro";
+import TourDetalle from "./TourDetalle.astro";
 import QuoteForm from "./QuoteForm";
 
 interface Props {
@@ -220,20 +221,33 @@ const selectClass =
 									<span class="text-musgo">{text.tours.days(tour.duration_days)}</span>
 								</p>
 								<h3 class="mt-1.5 text-xl leading-snug font-bold text-tinta" lang={tourLang}>
-									{tour.title}
+									<button
+										type="button"
+										class="text-left after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:text-terracota focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-offset-4 focus-visible:after:outline-terracota"
+										data-abrir-tour={tour.id}
+										aria-haspopup="dialog"
+									>
+										{tour.title}
+									</button>
 								</h3>
-								<p class="mt-2 line-clamp-3 flex-1 leading-relaxed text-musgo" lang={tourLang}>
+								<p class="mt-2 line-clamp-3 leading-relaxed text-musgo" lang={tourLang}>
 									{tour.description}
+								</p>
+								<p class="mt-2 flex-1 text-sm font-semibold text-terracota" aria-hidden="true">
+									<span class="inline-block transition-transform group-hover:translate-x-1">{text.tours.details} →</span>
 								</p>
 								<div class="mt-5 flex items-end justify-between gap-3 border-t border-borde pt-4">
 									<p class="text-xs text-musgo">
-										<span class="block font-display text-2xl font-extrabold text-selva">{formatPrice(tour.price_usd)}</span>
+										<span class="flex items-baseline gap-2">
+											<span class="font-display text-2xl font-extrabold text-selva">{formatPrice(tour.price_usd)}</span>
+											{tour.precio_anterior && <s class="text-sm">{formatPrice(tour.precio_anterior)}</s>}
+										</span>
 										{text.tours.perPerson}
 									</p>
 									<a
 										href="#cotizar"
 										data-cotizar-tour={tour.id}
-										class="rounded-full border border-selva px-4 py-2 text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
+										class="relative z-10 rounded-full border border-selva px-4 py-2 text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
 									>
 										{text.tours.ask}
 									</a>
@@ -246,6 +260,19 @@ const selectClass =
 				<p class="mt-10 rounded-xl bg-crema p-10 text-center text-musgo">{text.tours.empty}</p>
 			)
 		}
+		<div class="mt-12 flex flex-col items-center gap-3" id="tour-mas-bloque" hidden>
+			<p class="text-sm text-musgo" id="tour-mostrando" aria-live="polite"></p>
+			<button
+				type="button"
+				id="tour-mas"
+				class="inline-flex items-center gap-2 rounded-full border-2 border-selva px-7 py-3 font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
+				data-plantilla={text.tours.showing(0, 0).replace(/0/g, "#")}
+			>
+				{text.tours.more}
+				<span aria-hidden="true">↓</span>
+			</button>
+		</div>
+		<TourDetalle lang={lang} tours={tours} destinos={destinos} categorias={todasLasCategorias} />
 		<p id="tour-empty" class="mt-10 rounded-xl bg-crema p-10 text-center text-musgo" hidden>
 			{text.tours.noMatch}
 			<a href="#cotizar" class="font-semibold text-terracota hover:underline">{text.tours.noMatchCta}</a>
@@ -338,12 +365,26 @@ const selectClass =
 <script>
 	const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+	// «Consultar» / «Solicitar cotización» de un tour: se recuerda el tour elegido para el
+	// formulario, que puede activarse después del clic (ver QuoteForm).
+	document.addEventListener("click", (event) => {
+		const link = (event.target as HTMLElement).closest<HTMLElement>("[data-cotizar-tour]");
+		if (link?.dataset.cotizarTour) document.documentElement.dataset.tourElegido = link.dataset.cotizarTour;
+	});
+
 	// ---------- Filtro de tours ----------
 	const form = document.getElementById("tour-search") as HTMLFormElement;
 	const cards = [...document.querySelectorAll<HTMLElement>("[data-tour]")];
 	const count = document.getElementById("tour-count")!;
 	const empty = document.getElementById("tour-empty")!;
 	const clear = document.getElementById("tour-clear")!;
+	// «Ver más»: al inicio solo INICIALES tarjetas; cada clic muestra MAS más (sobre lo filtrado).
+	const INICIALES = 6;
+	const MAS = 3;
+	let limite = INICIALES;
+	const masBloque = document.getElementById("tour-mas-bloque")!;
+	const masBoton = document.getElementById("tour-mas") as HTMLButtonElement;
+	const mostrando = document.getElementById("tour-mostrando")!;
 
 	function inRange(value: number, range: string): boolean {
 		if (!range) return true;
@@ -358,15 +399,20 @@ const selectClass =
 		const duracion = String(data.get("duracion") ?? "");
 		const presupuesto = String(data.get("presupuesto") ?? "");
 		let visible = 0;
+		let mostradas = 0;
 		for (const card of cards) {
 			const match =
 				(!categoria || (card.dataset.categorias ?? "").split(" ").includes(categoria)) &&
 				(!destino || card.dataset.destino === destino) &&
 				inRange(Number(card.dataset.dias), duracion) &&
 				inRange(Number(card.dataset.precio), presupuesto);
-			card.hidden = !match;
 			if (match) visible++;
+			const dentro = match && visible <= limite;
+			card.hidden = !dentro;
+			if (dentro) mostradas++;
 		}
+		masBloque.hidden = visible <= limite;
+		mostrando.textContent = (masBoton.dataset.plantilla ?? "").replace("#", String(mostradas)).replace("#", String(visible));
 		count.textContent = String(visible);
 		empty.hidden = visible > 0 || cards.length === 0;
 		clear.hidden = !categoria && !destino && !duracion && !presupuesto;
@@ -378,11 +424,25 @@ const selectClass =
 		else updateCards();
 	}
 
-	form.addEventListener("change", applyFilters);
+	// Al cambiar un filtro se vuelve a mostrar solo las primeras.
+	form.addEventListener("change", () => {
+		limite = INICIALES;
+		applyFilters();
+	});
+	masBoton.addEventListener("click", () => {
+		const antes = limite;
+		limite += MAS;
+		applyFilters();
+		// Lleva el foco a la primera tarjeta nueva (teclado y lectores de pantalla).
+		const visibles = cards.filter((card) => !card.hidden);
+		visibles[antes]?.querySelector<HTMLElement>("[data-abrir-tour]")?.focus({ preventScroll: true });
+	});
+	updateCards();
 	form.addEventListener("submit", (event) => event.preventDefault());
 
 	clear.addEventListener("click", () => {
 		form.reset();
+		limite = INICIALES;
 		applyFilters();
 	});
 
@@ -390,6 +450,7 @@ const selectClass =
 	for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-region]")) {
 		link.addEventListener("click", () => {
 			(form.elements.namedItem("destino") as HTMLSelectElement).value = link.dataset.region!;
+			limite = INICIALES;
 			applyFilters();
 		});
 	}

@@ -85,7 +85,11 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 	});
 
 	// "Consultar" en una tarjeta de tour: deja ese tour elegido en el formulario.
+	// El formulario se activa al llegar a él (client:visible), así que el clic suele ocurrir antes:
+	// la página guarda el tour en <html data-tour-elegido> y aquí se lee al activarse.
 	useEffect(() => {
+		const pendiente = document.documentElement.dataset.tourElegido;
+		if (pendiente) setValue("tour", pendiente, { shouldValidate: true });
 		function onClick(event: MouseEvent) {
 			const link = (event.target as HTMLElement).closest<HTMLElement>("[data-cotizar-tour]");
 			if (link) setValue("tour", link.dataset.cotizarTour ?? "", { shouldValidate: true });

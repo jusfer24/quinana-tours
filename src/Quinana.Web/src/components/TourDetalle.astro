@@ -1,0 +1,621 @@
+---
+// Ventana con la información completa de un tour: se abre al tocar su tarjeta ([data-abrir-tour]).
+// Diseño: foto grande con el título encima y las miniaturas apiladas a la derecha (tocar una la
+// pasa a la foto grande; tocar la grande la amplía a pantalla completa), datos en recuadros con
+// ícono, itinerario como línea de tiempo, incluye / no incluye en tarjetas, información adicional
+// en tarjetas por tema y un pie con el precio y el botón para cotizar.
+// Los datos van en un JSON y la ventana se arma al abrirla, siempre con textContent (el texto del
+// CRM nunca se interpreta como HTML). Las fotos se optimizan a WebP con getImage al compilar.
+// El botón de cotizar es un [data-cotizar-tour]: QuoteForm preselecciona el tour.
+import { getImage } from "astro:assets";
+import { t, type Lang } from "../i18n/ui";
+import { medidasDeFotos } from "../lib/fotos";
+import { categoriaLabel, destinoText, formatPrice, type Categoria, type Destino, type Tour } from "../lib/tours";
+
+interface Props {
+	lang: Lang;
+	tours: Tour[];
+	destinos: Destino[];
+	categorias: Categoria[];
+}
+
+const { lang, tours, destinos, categorias } = Astro.props;
+const text = t(lang).tours;
+const m = text.modal;
+
+// Fotos de cada tour: su portada (o la del destino) y su galería.
+const fotosDe = (tour: Tour) => {
+	const destino = destinos.find((d) => d.name === tour.destination);
+	const portada = tour.foto ?? destino?.foto;
+	const alt = tour.foto ? tour.foto_alt : "";
+	return [...(portada ? [{ foto: portada, foto_alt: alt }] : []), ...tour.galeria];
+};
+const medidas = await medidasDeFotos(tours.flatMap((tour) => fotosDe(tour).map((f) => f.foto)));
+const optimizar = async (src: string, ancho: number) => {
+	const { width, height } = medidas.get(src) ?? { width: 1600, height: 1067 };
+	const alto = Math.round((ancho * height) / width);
+	return (await getImage({ src, width: ancho, height: alto, format: "webp", quality: 80 })).src;
+};
+// «Salida: 07:00 am · Retorno: …» → «07:00 am»
+const salidaDe = (horario: string) => horario.match(/(?:Salida|Inicio)\s*:\s*([^·]+)/i)?.[1].trim().replace(/\.$/, "") ?? "";
+
+const datos = await Promise.all(
+	tours.map(async (tour) => {
+		const destino = destinos.find((d) => d.name === tour.destination);
+		return {
+			id: tour.id,
+			titulo: tour.title,
+			subtitulo: tour.subtitulo,
+			destino: destino ? destinoText(destino, lang).label : tour.destination,
+			dias: text.days(tour.duration_days),
+			horario: tour.horario,
+			salida: salidaDe(tour.horario),
+			precio: formatPrice(tour.price_usd),
+			anterior: tour.precio_anterior ? formatPrice(tour.precio_anterior) : "",
+			notas: tour.notas_precio,
+			descripcion: tour.description,
+			categorias: tour.categorias
+				.map((slug) => categorias.find((c) => c.slug === slug))
+				.filter((c): c is Categoria => Boolean(c))
+				.map((c) => categoriaLabel(c, lang)),
+			itinerario: tour.itinerario,
+			incluye: tour.incluye,
+			noIncluye: tour.no_incluye,
+			info: tour.informacion_adicional,
+			fotos: await Promise.all(
+				fotosDe(tour).map(async (f) => ({
+					src: await optimizar(f.foto, 1200),
+					grande: await optimizar(f.foto, 1600),
+					mini: await optimizar(f.foto, 200),
+					alt: f.foto_alt,
+				})),
+			),
+		};
+	}),
+);
+const etiquetas = {
+	photo: m.photo(1, 2).replace("1", "{n}").replace("2", "{total}"),
+	day: m.day,
+	readMore: m.readMore,
+	readLess: m.readLess,
+};
+---
+
+<script type="application/json" id="tours-detalle" set:html={JSON.stringify({ tours: datos, etiquetas }).replace(/</g, "\\u003c")} />
+
+<dialog
+	id="tour-detalle"
+	class="tour-detalle m-auto w-[min(100%-1rem,72rem)] overflow-hidden rounded-[2rem] bg-crema p-0 text-tinta shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-sm"
+	aria-labelledby="tour-detalle-titulo"
+	lang={lang === "es" ? undefined : "es"}
+>
+	<div class="grid max-h-[min(94svh,860px)] md:h-[min(94svh,860px)] md:grid-cols-[1.05fr_1fr]">
+		<!-- ============ Foto grande, título y miniaturas ============ -->
+		<div class="relative h-[42svh] min-h-64 overflow-hidden bg-laguna-profundo md:h-full" data-galeria>
+			<button type="button" class="tour-detalle-ampliar group absolute inset-0 block h-full w-full cursor-zoom-in" data-ampliar aria-label={m.zoom}>
+				<img class="tour-detalle-foto h-full w-full object-cover" alt="" data-foto />
+				<span class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/25"></span>
+				<span class="pointer-events-none absolute right-16 bottom-4 grid h-9 w-9 place-items-center rounded-full bg-black/35 md:right-4 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">
+					<svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2M11 8.5v5M8.5 11h5"></path></svg>
+				</span>
+			</button>
+			<ul class="absolute top-4 left-4 flex max-w-[60%] flex-wrap gap-1.5" data-categorias></ul>
+			<!-- Miniaturas apiladas a la derecha -->
+			<ul class="tour-detalle-minis absolute top-[calc(50%+1.25rem)] right-3 flex max-h-[72%] -translate-y-1/2 md:top-1/2 flex-col gap-2.5 overflow-y-auto p-1" data-miniaturas></ul>
+			<!-- Título sobre la foto -->
+			<div class="pointer-events-none absolute inset-x-0 bottom-0 p-5 pr-24 text-white sm:p-7 sm:pr-28">
+				<p class="font-serif text-lg text-[#f6b08f] italic" data-subtitulo></p>
+				<h2 id="tour-detalle-titulo" class="mt-0.5 text-3xl leading-[1.05] font-extrabold tracking-tight sm:text-4xl" data-titulo></h2>
+				<p class="mt-2 flex items-center gap-1.5 text-sm font-semibold text-white/85">
+					<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+					<span data-destino-foto></span>
+				</p>
+			</div>
+			<p class="absolute bottom-4 left-5 hidden" data-foto-contador></p>
+		</div>
+
+		<!-- ============ Información ============ -->
+		<div class="flex min-h-0 flex-col">
+			<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-6 sm:px-7" data-desplazable>
+				<!-- Datos en recuadros -->
+				<ul class="grid gap-2.5" data-datos></ul>
+
+				<section class="mt-6">
+					<h3 class="text-lg font-bold text-selva">{m.description}</h3>
+					<p class="tour-detalle-desc mt-2 leading-relaxed text-musgo" data-descripcion></p>
+					<button type="button" class="mt-1 text-sm font-semibold text-terracota hover:underline" data-leer-mas></button>
+				</section>
+
+				<p class="tour-detalle-notas mt-4 flex items-start gap-2.5 rounded-2xl bg-white px-4 py-3 text-sm text-tinta" data-notas-bloque>
+					<span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-terracota/10 text-terracota" aria-hidden="true">$</span>
+					<span data-notas></span>
+				</p>
+				<p class="mt-3 flex items-start gap-2.5 rounded-2xl bg-white px-4 py-3 text-sm text-tinta" data-horario-bloque>
+					<svg class="mt-0.5 h-5 w-5 shrink-0 text-terracota" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+					<span><strong>{m.schedule}:</strong> <span data-horario></span></span>
+				</p>
+
+				<section class="mt-8" data-itinerario-bloque>
+					<h3 class="text-lg font-bold text-selva">{m.itinerary}</h3>
+					<ol class="tour-detalle-linea relative mt-4 space-y-3" data-itinerario></ol>
+				</section>
+
+				<div class="mt-8 grid gap-3 sm:grid-cols-2" data-listas>
+					<section class="rounded-3xl bg-white p-5" data-incluye-bloque>
+						<h3 class="flex items-center gap-2 font-bold text-selva">
+							<span class="grid h-7 w-7 place-items-center rounded-full bg-selva text-xs text-white" aria-hidden="true">✓</span>{m.includes}
+						</h3>
+						<ul class="mt-3 space-y-2 text-sm" data-incluye></ul>
+					</section>
+					<section class="rounded-3xl bg-white p-5" data-no-incluye-bloque>
+						<h3 class="flex items-center gap-2 font-bold text-terracota">
+							<span class="grid h-7 w-7 place-items-center rounded-full bg-terracota/15 text-xs" aria-hidden="true">✕</span>{m.notIncludes}
+						</h3>
+						<ul class="mt-3 space-y-2 text-sm" data-no-incluye></ul>
+					</section>
+				</div>
+
+				<section class="mt-8" data-info-bloque>
+					<h3 class="text-lg font-bold text-selva">{m.info}</h3>
+					<div class="mt-3 space-y-3" data-info></div>
+				</section>
+			</div>
+
+			<!-- Pie: precio y cotizar -->
+			<div class="flex items-center justify-between gap-3 border-t border-borde bg-white px-5 py-4 sm:px-7">
+				<div>
+					<p class="text-xs font-semibold tracking-wide text-musgo uppercase">{m.from}</p>
+					<p class="flex items-baseline gap-2">
+						<span class="font-display text-3xl font-extrabold text-selva" data-precio></span>
+						<s class="text-sm text-musgo" data-antes></s>
+						<span class="text-xs text-musgo">{m.perPerson}</span>
+					</p>
+				</div>
+				<a
+					href="#cotizar"
+					class="tour-detalle-cotizar group flex items-center gap-3 rounded-full bg-selva py-2 pr-2 pl-5 font-semibold text-white transition-colors hover:bg-selva-claro"
+					data-cotizar-tour
+					data-cerrar-y-cotizar
+				>
+					{m.ask}
+					<span class="grid h-11 w-11 place-items-center rounded-full bg-terracota transition-transform group-hover:translate-x-1" aria-hidden="true">
+						<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg>
+					</span>
+				</a>
+			</div>
+		</div>
+	</div>
+
+	<button
+		type="button"
+		class="absolute top-3 right-3 z-10 grid h-10 w-10 place-items-center rounded-full bg-white/95 text-selva shadow-lg transition hover:rotate-90 hover:bg-white"
+		data-cerrar
+		aria-label={m.close}
+	>
+		<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+	</button>
+
+	<!-- ============ Foto ampliada a pantalla completa ============ -->
+	<div class="tour-detalle-visor fixed inset-0 z-20 grid place-items-center bg-black/92 p-4" data-visor hidden>
+		<img class="max-h-[88svh] max-w-full rounded-xl object-contain shadow-2xl" alt="" data-visor-foto />
+		<p class="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold text-white" data-visor-contador></p>
+		<button type="button" class="absolute top-1/2 left-3 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25" data-visor-anterior aria-label={m.prevPhoto}>
+			<svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+		</button>
+		<button type="button" class="absolute top-1/2 right-3 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25" data-visor-siguiente aria-label={m.nextPhoto}>
+			<svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+		</button>
+		<button type="button" class="absolute top-4 right-4 grid h-11 w-11 place-items-center rounded-full bg-white text-selva" data-visor-cerrar aria-label={m.close}>
+			<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+		</button>
+	</div>
+
+	<!-- Etiquetas de los recuadros de datos (las lee el script) -->
+	<template data-etiquetas-datos>
+		<span data-clave="duracion">{m.duration}</span>
+		<span data-clave="region">{m.region}</span>
+		<span data-clave="salida">{m.departure}</span>
+		<span data-clave="tipo">{m.type}</span>
+	</template>
+</dialog>
+
+<script>
+	type Dia = { dia: number; titulo: string; descripcion: string };
+	type Foto = { src: string; grande: string; mini: string; alt: string };
+	type DatosTour = {
+		id: number; titulo: string; subtitulo: string; destino: string; dias: string; horario: string; salida: string;
+		precio: string; anterior: string; notas: string; descripcion: string; categorias: string[];
+		itinerario: Dia[]; incluye: string[]; noIncluye: string[]; info: string; fotos: Foto[];
+	};
+
+	// Íconos de línea (24×24) para los recuadros y las tarjetas de información.
+	const ICONOS: Record<string, string[]> = {
+		reloj: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2"],
+		pin: ["M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z", "M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"],
+		sol: ["M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M12 2v2", "M12 20v2", "M4.9 4.9l1.4 1.4", "M17.7 17.7l1.4 1.4", "M2 12h2", "M20 12h2"],
+		brujula: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M15.5 8.5l-2 5-5 2 2-5z"],
+		alerta: ["M12 3l9.5 17h-19z", "M12 10v4", "M12 17h.01"],
+		mochila: ["M6 10a6 6 0 0 1 12 0v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z", "M9 4.5V4a3 3 0 0 1 6 0v.5", "M9 14h6v4H9z"],
+		regalo: ["M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", "M3 7h18v4H3z", "M12 7v14", "M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7z", "M12 7c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"],
+		personas: ["M10 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z", "M3 20v-1a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v1", "M16 4.6a3.5 3.5 0 0 1 0 6.8", "M21 20v-1a3.5 3.5 0 0 0-2.5-3.4"],
+		etiqueta: ["M3 12V4h8l10 10-8 8z", "M7.5 7.5h.01"],
+	};
+	const NS = "http://www.w3.org/2000/svg";
+	function icono(nombre: string, clase = "h-5 w-5") {
+		const svg = document.createElementNS(NS, "svg");
+		svg.setAttribute("viewBox", "0 0 24 24");
+		svg.setAttribute("fill", "none");
+		svg.setAttribute("stroke", "currentColor");
+		svg.setAttribute("stroke-width", "1.9");
+		svg.setAttribute("stroke-linecap", "round");
+		svg.setAttribute("stroke-linejoin", "round");
+		svg.setAttribute("class", clase);
+		svg.setAttribute("aria-hidden", "true");
+		for (const d of ICONOS[nombre] ?? ICONOS.brujula) {
+			const path = document.createElementNS(NS, "path");
+			path.setAttribute("d", d);
+			svg.append(path);
+		}
+		return svg;
+	}
+	// Ícono de cada tarjeta de información según su título.
+	function iconoDeTema(titulo: string) {
+		const t = titulo.toLowerCase();
+		if (/importante|aviso|condici/.test(t)) return "alerta";
+		if (/llevar|equipaje|recomend/.test(t)) return "mochila";
+		if (/beneficio/.test(t)) return "regalo";
+		if (/operador|gu[ií]a/.test(t)) return "personas";
+		return "brujula";
+	}
+
+	const fuente = document.getElementById("tours-detalle");
+	const dialogo = document.getElementById("tour-detalle") as HTMLDialogElement | null;
+	if (fuente && dialogo) {
+		const { tours, etiquetas } = JSON.parse(fuente.textContent ?? "{}") as { tours: DatosTour[]; etiquetas: Record<string, string> };
+		const porId = new Map(tours.map((tour) => [String(tour.id), tour]));
+		const nombresDatos = Object.fromEntries(
+			[...(dialogo.querySelector("template")!.content.querySelectorAll<HTMLElement>("[data-clave]"))].map((e) => [e.dataset.clave!, e.textContent ?? ""]),
+		);
+		const $ = <T extends HTMLElement = HTMLElement>(sel: string) => dialogo.querySelector<T>(sel)!;
+		const crear = (tag: string, clase = "", texto = "") => {
+			const el = document.createElement(tag);
+			if (clase) el.className = clase;
+			if (texto) el.textContent = texto;
+			return el;
+		};
+		const mostrar = (sel: string, visible: boolean) => ($(sel).hidden = !visible);
+		const contador = (n: number, total: number) => etiquetas.photo.replace("{n}", String(n)).replace("{total}", String(total));
+
+		// Párrafos y listas («- elemento») como checklist.
+		function bloques(texto: string) {
+			const piezas: HTMLElement[] = [];
+			let lista: HTMLElement | null = null;
+			for (const linea of texto.split("\n").map((l) => l.trim()).filter(Boolean)) {
+				if (linea.startsWith("- ")) {
+					lista ??= piezas[piezas.push(crear("ul", "space-y-1.5")) - 1];
+					const li = crear("li", "flex gap-2");
+					li.append(crear("span", "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-terracota"), crear("span", "", linea.slice(2)));
+					lista.append(li);
+					continue;
+				}
+				lista = null;
+				piezas.push(crear("p", "", linea));
+			}
+			return piezas;
+		}
+		// Información adicional: una tarjeta por «## Tema», con su ícono.
+		function tarjetasDeInfo(texto: string) {
+			const temas: { titulo: string; lineas: string[] }[] = [];
+			for (const linea of texto.split("\n")) {
+				if (linea.startsWith("## ")) temas.push({ titulo: linea.slice(3).trim(), lineas: [] });
+				else if (linea.trim()) (temas.at(-1) ?? temas[temas.push({ titulo: "", lineas: [] }) - 1]).lineas.push(linea);
+			}
+			return temas.map((tema, i) => {
+				const tarjeta = crear("details", "tour-detalle-tema group rounded-3xl bg-white") as HTMLDetailsElement;
+				tarjeta.open = i === 0;
+				const resumen = crear("summary", "flex cursor-pointer list-none items-center gap-3 px-5 py-4 font-semibold text-tinta");
+				const circulo = crear("span", "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-crema text-terracota");
+				circulo.append(icono(iconoDeTema(tema.titulo)));
+				resumen.append(circulo, crear("span", "flex-1", tema.titulo || nombresDatos.tipo), crear("span", "tour-detalle-flecha text-terracota transition-transform", "▾"));
+				const cuerpo = crear("div", "space-y-2 px-5 pb-5 text-sm leading-relaxed text-musgo");
+				cuerpo.append(...bloques(tema.lineas.join("\n")));
+				tarjeta.append(resumen, cuerpo);
+				return tarjeta;
+			});
+		}
+
+		// ---------- Galería ----------
+		let fotos: Foto[] = [];
+		let actual = 0;
+		const img = $<HTMLImageElement>("[data-foto]");
+		function verFoto(i: number) {
+			if (!fotos.length) return;
+			actual = (i + fotos.length) % fotos.length;
+			img.classList.remove("tour-detalle-foto--entra");
+			void img.offsetWidth; // reinicia la animación
+			img.src = fotos[actual].src;
+			img.alt = fotos[actual].alt;
+			img.classList.add("tour-detalle-foto--entra");
+			$("[data-miniaturas]").querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-current", String(j === actual)));
+			if (!$("[data-visor]").hidden) verVisor();
+		}
+
+		// ---------- Visor a pantalla completa ----------
+		const visor = $("[data-visor]");
+		const visorFoto = $<HTMLImageElement>("[data-visor-foto]");
+		function verVisor() {
+			visorFoto.src = fotos[actual].grande;
+			visorFoto.alt = fotos[actual].alt;
+			$("[data-visor-contador]").textContent = contador(actual + 1, fotos.length);
+			mostrar("[data-visor-anterior]", fotos.length > 1);
+			mostrar("[data-visor-siguiente]", fotos.length > 1);
+		}
+		function abrirVisor() {
+			if (!fotos.length) return;
+			visor.hidden = false;
+			verVisor();
+			$("[data-visor-cerrar]").focus();
+		}
+		function cerrarVisor() {
+			visor.hidden = true;
+			$("[data-ampliar]").focus();
+		}
+		$("[data-ampliar]").addEventListener("click", abrirVisor);
+		$("[data-visor-cerrar]").addEventListener("click", cerrarVisor);
+		$("[data-visor-anterior]").addEventListener("click", () => verFoto(actual - 1));
+		$("[data-visor-siguiente]").addEventListener("click", () => verFoto(actual + 1));
+		visor.addEventListener("click", (e) => {
+			if (e.target === visor) cerrarVisor();
+		});
+
+		function abrir(tour: DatosTour, disparador: HTMLElement | null) {
+			fotos = tour.fotos;
+			mostrar("[data-miniaturas]", fotos.length > 1);
+			$("[data-miniaturas]").replaceChildren(
+				...fotos.map((foto, i) => {
+					const li = crear("li");
+					const boton = crear("button", "tour-detalle-mini block overflow-hidden rounded-2xl") as HTMLButtonElement;
+					boton.type = "button";
+					boton.setAttribute("aria-label", contador(i + 1, fotos.length));
+					const mini = crear("img", "h-14 w-14 object-cover sm:h-16 sm:w-16") as HTMLImageElement;
+					mini.src = foto.mini;
+					mini.alt = "";
+					mini.loading = "lazy";
+					boton.append(mini);
+					boton.addEventListener("click", () => verFoto(i));
+					li.append(boton);
+					return li;
+				}),
+			);
+			verFoto(0);
+			$("[data-categorias]").replaceChildren(
+				...tour.categorias.slice(0, 3).map((c) => crear("li", "rounded-full bg-white/92 px-2.5 py-1 text-xs font-semibold text-selva shadow-sm", c)),
+			);
+
+			$("[data-titulo]").textContent = tour.titulo;
+			$("[data-subtitulo]").textContent = tour.subtitulo;
+			mostrar("[data-subtitulo]", Boolean(tour.subtitulo));
+			$("[data-destino-foto]").textContent = tour.destino;
+
+			// Recuadros de datos
+			const datos: [string, string, string][] = [
+				["reloj", nombresDatos.duracion, tour.dias],
+				["pin", nombresDatos.region, tour.destino],
+			];
+			if (tour.salida) datos.push(["sol", nombresDatos.salida, tour.salida]);
+			if (tour.categorias[0]) datos.push(["etiqueta", nombresDatos.tipo, tour.categorias[0]]);
+			$("[data-datos]").style.gridTemplateColumns = `repeat(${datos.length}, minmax(0, 1fr))`;
+			$("[data-datos]").replaceChildren(
+				...datos.map(([ic, nombre, valor]) => {
+					const li = crear("li", "tour-detalle-dato rounded-2xl bg-white px-3 py-3 text-center");
+					const circulo = crear("span", "mx-auto grid h-8 w-8 place-items-center rounded-full bg-crema text-terracota");
+					circulo.append(icono(ic, "h-4 w-4"));
+					li.append(circulo, crear("span", "mt-1.5 block text-[0.7rem] font-semibold tracking-wide text-musgo uppercase", nombre), crear("span", "mt-0.5 block font-display text-base leading-tight font-extrabold text-selva", valor));
+					return li;
+				}),
+			);
+
+			const desc = $("[data-descripcion]");
+			desc.textContent = tour.descripcion;
+			desc.classList.add("tour-detalle-desc--corta");
+			const leer = $<HTMLButtonElement>("[data-leer-mas]");
+			leer.textContent = etiquetas.readMore;
+			leer.hidden = tour.descripcion.length < 180;
+			leer.onclick = () => {
+				const corta = desc.classList.toggle("tour-detalle-desc--corta");
+				leer.textContent = corta ? etiquetas.readMore : etiquetas.readLess;
+			};
+
+			$("[data-precio]").textContent = tour.precio;
+			$("[data-antes]").textContent = tour.anterior;
+			$("[data-notas]").textContent = tour.notas;
+			mostrar("[data-notas-bloque]", Boolean(tour.notas));
+			$("[data-horario]").textContent = tour.horario;
+			mostrar("[data-horario-bloque]", Boolean(tour.horario));
+
+			// Itinerario: línea de tiempo con un desplegable por día (el primero abierto).
+			$("[data-itinerario]").replaceChildren(
+				...tour.itinerario.map((dia, i) => {
+					const li = crear("li", "relative pl-12");
+					li.append(crear("span", "tour-detalle-punto absolute top-2 left-0 grid h-9 w-9 place-items-center rounded-full bg-selva text-sm font-bold text-white ring-4 ring-crema", String(dia.dia)));
+					const detalle = crear("details", "tour-detalle-dia group rounded-2xl bg-white") as HTMLDetailsElement;
+					detalle.open = i === 0;
+					const resumen = crear("summary", "flex cursor-pointer list-none items-center gap-3 px-4 py-3");
+					const titulo = crear("span", "flex-1");
+					titulo.append(crear("span", "block text-[0.7rem] font-semibold tracking-wide text-terracota uppercase", `${etiquetas.day} ${dia.dia}`), crear("span", "block font-semibold leading-snug text-tinta", dia.titulo));
+					resumen.append(titulo, crear("span", "tour-detalle-flecha text-terracota transition-transform", "▾"));
+					const cuerpo = crear("div", "space-y-2 px-4 pb-4 text-sm leading-relaxed text-musgo");
+					cuerpo.append(...bloques(dia.descripcion));
+					detalle.append(resumen, cuerpo);
+					li.append(detalle);
+					return li;
+				}),
+			);
+			mostrar("[data-itinerario-bloque]", tour.itinerario.length > 0);
+
+			const lista = (items: string[], incluye: boolean) =>
+				items.map((item) => {
+					const li = crear("li", "flex gap-2.5");
+					li.append(
+						crear("span", `mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[0.65rem] font-bold ${incluye ? "bg-selva/10 text-selva" : "bg-terracota/10 text-terracota"}`, incluye ? "✓" : "✕"),
+						crear("span", "text-tinta", item),
+					);
+					return li;
+				});
+			$("[data-incluye]").replaceChildren(...lista(tour.incluye, true));
+			$("[data-no-incluye]").replaceChildren(...lista(tour.noIncluye, false));
+			mostrar("[data-incluye-bloque]", tour.incluye.length > 0);
+			mostrar("[data-no-incluye-bloque]", tour.noIncluye.length > 0);
+			mostrar("[data-listas]", tour.incluye.length + tour.noIncluye.length > 0);
+
+			$("[data-info]").replaceChildren(...tarjetasDeInfo(tour.info));
+			mostrar("[data-info-bloque]", Boolean(tour.info.trim()));
+
+			$("[data-cerrar-y-cotizar]").dataset.cotizarTour = String(tour.id);
+			$("[data-desplazable]").scrollTop = 0;
+			visor.hidden = true;
+			ultimoDisparador = disparador;
+			dialogo!.showModal();
+			document.documentElement.classList.add("con-ventana");
+		}
+
+		let ultimoDisparador: HTMLElement | null = null;
+		const cerrar = () => dialogo!.close();
+		dialogo.addEventListener("close", () => {
+			document.documentElement.classList.remove("con-ventana");
+			ultimoDisparador?.focus({ preventScroll: true });
+		});
+		// Esc: primero cierra la foto ampliada; después, la ventana.
+		dialogo.addEventListener("cancel", (e) => {
+			if (!visor.hidden) {
+				e.preventDefault();
+				cerrarVisor();
+			}
+		});
+		$("[data-cerrar]").addEventListener("click", cerrar);
+		dialogo.addEventListener("click", (e) => {
+			if (e.target === dialogo) cerrar();
+		});
+		$("[data-cerrar-y-cotizar]").addEventListener("click", cerrar);
+		dialogo.addEventListener("keydown", (e) => {
+			if ((e.target as HTMLElement).closest("summary, a, input, textarea")) return;
+			if (e.key === "ArrowLeft") verFoto(actual - 1);
+			if (e.key === "ArrowRight") verFoto(actual + 1);
+		});
+
+		document.addEventListener("click", (e) => {
+			const disparador = (e.target as HTMLElement).closest<HTMLElement>("[data-abrir-tour]");
+			if (!disparador) return;
+			const tour = porId.get(disparador.dataset.abrirTour ?? "");
+			if (!tour) return;
+			e.preventDefault();
+			abrir(tour, disparador);
+		});
+	}
+</script>
+
+<style>
+	/* Entrada de la ventana y del fondo. */
+	.tour-detalle[open] {
+		animation: tour-detalle-entra 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.tour-detalle[open]::backdrop {
+		animation: tour-detalle-fondo 0.4s ease;
+	}
+	@keyframes tour-detalle-entra {
+		from {
+			opacity: 0;
+			transform: translateY(28px) scale(0.97);
+		}
+	}
+	@keyframes tour-detalle-fondo {
+		from {
+			opacity: 0;
+		}
+	}
+	.tour-detalle-foto {
+		transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.tour-detalle-ampliar:hover .tour-detalle-foto {
+		transform: scale(1.04);
+	}
+	.tour-detalle-foto--entra {
+		animation: tour-detalle-foto 0.5s ease;
+	}
+	@keyframes tour-detalle-foto {
+		from {
+			opacity: 0.25;
+			transform: scale(1.06);
+		}
+	}
+	.tour-detalle-minis {
+		scrollbar-width: none;
+	}
+	.tour-detalle-visor:not([hidden]) {
+		animation: tour-detalle-fondo 0.25s ease;
+	}
+	/* Descripción corta (3 líneas) con «Leer más». */
+	:global(.tour-detalle-desc--corta) {
+		display: -webkit-box;
+		-webkit-line-clamp: 3;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	/* Línea de tiempo del itinerario. */
+	.tour-detalle-linea::before {
+		content: "";
+		position: absolute;
+		top: 1.5rem;
+		bottom: 1.5rem;
+		left: 1.08rem;
+		width: 2px;
+		background-image: linear-gradient(to bottom, #c2562e 55%, transparent 0);
+		background-size: 2px 9px;
+		opacity: 0.5;
+	}
+	/* Elementos creados por el script (sin el atributo de alcance de Astro): estilos globales. */
+	:global(.tour-detalle-mini) {
+		border: 3px solid rgb(255 255 255 / 0.55);
+		box-shadow: 0 6px 16px rgb(0 0 0 / 0.3);
+		transition:
+			border-color 0.2s,
+			transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	:global(.tour-detalle-mini:hover) {
+		transform: scale(1.06);
+	}
+	:global(.tour-detalle-mini[aria-current="true"]) {
+		border-color: #fff;
+		transform: scale(1.08);
+	}
+	:global(.tour-detalle-dato) {
+		transition: transform 0.25s ease;
+	}
+	:global(.tour-detalle-dato:hover) {
+		transform: translateY(-2px);
+	}
+	:global(.tour-detalle-dia[open] .tour-detalle-flecha),
+	:global(.tour-detalle-tema[open] .tour-detalle-flecha) {
+		transform: rotate(180deg);
+	}
+	:global(.tour-detalle-dia summary::-webkit-details-marker),
+	:global(.tour-detalle-tema summary::-webkit-details-marker) {
+		display: none;
+	}
+	:global(.tour-detalle-dia[open] ~ *),
+	:global(.tour-detalle-punto) {
+		transition: background-color 0.3s;
+	}
+	/* Con la ventana abierta, la página de fondo no se desplaza. */
+	:global(html.con-ventana) {
+		overflow: hidden;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.tour-detalle[open],
+		.tour-detalle[open]::backdrop,
+		.tour-detalle-foto--entra,
+		.tour-detalle-visor:not([hidden]) {
+			animation: none;
+		}
+	}
+</style>
