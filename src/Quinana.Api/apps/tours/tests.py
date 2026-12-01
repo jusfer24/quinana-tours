@@ -246,7 +246,7 @@ class CatalogoEnElCrmTestCase(TestCase):
         Destination.objects.filter(pk=self.andes.pk).update(frase="Editada en el CRM")
         Tour.objects.filter(pk=self.tour.pk).update(price_usd=Decimal("999.00"))
         Tour.objects.create(
-            title="Laguna del Quilotoa y Cotopaxi", destination=self.andes, duration_days=3,
+            title="Cumbre Cotopaxi", destination=self.andes, duration_days=3,
             description="Editada en el CRM.", price_usd=Decimal("123.00"),
         )
         call_command("cargar_catalogo", stdout=io.StringIO())
@@ -254,7 +254,7 @@ class CatalogoEnElCrmTestCase(TestCase):
         self.andes.refresh_from_db()
         self.assertEqual(self.andes.frase, "Editada en el CRM")
         self.assertTrue(self.andes.foto)  # la foto vacía sí se completa
-        self.assertEqual(Tour.objects.get(title="Laguna del Quilotoa y Cotopaxi").price_usd, Decimal("123.00"))
+        self.assertEqual(Tour.objects.get(title="Cumbre Cotopaxi").price_usd, Decimal("123.00"))
         self.assertEqual(Tour.objects.get(pk=self.tour.pk).price_usd, Decimal("999.00"))
 
 
@@ -331,7 +331,7 @@ class CategoriasTestCase(TestCase):
         self.assertFalse(Categoria.objects.filter(pk=cultura.pk).exists())
         self.assertTrue(Tour.objects.filter(pk=self.tour.pk).exists())
 
-    def test_cargar_catalogo_asigna_categorias_a_los_tours_de_ejemplo(self):
+    def test_cargar_catalogo_asigna_categorias_a_los_tours(self):
         call_command("cargar_catalogo", stdout=io.StringIO())
-        quito = Tour.objects.get(title="Quito colonial y Mitad del Mundo")
+        quito = Tour.objects.get(title="City Tour Quito")
         self.assertEqual([c.slug for c in quito.categorias.all()], ["cultural"])
