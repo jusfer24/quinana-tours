@@ -51,6 +51,16 @@ export default defineConfig({
       subsets: ['latin'],
       fallbacks: ['sans-serif'],
     },
+    {
+      // Cursiva de la portada («a tu medida.»).
+      provider: fontProviders.fontsource(),
+      name: 'Instrument Serif',
+      cssVariable: '--font-instrument-serif',
+      weights: ['400'],
+      styles: ['italic'],
+      subsets: ['latin'],
+      fallbacks: ['serif'],
+    },
   ],
 
   vite: {

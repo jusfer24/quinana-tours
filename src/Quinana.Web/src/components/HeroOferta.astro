@@ -1,0 +1,681 @@
+---
+// Portada pública: la foto del destino ocupa todo el fondo y las tarjetas de los destinos
+// (del CRM) están abajo a la derecha. Al elegir una tarjeta cambian el fondo, el nombre, la
+// frase y los datos de la izquierda, con transición.
+// El círculo del regalo (texto girando) abre el descuento solo si el viajero lo pulsa: el texto
+// de la izquierda se desliza y entra el 10% con «Crear cuenta» e «Iniciar sesión».
+// Script pequeño, sin React. Sin JavaScript se ve el primer destino y el descuento debajo.
+import { Image } from "astro:assets";
+import quilotoa from "../assets/quilotoa.jpg";
+import { t, type Lang } from "../i18n/ui";
+import { medidasDeFotos } from "../lib/fotos";
+import type { Destino } from "../lib/tours";
+import Icon from "./Icon.astro";
+
+type Region = Destino & { label: string; tagline: string; alt: string; count: number; from: number | null };
+
+interface Props {
+	lang: Lang;
+	regiones: Region[];
+}
+
+const { lang, regiones } = Astro.props;
+const { hero } = t(lang);
+const dosCifras = (n: number) => String(n).padStart(2, "0");
+// Cada foto se mide una sola vez (fondo y tarjeta usan la misma).
+const medidas = await medidasDeFotos(regiones.map((region) => region.foto));
+const total = regiones.length;
+// Texto que gira alrededor del regalo (radio 78 en un lienzo de 200).
+const RADIO = 78;
+const circunferencia = Math.round(2 * Math.PI * RADIO);
+const destellos = Array.from({ length: 12 }, (_, i) => ({
+	angulo: i * 30,
+	color: ["#c2562e", "#f6b08f", "#faf6ee", "#e9b949"][i % 4],
+}));
+---
+
+<section
+	class="oferta relative isolate flex min-h-[min(90svh,860px)] overflow-hidden bg-laguna-profundo text-white"
+	data-oferta
+	data-estado="cerrado"
+	aria-roledescription="carrusel"
+	aria-label={hero.choose}
+>
+	<!-- Fondos: uno por destino, se cruzan al cambiar -->
+	{
+		regiones.length > 0 ? (
+			regiones.map((region, i) => (
+				<div class="oferta-fondo absolute inset-0 -z-20" data-fondo={i} data-actual={i === 0 ? "" : undefined}>
+					{region.foto ? (
+						<Image
+							src={region.foto}
+							{...medidas.get(region.foto)}
+							alt={i === 0 ? region.alt : ""}
+							widths={[768, 1280, 1920]}
+							sizes="100vw"
+							loading={i === 0 ? "eager" : "lazy"}
+							fetchpriority={i === 0 ? "high" : "auto"}
+							class="h-full w-full object-cover"
+						/>
+					) : (
+						<Image src={quilotoa} alt="" widths={[768, 1280, 1920]} sizes="100vw" class="h-full w-full object-cover" />
+					)}
+				</div>
+			))
+		) : (
+			<div class="oferta-fondo absolute inset-0 -z-20" data-actual>
+				<Image src={quilotoa} alt={hero.imageAlt} widths={[768, 1280, 1920]} sizes="100vw" loading="eager" fetchpriority="high" class="h-full w-full object-cover" />
+			</div>
+		)
+	}
+	<div class="absolute inset-0 -z-10 bg-gradient-to-r from-laguna-profundo/85 via-laguna-profundo/35 to-transparent"></div>
+	<div class="absolute inset-0 -z-10 bg-gradient-to-t from-black/55 via-transparent to-black/10"></div>
+
+	<div
+		class="mx-auto grid w-full max-w-[88rem] content-end gap-10 px-4 pt-24 pb-8 sm:px-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end xl:gap-10 xl:pb-12"
+	>
+		<!-- ============ Izquierda: destino activo / descuento ============ -->
+		<div class="oferta-pila relative grid min-w-0 @container xl:mb-6">
+			<div class="oferta-panel oferta-intro" data-panel="intro">
+				<h1 class="flex items-center gap-3 text-xs font-bold tracking-[0.22em] text-white/80 uppercase">
+					<span class="h-px w-8 bg-[#f6b08f]"></span>
+					{hero.h1}
+				</h1>
+
+				<!-- Frase, nombre y datos de cada destino, apilados: solo se ve el actual -->
+				<div class="mt-5 grid" aria-live="polite">
+					{
+						regiones.map((region, i) => (
+							<div class="oferta-dato" data-dato={i} data-actual={i === 0 ? "" : undefined}>
+								{region.tagline && <p class="font-serif text-2xl text-[#f6b08f] italic md:text-3xl">{region.tagline}</p>}
+								<p class="mt-1 font-display text-[clamp(3rem,15cqw,7.5rem)] leading-[0.88] font-extrabold tracking-tight uppercase">
+									{region.label}
+								</p>
+							</div>
+						))
+					}
+				</div>
+
+				<p class="mt-5 max-w-md text-xs font-bold tracking-[0.22em] text-white/60 uppercase">{hero.eyebrow}</p>
+
+				<div class="mt-7 flex flex-wrap items-center gap-3">
+					<a
+						href="#tours"
+						class="group inline-flex items-center gap-3 rounded-full bg-terracota py-2.5 pr-2.5 pl-6 font-semibold text-white shadow-lg shadow-black/25 transition-colors hover:bg-terracota-oscuro"
+						data-region={regiones[0]?.name}
+						data-regiones={regiones.map((region) => region.name).join("|")}
+						data-ver-tours
+					>
+						{hero.seeTours}
+						<span class="grid h-8 w-8 place-items-center rounded-full bg-white/20 transition-transform group-hover:translate-x-0.5">
+							<Icon name="arrow" class="h-4 w-4" />
+						</span>
+					</a>
+					<a
+						href="#cotizar"
+						class="inline-flex items-center rounded-full border-2 border-white/70 px-6 py-3 font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-selva"
+					>
+						{hero.quote}
+					</a>
+				</div>
+			</div>
+
+			<!-- Descuento -->
+			<div class="oferta-panel oferta-premio" data-panel="premio" id="oferta-premio" inert>
+				<p
+					class="oferta-aparece inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm"
+					style="--i:0"
+				>
+					<Icon name="gift" class="h-4 w-4 text-[#f6b08f]" />
+					{hero.badge}
+				</p>
+				<div class="oferta-aparece relative mt-4" style="--i:1">
+					<span class="pointer-events-none absolute top-1/2 left-24" aria-hidden="true">
+						{
+							destellos.map(({ angulo, color }) => (
+								<span class="oferta-destello" style={`--angulo:${angulo}deg;--color:${color}`} />
+							))
+						}
+					</span>
+					<p class="font-display text-[clamp(6rem,18vw,9.5rem)] leading-[0.85] font-extrabold tracking-tighter text-[#f6b08f]">
+						<span data-count>10</span>%
+					</p>
+				</div>
+				<p class="oferta-aparece mt-2 max-w-[24rem] font-serif text-[clamp(2rem,5vw,3rem)] leading-tight italic" style="--i:2">
+					{hero.discount}
+				</p>
+				<p class="oferta-aparece mt-4 max-w-md text-lg leading-relaxed text-white/85" style="--i:3">{hero.offerText}</p>
+				<div class="oferta-aparece mt-7 flex flex-wrap items-center gap-3" style="--i:4">
+					<a
+						href="/login#registro"
+						class="oferta-registro inline-flex items-center gap-2 rounded-full bg-terracota px-7 py-3.5 font-semibold text-white shadow-lg shadow-black/25 transition-colors hover:bg-terracota-oscuro"
+						data-registro
+					>
+						{hero.register}
+						<Icon name="arrow" class="h-4 w-4" />
+					</a>
+					<a
+						href="/login#iniciar-sesion"
+						class="inline-flex items-center rounded-full border-2 border-white/70 px-6 py-3 font-semibold text-white transition-colors hover:bg-white hover:text-selva"
+					>
+						{hero.login}
+					</a>
+				</div>
+				<p class="oferta-aparece mt-4 max-w-md text-xs leading-relaxed text-white/70" style="--i:5">{hero.fine}</p>
+				<button
+					type="button"
+					class="oferta-aparece mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-white/75 hover:text-white"
+					style="--i:6"
+					data-volver
+				>
+					<Icon name="arrow" class="h-4 w-4 rotate-180" />
+					{hero.close}
+				</button>
+			</div>
+		</div>
+
+		<!-- ============ Derecha: regalo, tarjetas y controles ============ -->
+		<div class="flex min-w-0 flex-col gap-6 xl:items-end">
+			<!-- Círculo del regalo: texto girando alrededor del botón -->
+			<div class="flex flex-row-reverse items-center justify-start gap-4">
+				<div class="oferta-flota relative grid h-32 w-32 shrink-0 place-items-center rounded-full border border-white/20 bg-black/25 backdrop-blur-md md:h-40 md:w-40">
+					<svg class="oferta-anillo absolute inset-0 h-full w-full text-white" viewBox="0 0 200 200" aria-hidden="true">
+						<defs>
+							<path
+								id={`oferta-ruta-${lang}`}
+								d={`M100,100 m-${RADIO},0 a${RADIO},${RADIO} 0 1,1 ${RADIO * 2},0 a${RADIO},${RADIO} 0 1,1 -${RADIO * 2},0`}
+							></path>
+						</defs>
+						<text class="text-[15px] font-bold tracking-[0.12em] uppercase" fill="currentColor">
+							<textPath href={`#oferta-ruta-${lang}`} textLength={circunferencia} lengthAdjust="spacing">{hero.ring}</textPath>
+						</text>
+					</svg>
+					<button
+						type="button"
+						class="oferta-boton relative grid h-16 w-16 place-items-center rounded-full bg-terracota text-white shadow-lg shadow-black/30 transition-transform hover:scale-105 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white md:h-[4.5rem] md:w-[4.5rem]"
+						aria-expanded="false"
+						aria-controls="oferta-premio"
+						aria-label={hero.open}
+						data-abrir
+						data-etiqueta-abrir={hero.open}
+						data-etiqueta-cerrar={hero.close}
+					>
+						<span class="oferta-onda absolute inset-0 rounded-full" aria-hidden="true"></span>
+						<span class="oferta-icono-regalo"><Icon name="gift" class="h-7 w-7" /></span>
+						<svg
+							class="oferta-icono-cerrar absolute h-6 w-6"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							aria-hidden="true"
+						>
+							<path d="M6 6l12 12M18 6L6 18"></path>
+						</svg>
+					</button>
+				</div>
+				<p class="oferta-pista inline-flex items-center gap-2 rounded-full xl:whitespace-nowrap bg-black/35 px-4 py-2 text-sm font-semibold text-[#f6b08f] backdrop-blur-sm" aria-hidden="true">
+					{hero.hint}
+					<svg class="h-5 w-10 shrink-0" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+						<path d="M2 14 C 14 4, 26 4, 36 10"></path>
+						<path d="M30 5 L36 10 L29 13"></path>
+					</svg>
+				</p>
+			</div>
+
+			{
+				total > 0 && (
+					<>
+						<!-- Tarjetas de los destinos -->
+						<ul class="oferta-tarjetas -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pt-6 pb-4 sm:-mx-3 sm:px-3 md:gap-4" role="list">
+							{regiones.map((region, i) => (
+								<li class="shrink-0 snap-start">
+									<button
+										type="button"
+										class="oferta-tarjeta group relative block h-48 w-36 overflow-hidden rounded-2xl text-left shadow-xl shadow-black/30 md:h-56 md:w-40"
+										aria-pressed={i === 0 ? "true" : "false"}
+										aria-label={region.label}
+										data-tarjeta={i}
+									>
+										{region.foto ? (
+											<Image
+												src={region.foto}
+												{...medidas.get(region.foto)}
+												alt=""
+												widths={[320, 480, 640]}
+												sizes="(min-width: 768px) 320px, 288px"
+												quality={85}
+												class="absolute inset-0 h-full w-full object-cover"
+											/>
+										) : (
+											<span class="absolute inset-0 bg-laguna" />
+										)}
+										<span class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+										{/* Las no elegidas se oscurecen con esta capa (un filtro las volvía borrosas). */}
+										<span class="oferta-velo absolute inset-0 bg-black/35" />
+										{/* Marco blanco de la elegida: por dentro, así no lo corta el borde de la lista. */}
+										<span class="oferta-marco pointer-events-none absolute inset-0 rounded-2xl border-[3px] border-white" />
+										<span class="absolute inset-x-0 bottom-0 p-3.5">
+											{region.tagline && <span class="block text-[11px] leading-tight text-white/75">{region.tagline}</span>}
+											<span class="mt-0.5 block font-display text-lg leading-tight font-extrabold uppercase">{region.label}</span>
+										</span>
+									</button>
+								</li>
+							))}
+						</ul>
+
+						<!-- Controles: anterior / siguiente, barra de avance y número -->
+						<div class="flex items-center gap-4 xl:w-full xl:justify-end">
+							<button
+								type="button"
+								class="grid h-11 w-11 place-items-center rounded-full border border-white/50 transition-colors hover:bg-white hover:text-selva"
+								aria-label={hero.prev}
+								data-anterior
+							>
+								<Icon name="arrow" class="h-4 w-4 rotate-180" />
+							</button>
+							<button
+								type="button"
+								class="grid h-11 w-11 place-items-center rounded-full border border-white/50 transition-colors hover:bg-white hover:text-selva"
+								aria-label={hero.next}
+								data-siguiente
+							>
+								<Icon name="arrow" class="h-4 w-4" />
+							</button>
+							<span class="h-px w-24 bg-white/30 md:w-40" aria-hidden="true">
+								<span class="oferta-avance block h-full bg-white" style={`width:${100 / total}%`} data-avance></span>
+							</span>
+							<span class="font-display text-3xl font-extrabold tabular-nums md:text-4xl" aria-hidden="true">
+								<span data-numero>{dosCifras(1)}</span>
+								<span class="text-base text-white/50"> / {dosCifras(total)}</span>
+							</span>
+						</div>
+					</>
+				)
+			}
+		</div>
+	</div>
+
+	<p class="sr-only" aria-live="polite" data-anuncio data-mensaje={hero.announce}></p>
+</section>
+
+<noscript>
+	<style is:inline>
+		[data-panel="premio"] { grid-area: 2 / 1 !important; margin-top: 3rem; }
+		[data-panel] * { opacity: 1 !important; transform: none !important; }
+		[data-abrir], [data-tarjeta], [data-anterior], [data-siguiente] { pointer-events: none; }
+	</style>
+</noscript>
+
+<script>
+	const root = document.querySelector<HTMLElement>("[data-oferta]");
+	if (root) iniciarOferta(root);
+
+	function iniciarOferta(root: HTMLElement) {
+		const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+		const todos = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
+
+		// ---------- Destinos: tarjetas, fondo y textos ----------
+		const tarjetas = todos("[data-tarjeta]");
+		const fondos = todos("[data-fondo]");
+		const datos = todos("[data-dato]");
+		const verTours = root.querySelector<HTMLAnchorElement>("[data-ver-tours]")!;
+		const numero = root.querySelector<HTMLElement>("[data-numero]");
+		const avance = root.querySelector<HTMLElement>("[data-avance]");
+		const total = tarjetas.length;
+		// Nombre de cada destino: «Ver sus tours» filtra la lista por el destino actual (data-region).
+		const regiones = verTours.dataset.regiones?.split("|") ?? [];
+		let actual = 0;
+
+		function marcar(lista: HTMLElement[], i: number, anterior: number) {
+			lista.forEach((el, j) => {
+				el.toggleAttribute("data-actual", j === i);
+				el.toggleAttribute("data-saliendo", j === anterior && j !== i);
+			});
+		}
+
+		function elegir(i: number) {
+			if (!total) return;
+			const siguiente = (i + total) % total;
+			if (siguiente === actual) return;
+			const anterior = actual;
+			actual = siguiente;
+			marcar(fondos, actual, anterior);
+			marcar(datos, actual, anterior);
+			tarjetas.forEach((tarjeta, j) => tarjeta.setAttribute("aria-pressed", String(j === actual)));
+			if (regiones[actual]) verTours.dataset.region = regiones[actual];
+			if (numero) numero.textContent = String(actual + 1).padStart(2, "0");
+			if (avance) avance.style.width = `${((actual + 1) / total) * 100}%`;
+			// En móvil las tarjetas se desplazan de lado: se centra la actual sin mover la página.
+			const lista = tarjetas[actual].closest("ul");
+			if (lista && lista.scrollWidth > lista.clientWidth) {
+				const caja = tarjetas[actual].getBoundingClientRect();
+				const centro = lista.scrollLeft + caja.left - lista.getBoundingClientRect().left - (lista.clientWidth - caja.width) / 2;
+				lista.scrollTo({ left: centro, behavior: reducido ? "auto" : "smooth" });
+			}
+		}
+
+		tarjetas.forEach((tarjeta, i) => tarjeta.addEventListener("click", () => elegir(i)));
+		root.querySelector("[data-anterior]")?.addEventListener("click", () => elegir(actual - 1));
+		root.querySelector("[data-siguiente]")?.addEventListener("click", () => elegir(actual + 1));
+
+		// ---------- Descuento ----------
+		const intro = root.querySelector<HTMLElement>('[data-panel="intro"]')!;
+		const premio = root.querySelector<HTMLElement>('[data-panel="premio"]')!;
+		const abrir = root.querySelector<HTMLButtonElement>("[data-abrir]")!;
+		const volver = root.querySelector<HTMLButtonElement>("[data-volver]")!;
+		const registro = root.querySelector<HTMLAnchorElement>("[data-registro]")!;
+		const count = root.querySelector<HTMLElement>("[data-count]")!;
+		const anuncio = root.querySelector<HTMLElement>("[data-anuncio]")!;
+		let contador = 0;
+
+		function contarHasta(final: number) {
+			cancelAnimationFrame(contador);
+			if (reducido) {
+				count.textContent = String(final);
+				return;
+			}
+			count.textContent = "0";
+			const inicio = performance.now() + 450;
+			const paso = (ahora: number) => {
+				const t = Math.min(Math.max((ahora - inicio) / 900, 0), 1);
+				count.textContent = String(Math.round(final * (1 - Math.pow(1 - t, 3))));
+				if (t < 1) contador = requestAnimationFrame(paso);
+			};
+			contador = requestAnimationFrame(paso);
+		}
+
+		function cambiar(abierto: boolean) {
+			root.dataset.estado = abierto ? "abierto" : "cerrado";
+			intro.inert = abierto;
+			premio.inert = !abierto;
+			abrir.setAttribute("aria-expanded", String(abierto));
+			abrir.setAttribute("aria-label", (abierto ? abrir.dataset.etiquetaCerrar : abrir.dataset.etiquetaAbrir) ?? "");
+			if (abierto) {
+				contarHasta(10);
+				anuncio.textContent = anuncio.dataset.mensaje ?? "";
+				const caja = premio.getBoundingClientRect();
+				if (caja.top < 0 || caja.top > innerHeight * 0.6) {
+					premio.scrollIntoView({ behavior: reducido ? "auto" : "smooth", block: "start" });
+				}
+				registro.focus({ preventScroll: true });
+			} else {
+				anuncio.textContent = "";
+			}
+		}
+
+		abrir.addEventListener("click", () => cambiar(root.dataset.estado !== "abierto"));
+		volver.addEventListener("click", () => {
+			cambiar(false);
+			abrir.focus({ preventScroll: true });
+		});
+	}
+</script>
+
+<style>
+	/* ---------- Fondos: fundido y acercamiento lento ---------- */
+	.oferta-fondo {
+		opacity: 0;
+		transition: opacity 1.1s ease;
+	}
+	.oferta-fondo :global(img) {
+		transform: scale(1.1);
+		transition: transform 7s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.oferta-fondo[data-actual] {
+		opacity: 1;
+	}
+	.oferta-fondo[data-actual] :global(img) {
+		transform: scale(1);
+	}
+
+	/* ---------- Textos del destino: el nuevo sube, el anterior se va hacia arriba ---------- */
+	.oferta-dato {
+		grid-area: 1 / 1;
+		opacity: 0;
+		transform: translateY(40px);
+		pointer-events: none;
+		transition:
+			opacity 0.5s ease,
+			transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.oferta-dato[data-saliendo] {
+		transform: translateY(-40px);
+	}
+	.oferta-dato[data-actual] {
+		opacity: 1;
+		transform: none;
+		pointer-events: auto;
+		transition-delay: 0.2s;
+	}
+
+	/* ---------- Tarjetas ---------- */
+	.oferta-tarjetas {
+		scrollbar-width: none;
+	}
+	.oferta-tarjetas::-webkit-scrollbar {
+		display: none;
+	}
+	.oferta-tarjeta {
+		outline: 2px solid transparent;
+		outline-offset: 3px;
+		transition:
+			transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+			box-shadow 0.45s ease;
+	}
+	/* Al pasar el cursor se acerca toda la tarjeta. */
+	.oferta-tarjeta:hover {
+		transform: scale(1.07);
+		box-shadow: 0 25px 40px -12px rgb(0 0 0 / 0.6);
+	}
+	.oferta-tarjeta[aria-pressed="true"] {
+		transform: translateY(-10px);
+	}
+	.oferta-tarjeta[aria-pressed="true"]:hover {
+		transform: translateY(-10px) scale(1.07);
+	}
+	.oferta-velo,
+	.oferta-marco {
+		transition: opacity 0.4s ease;
+	}
+	.oferta-marco {
+		opacity: 0;
+	}
+	.oferta-tarjeta:hover .oferta-velo,
+	.oferta-tarjeta[aria-pressed="true"] .oferta-velo {
+		opacity: 0;
+	}
+	.oferta-tarjeta[aria-pressed="true"] .oferta-marco {
+		opacity: 1;
+	}
+	.oferta-tarjeta:focus-visible {
+		outline-color: #f6b08f;
+	}
+	.oferta-avance {
+		transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+
+	/* ---------- Izquierda: intro y descuento apilados ---------- */
+	.oferta-panel {
+		grid-area: 1 / 1;
+		/* Los dos paneles abajo: si no, el alto del panel oculto (distinto en cada idioma)
+		   empujaba el texto visible más arriba o más abajo. */
+		align-self: end;
+		transition:
+			opacity 0.55s ease,
+			transform 0.7s cubic-bezier(0.76, 0, 0.24, 1),
+			filter 0.55s ease;
+	}
+	.oferta-premio {
+		align-self: end;
+		opacity: 0;
+		transform: translateX(60px);
+		pointer-events: none;
+	}
+	.oferta[data-estado="abierto"] .oferta-intro {
+		opacity: 0;
+		transform: translateX(-80px);
+		filter: blur(4px);
+		pointer-events: none;
+	}
+	.oferta[data-estado="abierto"] .oferta-premio {
+		opacity: 1;
+		transform: none;
+		pointer-events: auto;
+		transition-delay: 0.15s;
+	}
+	@media (max-width: 1279px) {
+		/* En pantallas angostas el panel oculto no ocupa espacio. */
+		.oferta-premio,
+		.oferta[data-estado="abierto"] .oferta-intro {
+			position: absolute;
+			inset: auto 0 0;
+		}
+		.oferta[data-estado="abierto"] .oferta-premio {
+			position: relative;
+		}
+	}
+	.oferta-aparece {
+		opacity: 0;
+		transform: translateY(14px);
+		transition:
+			opacity 0.5s ease,
+			transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.oferta[data-estado="abierto"] .oferta-aparece {
+		opacity: 1;
+		transform: none;
+		transition-delay: calc(var(--i) * 0.08s + 0.3s);
+	}
+
+	/* ---------- Círculo del regalo ---------- */
+	.oferta-flota {
+		animation: oferta-flotar 5s ease-in-out infinite;
+	}
+	@keyframes oferta-flotar {
+		50% {
+			transform: translateY(-6px);
+		}
+	}
+	.oferta-anillo {
+		animation: oferta-girar 16s linear infinite;
+	}
+	.oferta-flota:hover .oferta-anillo {
+		animation-duration: 6s;
+	}
+	@keyframes oferta-girar {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	.oferta-onda {
+		box-shadow: 0 0 0 0 rgb(246 176 143 / 0.6);
+		animation: oferta-onda 2.2s ease-out infinite;
+	}
+	@keyframes oferta-onda {
+		to {
+			box-shadow: 0 0 0 20px rgb(246 176 143 / 0);
+		}
+	}
+	.oferta-icono-regalo,
+	.oferta-icono-cerrar {
+		transition:
+			opacity 0.3s ease,
+			transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	.oferta-icono-regalo {
+		animation: oferta-regalo 2.2s ease-in-out infinite;
+	}
+	@keyframes oferta-regalo {
+		0%,
+		70%,
+		100% {
+			transform: rotate(0);
+		}
+		78% {
+			transform: rotate(-12deg);
+		}
+		86% {
+			transform: rotate(10deg);
+		}
+		94% {
+			transform: rotate(-4deg);
+		}
+	}
+	.oferta-icono-cerrar {
+		opacity: 0;
+		transform: rotate(-90deg) scale(0.5);
+	}
+	.oferta[data-estado="abierto"] .oferta-icono-regalo {
+		opacity: 0;
+		transform: rotate(90deg) scale(0.5);
+		animation: none;
+	}
+	.oferta[data-estado="abierto"] .oferta-icono-cerrar {
+		opacity: 1;
+		transform: none;
+	}
+	.oferta[data-estado="abierto"] .oferta-onda {
+		animation: none;
+	}
+	.oferta[data-estado="abierto"] .oferta-anillo {
+		animation-duration: 40s;
+	}
+	.oferta-pista svg {
+		animation: oferta-senala 1.8s ease-in-out infinite;
+	}
+	@keyframes oferta-senala {
+		50% {
+			transform: translateX(5px);
+		}
+	}
+	.oferta[data-estado="abierto"] .oferta-pista {
+		opacity: 0;
+	}
+
+	/* ---------- Al abrir el descuento ---------- */
+	.oferta-destello {
+		position: absolute;
+		width: 9px;
+		height: 9px;
+		margin: -4.5px;
+		border-radius: 2px;
+		background: var(--color);
+		opacity: 0;
+	}
+	.oferta[data-estado="abierto"] .oferta-destello {
+		animation: oferta-destello 1s ease-out 0.6s both;
+	}
+	@keyframes oferta-destello {
+		0% {
+			opacity: 1;
+			transform: rotate(var(--angulo)) translateX(20px) scale(1);
+		}
+		100% {
+			opacity: 0;
+			transform: rotate(var(--angulo)) translateX(150px) scale(0.4) rotate(140deg);
+		}
+	}
+	.oferta[data-estado="abierto"] .oferta-registro {
+		animation: oferta-latido 2.4s ease-in-out 1.6s 3;
+	}
+	@keyframes oferta-latido {
+		0%,
+		100% {
+			box-shadow: 0 0 0 0 rgb(194 86 46 / 0.55);
+		}
+		50% {
+			box-shadow: 0 0 0 12px rgb(194 86 46 / 0);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.oferta *,
+		.oferta *::before,
+		.oferta *::after {
+			transition: none !important;
+			animation: none !important;
+		}
+	}
+</style>

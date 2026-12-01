@@ -17,6 +17,7 @@
 	/* Fuentes servidas por Astro (ver `fonts` en astro.config.mjs y <Font/> en Layout). */
 	--font-sans: var(--font-instrument), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--font-display: var(--font-bricolage), system-ui, sans-serif;
+	--font-serif: var(--font-instrument-serif), Georgia, serif;
 	--ease-suave: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -45,24 +46,30 @@
 	navigation: auto;
 }
 
-/* La línea del perfil de altitud se dibuja una vez al entrar en pantalla. Es la única
-   animación decorativa de la página: si el navegador no soporta animaciones ligadas
-   al scroll, la línea aparece ya dibujada. */
-@supports (animation-timeline: view()) {
-	.perfil-trazo {
-		stroke-dasharray: 1;
-		animation: trazar linear both;
-		animation-timeline: view();
-		animation-range: entry 20% cover 45%;
-	}
+/* ---------- Microtransiciones: aparición al hacer scroll ----------
+   Lo marcado con data-revelar entra deslizándose al aparecer en pantalla (script en Layout).
+   --i escalona los elementos de una misma fila. Solo se oculta cuando el script está activo
+   (clase .con-revelar en <html>): sin JavaScript todo se ve normal. */
+.con-revelar [data-revelar] {
+	transition:
+		opacity 0.7s ease,
+		translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+	transition-delay: calc(var(--i, 0) * 0.1s);
 }
-
-@keyframes trazar {
-	from {
-		stroke-dashoffset: 1;
-	}
-	to {
-		stroke-dashoffset: 0;
+.con-revelar [data-revelar]:not([data-visto]) {
+	opacity: 0;
+	translate: 0 28px;
+}
+/* Tarjetas de tours: se elevan al pasar el cursor. */
+.con-revelar .tarjeta-tour[data-visto] {
+	transition-delay: 0s;
+}
+.tarjeta-tour:hover {
+	translate: 0 -6px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.con-revelar [data-revelar] {
+		transition: none;
 	}
 }
 
