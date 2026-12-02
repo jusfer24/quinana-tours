@@ -39,3 +39,16 @@ services:
         sync: false
       - key: HUBSPOT_DEAL_STAGE_ID
         sync: false
+      # Fotos del CRM en Cloudflare R2: el disco de Render se borra en cada despliegue.
+      - key: R2_BUCKET
+        sync: false
+      # https://<id-de-cuenta>.r2.cloudflarestorage.com
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      # Dominio público del bucket, sin https:// (pub-....r2.dev)
+      - key: R2_PUBLIC_DOMAIN
+        sync: false

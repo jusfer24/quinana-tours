@@ -5,6 +5,8 @@ import dj_database_url
 from dotenv import load_dotenv
 from pathlib import Path
 
+from config.almacenamiento import almacenamiento_de_fotos
+
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -159,11 +161,11 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-# El disco de Render se borra en cada despliegue: en producción hace falta almacenamiento externo.
+# En producción las fotos van a Cloudflare R2: el disco de Render se borra en cada despliegue.
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 STORAGES = {
-    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'default': almacenamiento_de_fotos(os.environ, en_tests=sys.argv[1:2] == ['test']),
     'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
 }
 

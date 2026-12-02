@@ -1,5 +1,6 @@
 """Solo completa lo que falta: nunca pisa lo que el equipo editó. Las fotos CC BY-SA exigen crédito."""
 
+import re
 from pathlib import Path
 
 CARPETA_FOTOS = Path(__file__).resolve().parent / "destinos"
@@ -92,6 +93,30 @@ def completar_destinos(Destination, crear=False, con_fotos=False):
             destino.save()
             cambiados += 1
     return cambiados
+
+
+def es_foto_inicial(nombre, foto_inicial):
+    """andes.jpg o la copia que Django renombra al repetirla (andes_Uj5vach.jpg)."""
+    inicial = Path(foto_inicial)
+    guardada = Path(nombre)
+    return guardada.suffix == inicial.suffix and re.fullmatch(rf"{re.escape(inicial.stem)}(_[A-Za-z0-9]{{7}})?", guardada.stem) is not None
+
+
+def quitar_fotos_perdidas(Destination):
+    """Vacía las fotos cuyo archivo ya no existe; devuelve los destinos que perdieron una foto del equipo.
+
+    Luego completar_destinos(con_fotos=True) les pone la inicial, que sí tiene copia en el repo.
+    """
+    propias_perdidas = []
+    iniciales = {datos["name"].lower(): datos["foto"] for datos in DESTINOS}
+    for destino in Destination.objects.exclude(foto=""):
+        if destino.foto.storage.exists(destino.foto.name):
+            continue
+        if not es_foto_inicial(destino.foto.name, iniciales.get(destino.name.lower(), "")):
+            propias_perdidas.append(destino.name)
+        destino.foto = ""
+        destino.save(update_fields=["foto"])
+    return propias_perdidas
 
 
 CATEGORIAS = [

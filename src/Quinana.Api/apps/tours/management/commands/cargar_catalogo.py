@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from PIL import Image, ImageOps
 
-from tours.datos import DESTINOS, completar_categorias, completar_destinos, completar_iconos
+from tours.datos import DESTINOS, completar_categorias, completar_destinos, completar_iconos, quitar_fotos_perdidas
 from tours.models import Categoria, DiaItinerario, Destination, FotoTour, InclusionExclusion, LeadCotizacion, PagoHito, Tour
 
 DATOS = pathlib.Path(__file__).resolve().parents[2] / "datos" / "tours_quinana.json"
@@ -70,6 +70,8 @@ class Command(BaseCommand):
         with transaction.atomic():
             if options["reemplazar_ejemplos"]:
                 self.reemplazar_ejemplos()
+            for nombre in quitar_fotos_perdidas(Destination):
+                self.stderr.write(f"  «{nombre}»: su foto ya no existe; vuelve la inicial hasta subirla de nuevo en el CRM.")
             completar_destinos(Destination, crear=True, con_fotos=True)
             destinos = {d["name"]: Destination.objects.get(name__iexact=d["name"]) for d in DESTINOS}
             completar_categorias(Categoria, Tour)
