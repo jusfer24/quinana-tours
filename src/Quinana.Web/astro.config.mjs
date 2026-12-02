@@ -22,6 +22,8 @@ export default defineConfig({
       { protocol: catalogApi.protocol.replace(':', ''), hostname: catalogApi.hostname },
       { protocol: 'http', hostname: 'localhost' },
       { protocol: 'http', hostname: '127.0.0.1' },
+      // En producción las fotos del CRM se sirven desde el bucket de Cloudflare R2.
+      { protocol: 'https', hostname: '**.r2.dev' },
     ],
   },
 
