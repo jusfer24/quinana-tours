@@ -1,8 +1,4 @@
 {% extends "crm/base_crm.html" %}
-{% comment %}
-  Nuevo beneficio: qué se regala (título, mensaje, % de descuento, tour, vencimiento) y a quién
-  (clientes elegidos o todos). A la derecha, cómo lo verá el cliente en el sitio.
-{% endcomment %}
 
 {% block title %}Nuevo beneficio · CRM Quinana Tours{% endblock %}
 
@@ -63,7 +59,6 @@
         </div>
       </div>
 
-      {# ---------- Vista previa: así lo verá el cliente ---------- #}
       <aside class="detail-side">
         <section class="card regalo-vista">
           <h2 class="section-title">Así lo verá el cliente</h2>
@@ -90,7 +85,6 @@
       if (!form) return;
       const $ = (sel) => form.querySelector(sel);
 
-      // A quién: con «Todos» se oculta la lista de clientes.
       const bloque = $("[data-destinatarios]");
       const radios = [...form.querySelectorAll('input[name="para"]')];
       const casillas = [...form.querySelectorAll('input[name="destinatarios"]')];
@@ -106,14 +100,12 @@
         if (c.checked) radios.find((r) => r.value === "elegidos").checked = true;
         pintarPara();
       }));
-      // Buscador de clientes (filtra la lista sin recargar).
       $("[data-buscar-cliente]").addEventListener("input", (e) => {
         const q = e.target.value.trim().toLowerCase();
         form.querySelectorAll(".destinatarios-lista li[data-texto]").forEach((li) => (li.hidden = q && !li.dataset.texto.includes(q)));
       });
       pintarPara();
 
-      // Vista previa en vivo.
       const campo = (n) => form.elements.namedItem(n);
       const pct = campo("descuento_pct"), titulo = campo("titulo"), mensaje = campo("mensaje"), tour = campo("tour"), vence = campo("vence");
       function pintarPrevia() {

@@ -1,8 +1,3 @@
-"""Pruebas del origen de las cotizaciones (omnicanalidad).
-
-Ejecutar con:  python manage.py test crm.tests_origenes
-"""
-
 from datetime import timedelta
 from decimal import Decimal
 
@@ -34,12 +29,10 @@ class NormalizarOrigenTests(TestCase):
             self.assertEqual(origenes.normalizar(vacio), "Sitio web")
 
     def test_fuente_desconocida_no_guarda_texto_del_cliente(self):
-        """Nada que venga del navegador acaba tal cual en la gráfica del panel."""
         for sucio in ["<script>alert(1)</script>", "cualquier-cosa", "Instagram'; DROP TABLE"]:
             self.assertEqual(origenes.normalizar(sucio), "Sitio web")
 
     def test_todas_las_etiquetas_estan_en_las_opciones_del_equipo(self):
-        """La API y el formulario del panel comparten vocabulario: una sola gráfica coherente."""
         for etiqueta in origenes.FUENTES.values():
             self.assertIn(etiqueta, origenes.ORIGENES)
 

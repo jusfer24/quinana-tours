@@ -1,13 +1,12 @@
 ---
-// Logo oficial: águila verde dentro de la «Q» + «Quinana Tours». Fondo transparente; sin el lema
-// «Creando experiencias nuevas», que a este tamaño no se lee y solo existe en español.
+// Sin el lema: a este tamaño no se lee y solo existe en español.
 import { Image } from "astro:assets";
 import { homePath, type Lang } from "../i18n/ui";
 import logo from "../assets/logo/quinana-tours.png";
 
 interface Props {
 	lang?: Lang;
-	priority?: boolean; // true en el encabezado: se ve al cargar la página
+	priority?: boolean;
 }
 
 const { lang = "es", priority = false } = Astro.props;

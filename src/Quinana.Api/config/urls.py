@@ -1,16 +1,3 @@
-"""Rutas principales del proyecto.
-
-- /logout/  Cierre de sesión (solo POST, por seguridad).
-- /crm/     Panel interno del equipo (CRM): inicio y catálogo de tours en
-            /crm/catalogo/tours/. Solo personal (is_staff); sin sesión envía al
-            "Acceso del equipo" del sitio público (LOGIN_URL).
-- /tours/   Ruta antigua del CRUD: redirige a /crm/catalogo/tours/.
-- /admin/   Panel de administración de Django.
-- /api/auth/  API de acceso de los viajeros del sitio público (Astro).
-- /api/tours/, /api/destinos/ y /api/categorias/  Catálogo público de solo lectura para el sitio Astro.
-- /api/cotizaciones/ Formulario "Solicitar cotización" del sitio público (crea un lead en el CRM).
-"""
-
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -34,5 +21,5 @@ urlpatterns = [
     path("api/cotizaciones/", SolicitudCotizacionView.as_view(), name="api_cotizaciones"),
 ]
 
-# En local Django sirve las fotos subidas desde el CRM (/media/). En producción no: ver MEDIA_ROOT.
+# Solo en local; en producción ver MEDIA_ROOT.
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

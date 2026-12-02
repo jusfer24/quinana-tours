@@ -1,15 +1,10 @@
-// Selector del código de país para el WhatsApp del formulario de cotización: botón con la
-// bandera y el código (+593) que abre una lista con buscador. Los nombres de los países salen
-// del navegador (Intl.DisplayNames) en el idioma de la página.
-// Banderas: SVG de country-flag-icons (MIT, ver src/assets/banderas/LICENCIA-country-flag-icons.txt),
-// solo las de esta lista; cada una se carga al mostrarse.
+// Banderas de country-flag-icons (MIT, ver src/assets/banderas/LICENCIA-country-flag-icons.txt).
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 const banderas = import.meta.glob("../assets/banderas/*.svg", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const bandera = (iso: string) => banderas[`../assets/banderas/${iso}.svg`];
 
-/** Países del selector (código ISO y prefijo telefónico). */
 export const PAISES: { iso: string; codigo: string }[] = [
 	// Norteamérica
 	{ iso: "US", codigo: "1" }, { iso: "CA", codigo: "1" }, { iso: "MX", codigo: "52" },
@@ -34,7 +29,6 @@ export const PAISES: { iso: string; codigo: string }[] = [
 
 export const codigoDe = (iso: string) => PAISES.find((p) => p.iso === iso)?.codigo ?? "1";
 
-/** País probable del visitante según el idioma de su navegador (en-US → US); si no, Estados Unidos. */
 export function paisDelNavegador(): string {
 	for (const idioma of navigator.languages ?? [navigator.language]) {
 		const region = idioma.split("-")[1]?.toUpperCase();
@@ -43,7 +37,6 @@ export function paisDelNavegador(): string {
 	return "US";
 }
 
-/** Sin tildes ni mayúsculas, para buscar «espana» y encontrar «España». */
 const normalizar = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 interface Props {
@@ -73,7 +66,6 @@ export default function SelectorPais({ lang, valor, onCambio, textos }: Props) {
 		return ordenados.filter((p) => normalizar(p.nombre).includes(q) || p.codigo.startsWith(q) || p.iso.toLowerCase() === q);
 	}, [busqueda, ordenados]);
 
-	// Al abrir: buscador vacío, el país actual marcado y a la vista.
 	useEffect(() => {
 		if (!abierto) return;
 		setBusqueda("");

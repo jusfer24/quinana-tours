@@ -1,14 +1,3 @@
-"""Controladores (C del patrón MVC) del catálogo: tours y destinos.
-
-Forman parte del panel interno (/crm/catalogo/tours/, /destinos/ y /categorias/). Lo que se
-edita aquí es lo que muestra el sitio público (lo lee de /api/tours/ y /api/destinos/). Sin sesión, todas las vistas
-redirigen a LOGIN_URL: el "Acceso del equipo" del sitio público (/login#equipo).
-
-- Listar: solo el personal (StaffRequiredMixin, is_staff); un viajero recibe 403.
-  La plantilla solo muestra "Nuevo tour", "Editar" y "Eliminar" a quien tiene permiso.
-- Crear, editar y eliminar: además, PermissionRequiredMixin; sin el permiso del modelo, 403.
-"""
-
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
@@ -26,10 +15,7 @@ from .models import Categoria, Destination, Tour
 
 
 class FotoMixin:
-    """Al guardar, borra del almacenamiento la foto que se reemplazó o se quitó.
-
-    Django no borra archivos por su cuenta: sin esto, cada cambio de foto dejaría la vieja.
-    """
+    """Django no borra archivos: sin esto, cada cambio de foto dejaría la vieja."""
 
     def form_valid(self, form):
         anterior = ""
@@ -42,10 +28,7 @@ class FotoMixin:
 
 
 class TourDetalleMixin:
-    """Itinerario por días, incluye / no incluye y galería en el mismo formulario del tour.
-
-    Se guarda todo junto (transacción): si algo tiene errores, no se guarda nada.
-    """
+    """Todo en una transacción: si algo tiene errores, no se guarda nada."""
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -62,7 +45,7 @@ class TourDetalleMixin:
         return context
 
     def _formset(self, clase, prefijo, form):
-        """El formset del POST, o None si el envío no lo trae (no se toca lo guardado)."""
+        """None si el POST no lo trae: no se toca lo guardado."""
         if f"{prefijo}-TOTAL_FORMS" not in self.request.POST:
             return None
         return clase(self.request.POST, self.request.FILES, instance=form.instance, prefix=prefijo)
@@ -78,7 +61,6 @@ class TourDetalleMixin:
             if galeria is not None:
                 contexto["galeria"] = galeria
             return self.render_to_response(self.get_context_data(**contexto))
-        # Fotos de la galería que se reemplazan o se quitan: se borran del almacenamiento al final.
         archivos_viejos = []
         for f in galeria.forms if galeria is not None else []:
             if f.instance.pk and ("foto" in f.changed_data or f in galeria.deleted_forms):
@@ -96,19 +78,15 @@ class TourDetalleMixin:
         return response
 
 
-# R - Read (Listar tours)
-CLAVE_FILTRO = "tours_filtro"  # en la sesión: los filtros de la lista, para volver a ella
+CLAVE_FILTRO = "tours_filtro"
 
 
 def url_lista_tours(request):
-    """La lista de tours con los últimos filtros que usó el equipo (al guardar o volver)."""
     filtro = request.session.get(CLAVE_FILTRO, "")
     return reverse("tour_list") + (f"?{filtro}" if filtro else "")
 
 
 class TourListView(StaffRequiredMixin, ListView):
-    """Tours del CRM: buscar, filtrar (destino, tipo, estado, duración), ordenar y paginar."""
-
     seccion = "tours"
     model = Tour
     template_name = "tour_list.html"
@@ -132,12 +110,10 @@ class TourListView(StaffRequiredMixin, ListView):
         context["querystring"] = params.urlencode()
         context["total_tours"] = Tour.objects.count()
         context["borradores"] = Tour.objects.filter(publicado=False).count()
-        # Se recuerda la lista (filtros y página) para volver a ella al editar o crear.
         self.request.session[CLAVE_FILTRO] = self.request.GET.urlencode()
         return context
 
 
-# C - Create (Crear tour)
 class TourCreateView(StaffRequiredMixin, PermissionRequiredMixin, TourDetalleMixin, FotoMixin, SuccessMessageMixin, CreateView):
     seccion = "tours"
     permission_required = "tours.add_tour"
@@ -151,7 +127,6 @@ class TourCreateView(StaffRequiredMixin, PermissionRequiredMixin, TourDetalleMix
     success_message = "Creado correctamente\nTour «%(title)s»"
 
 
-# U - Update (Actualizar tour)
 class TourUpdateView(StaffRequiredMixin, PermissionRequiredMixin, TourDetalleMixin, FotoMixin, SuccessMessageMixin, UpdateView):
     seccion = "tours"
     permission_required = "tours.change_tour"
@@ -165,7 +140,6 @@ class TourUpdateView(StaffRequiredMixin, PermissionRequiredMixin, TourDetalleMix
     success_message = "Actualizado correctamente\nTour «%(title)s»"
 
 
-# D - Delete (Eliminar tour)
 class TourDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
     seccion = "tours"
     permission_required = "tours.delete_tour"
@@ -198,8 +172,6 @@ class TourDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
                 archivo.storage.delete(archivo.name)
         return response
 
-
-# ---------------------------------------------------------------- Destinos
 
 class DestinationListView(StaffRequiredMixin, ListView):
     seccion = "destinos"
@@ -253,8 +225,6 @@ class DestinationDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteV
         return response
 
 
-# ---------------------------------------------------------------- Categorías
-
 class CategoriaListView(StaffRequiredMixin, ListView):
     seccion = "categorias"
     model = Categoria
@@ -286,8 +256,6 @@ class CategoriaUpdateView(StaffRequiredMixin, PermissionRequiredMixin, SuccessMe
 
 
 class CategoriaDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
-    """Borrar una categoría solo la quita de sus tours: los tours no se tocan."""
-
     seccion = "categorias"
     permission_required = "tours.delete_categoria"
     model = Categoria

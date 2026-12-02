@@ -1,9 +1,4 @@
-"""Equipo del CRM: las personas que trabajan en el panel (is_staff), su rol y su acceso.
-
-Ver la lista: cualquiera del equipo. Agregar personas: auth.add_user. Editar, cambiar el rol o
-la contraseña: auth.change_user (rol «Administración»). Un superusuario solo lo edita otro
-superusuario, y nadie se quita a sí mismo el acceso ni el rol.
-"""
+"""Un superusuario solo lo edita otro superusuario; nadie se quita su propio acceso ni rol."""
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
@@ -87,8 +82,6 @@ class MiembroCreateView(StaffRequiredMixin, PermissionRequiredMixin, MiembroMixi
 
 
 class SuperusuarioProtegidoMixin:
-    """Un superusuario solo lo edita otro superusuario."""
-
     def get_object(self, queryset=None):
         persona = get_object_or_404(equipo(), pk=self.kwargs["pk"])
         if persona.is_superuser and not self.request.user.is_superuser:
@@ -114,7 +107,7 @@ class MiembroContrasenaView(StaffRequiredMixin, PermissionRequiredMixin, Superus
 
     @cached_property
     def persona(self):
-        # Se busca después de comprobar sesión y permisos (dispatch de los mixins).
+        # Después de dispatch: primero se comprueban sesión y permisos.
         return self.get_object()
 
     def get_form_kwargs(self):

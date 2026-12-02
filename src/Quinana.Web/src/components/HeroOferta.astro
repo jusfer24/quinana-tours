@@ -1,10 +1,4 @@
 ---
-// Portada pública: la foto del destino ocupa todo el fondo y las tarjetas de los destinos
-// (del CRM) están abajo a la derecha. Al elegir una tarjeta cambian el fondo, el nombre, la
-// frase y los datos de la izquierda, con transición.
-// El círculo del regalo (texto girando) abre el descuento solo si el viajero lo pulsa: el texto
-// de la izquierda se desliza y entra el 10% con «Crear cuenta» e «Iniciar sesión».
-// Script pequeño, sin React. Sin JavaScript se ve el primer destino y el descuento debajo.
 import { Image } from "astro:assets";
 import quilotoa from "../assets/quilotoa.jpg";
 import { t, type Lang } from "../i18n/ui";
@@ -23,7 +17,6 @@ interface Props {
 const { lang, regiones } = Astro.props;
 const { hero } = t(lang);
 const dosCifras = (n: number) => String(n).padStart(2, "0");
-// Cada foto se mide una sola vez (fondo y tarjeta usan la misma).
 const medidas = await medidasDeFotos(regiones.map((region) => region.foto));
 const total = regiones.length;
 // Texto que gira alrededor del regalo (radio 78 en un lienzo de 200).
@@ -42,7 +35,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 	aria-roledescription="carrusel"
 	aria-label={hero.choose}
 >
-	<!-- Fondos: uno por destino, se cruzan al cambiar -->
 	{
 		regiones.length > 0 ? (
 			regiones.map((region, i) => (
@@ -75,7 +67,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 	<div
 		class="mx-auto grid w-full max-w-[88rem] content-end gap-10 px-4 pt-24 pb-8 sm:px-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end xl:gap-10 xl:pb-12"
 	>
-		<!-- ============ Izquierda: destino activo / descuento ============ -->
 		<div class="oferta-pila relative grid min-w-0 @container xl:mb-6">
 			<div class="oferta-panel oferta-intro" data-panel="intro">
 				<h1 class="flex items-center gap-3 text-xs font-bold tracking-[0.22em] text-white/80 uppercase">
@@ -83,7 +74,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 					{hero.h1}
 				</h1>
 
-				<!-- Frase, nombre y datos de cada destino, apilados: solo se ve el actual -->
 				<div class="mt-5 grid" aria-live="polite">
 					{
 						regiones.map((region, i) => (
@@ -121,7 +111,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 				</div>
 			</div>
 
-			<!-- Descuento -->
 			<div class="oferta-panel oferta-premio" data-panel="premio" id="oferta-premio" inert>
 				<p
 					class="oferta-aparece inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm"
@@ -175,10 +164,8 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 			</div>
 		</div>
 
-		<!-- ============ Derecha: regalo, tarjetas y controles ============ -->
 		<div class="flex min-w-0 flex-col gap-6 xl:items-end">
-			<!-- Círculo del regalo: texto girando alrededor del botón. Es la invitación a crear
-			     cuenta: con sesión se oculta (data-solo-sin-sesion, ver SiteHeader). -->
+			<!-- Con sesión se oculta (data-solo-sin-sesion, ver SiteHeader). -->
 			<div class="flex flex-row-reverse items-center justify-start gap-4" data-solo-sin-sesion>
 				<div class="oferta-flota relative grid h-32 w-32 shrink-0 place-items-center rounded-full border border-white/20 bg-black/25 backdrop-blur-md md:h-40 md:w-40">
 					<svg class="oferta-anillo absolute inset-0 h-full w-full text-white" viewBox="0 0 200 200" aria-hidden="true">
@@ -229,7 +216,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 			{
 				total > 0 && (
 					<>
-						<!-- Tarjetas de los destinos -->
 						<ul class="oferta-tarjetas -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pt-6 pb-4 sm:-mx-3 sm:px-3 md:gap-4" role="list">
 							{regiones.map((region, i) => (
 								<li class="shrink-0 snap-start">
@@ -267,7 +253,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 							))}
 						</ul>
 
-						<!-- Controles: anterior / siguiente, barra de avance y número -->
 						<div class="flex items-center gap-4 xl:w-full xl:justify-end">
 							<button
 								type="button"
@@ -318,7 +303,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
 		const todos = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
 
-		// ---------- Destinos: tarjetas, fondo y textos ----------
 		const tarjetas = todos("[data-tarjeta]");
 		const fondos = todos("[data-fondo]");
 		const datos = todos("[data-dato]");
@@ -326,7 +310,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		const numero = root.querySelector<HTMLElement>("[data-numero]");
 		const avance = root.querySelector<HTMLElement>("[data-avance]");
 		const total = tarjetas.length;
-		// Nombre de cada destino: «Ver sus tours» filtra la lista por el destino actual (data-region).
 		const regiones = verTours.dataset.regiones?.split("|") ?? [];
 		let actual = 0;
 
@@ -362,7 +345,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		root.querySelector("[data-anterior]")?.addEventListener("click", () => elegir(actual - 1));
 		root.querySelector("[data-siguiente]")?.addEventListener("click", () => elegir(actual + 1));
 
-		// ---------- Descuento ----------
 		const intro = root.querySelector<HTMLElement>('[data-panel="intro"]')!;
 		const premio = root.querySelector<HTMLElement>('[data-panel="premio"]')!;
 		const abrir = root.querySelector<HTMLButtonElement>("[data-abrir]")!;
@@ -416,7 +398,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 </script>
 
 <style>
-	/* ---------- Fondos: fundido y acercamiento lento ---------- */
 	.oferta-fondo {
 		opacity: 0;
 		transition: opacity 1.1s ease;
@@ -432,7 +413,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		transform: scale(1);
 	}
 
-	/* ---------- Textos del destino: el nuevo sube, el anterior se va hacia arriba ---------- */
 	.oferta-dato {
 		grid-area: 1 / 1;
 		opacity: 0;
@@ -452,7 +432,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		transition-delay: 0.2s;
 	}
 
-	/* ---------- Tarjetas ---------- */
 	.oferta-tarjetas {
 		scrollbar-width: none;
 	}
@@ -466,7 +445,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 			transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
 			box-shadow 0.45s ease;
 	}
-	/* Al pasar el cursor se acerca toda la tarjeta. */
 	.oferta-tarjeta:hover {
 		transform: scale(1.07);
 		box-shadow: 0 25px 40px -12px rgb(0 0 0 / 0.6);
@@ -498,7 +476,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
 
-	/* ---------- Izquierda: intro y descuento apilados ---------- */
 	.oferta-panel {
 		grid-area: 1 / 1;
 		/* Los dos paneles abajo: si no, el alto del panel oculto (distinto en cada idioma)
@@ -528,7 +505,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		transition-delay: 0.15s;
 	}
 	@media (max-width: 1279px) {
-		/* En pantallas angostas el panel oculto no ocupa espacio. */
 		.oferta-premio,
 		.oferta[data-estado="abierto"] .oferta-intro {
 			position: absolute;
@@ -551,7 +527,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		transition-delay: calc(var(--i) * 0.08s + 0.3s);
 	}
 
-	/* ---------- Círculo del regalo ---------- */
 	.oferta-flota {
 		animation: oferta-flotar 5s ease-in-out infinite;
 	}
@@ -636,7 +611,6 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		opacity: 0;
 	}
 
-	/* ---------- Al abrir el descuento ---------- */
 	.oferta-destello {
 		position: absolute;
 		width: 9px;

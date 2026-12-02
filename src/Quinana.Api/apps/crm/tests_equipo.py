@@ -1,5 +1,3 @@
-"""Equipo del CRM: lista, alta, edición, roles con sus permisos y protecciones."""
-
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -36,7 +34,7 @@ class EquipoTests(Base):
         self.client.force_login(self.vendedor)
         respuesta = self.client.get(reverse("equipo_list"))
         self.assertCountEqual(respuesta.context["personas"], [self.jefa, self.admin, self.vendedor])
-        self.assertNotContains(respuesta, "Agregar persona")  # ventas no administra el equipo
+        self.assertNotContains(respuesta, "Agregar persona")
 
     def test_administracion_agrega_una_persona_con_su_rol(self):
         self.client.force_login(self.admin)
@@ -47,7 +45,6 @@ class EquipoTests(Base):
         self.assertEqual(roles.rol_de(carla), "catalogo")
         self.assertTrue(carla.has_perm("tours.change_tour"))
         self.assertFalse(carla.has_perm("tours.change_leadcotizacion"))
-        # Ya puede entrar al panel.
         respuesta = self.client.post(reverse("api_staff_login"), {"username": "carla", "password": "Otra-Clave-2026!"}, content_type="application/json")
         self.assertEqual(respuesta.status_code, 200)
 
@@ -73,7 +70,7 @@ class EquipoTests(Base):
         self.client.post(reverse("equipo_update", args=[self.vendedor.pk]), datos)
         self.vendedor.refresh_from_db()
         self.assertEqual(roles.rol_de(self.vendedor), roles.SOLO_CONSULTA)
-        self.assertFalse(self.vendedor.is_active)  # casilla «Puede entrar» sin marcar
+        self.assertFalse(self.vendedor.is_active)
         self.assertFalse(User.objects.get(pk=self.vendedor.pk).has_perm("tours.add_regalo"))
 
     def test_nadie_se_quita_su_acceso_ni_su_rol(self):
@@ -100,7 +97,6 @@ class EquipoTests(Base):
         self.assertRedirects(self.client.post(reverse("equipo_contrasena", args=[self.vendedor.pk]), datos), reverse("equipo_list"))
         self.vendedor.refresh_from_db()
         self.assertTrue(self.vendedor.check_password("Nueva-Clave-2026!"))
-        # La propia: la sesión sigue abierta.
         self.client.post(reverse("equipo_contrasena", args=[self.admin.pk]), datos)
         self.assertEqual(self.client.get(reverse("equipo_list")).status_code, 200)
 

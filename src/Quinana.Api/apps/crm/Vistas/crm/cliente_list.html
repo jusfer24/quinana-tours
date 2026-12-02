@@ -1,9 +1,4 @@
 {% extends "crm/base_crm.html" %}
-{% comment %}
-  Clientes: viajeros con cuenta en el sitio. Tocar una fila abre su ficha en la ventana flotante
-  (base_crm.html). Se eligen con las casillas para enviarles un beneficio (el formulario lleva a
-  «Nuevo beneficio» con ?c=… ya elegidos).
-{% endcomment %}
 
 {% block title %}Clientes · CRM Quinana Tours{% endblock %}
 
@@ -116,11 +111,9 @@
 
   <script>
     (function () {
-      // Las listas desplegables filtran al cambiar.
       const filtros = document.querySelector(".filters--clientes");
       filtros?.querySelectorAll("select").forEach((select) => select.addEventListener("change", () => filtros.requestSubmit()));
 
-      // Selección para enviar un regalo: cuenta los elegidos y activa el botón.
       const form = document.querySelector("[data-clientes-form]");
       if (!form) return;
       const casillas = [...form.querySelectorAll('input[name="c"]')];

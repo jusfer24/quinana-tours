@@ -1,15 +1,8 @@
-"""Control de acceso del panel interno (CRM).
-
-Solo entra el personal (is_staff). Sin sesión se redirige al "Acceso del equipo" del
-sitio público (LOGIN_URL); un viajero con sesión recibe 403 (plantilla 403.html).
-"""
-
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.utils.http import url_has_allowed_host_and_scheme
 
 
 class StaffRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
-    # Sección del menú lateral que se marca como activa (ver crm/base_crm.html).
     seccion = ""
 
     def test_func(self):
@@ -22,11 +15,7 @@ class StaffRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
 
 
 class FichaFlotanteMixin:
-    """Una ficha que también se abre en la ventana flotante del CRM (al tocar su fila en una lista).
-
-    Con ?panel=1 la plantilla se dibuja sin menú ni cabecera (crm/base_panel.html). `volver_url`
-    es adónde regresan sus acciones: la lista desde la que se abrió (?volver=…) o la propia ficha.
-    """
+    """Con ?panel=1 se dibuja sin menú (ventana flotante); volver_url es la lista de origen."""
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -43,7 +32,7 @@ class FichaFlotanteMixin:
 
 
 def destino_seguro(request, por_defecto):
-    """URL de «next» si es de este sitio; si no, la indicada."""
+    """Evita redirecciones abiertas: solo acepta «next» del mismo sitio."""
     siguiente = request.POST.get("next", "")
     if url_has_allowed_host_and_scheme(siguiente, allowed_hosts={request.get_host()}):
         return siguiente

@@ -1,12 +1,3 @@
-"""Envía a HubSpot lo que está PENDIENTE, en dos colas:
-
-- Cotizaciones: Contact + Deal + asociación.
-- Viajeros registrados: solo Contact (cuentas y perfiles que aún no piden cotización).
-
-Uso:  python manage.py sincronizar_hubspot [--lote 100] [--solo cotizaciones|contactos]
-Pensado para ejecución manual o como Cron Job de Render.
-"""
-
 from django.core.management.base import BaseCommand, CommandError
 
 from integrations.hubspot.client import HubSpotClient

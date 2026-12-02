@@ -1,9 +1,4 @@
-"""Roles del equipo del CRM: cada persona tiene uno (un grupo de Django con sus permisos).
-
-Los permisos son los que ya piden las pantallas del CRM (permission_required y perms.* en las
-plantillas). Los grupos se crean o se ponen al día con asegurar_roles(): no hace falta tocarlos
-en el admin de Django. Sin rol, la persona puede ver el CRM pero no cambiar nada.
-"""
+"""Los grupos se crean con asegurar_roles(); sin rol, la persona solo consulta."""
 
 from django.contrib.auth.models import Group, Permission
 
@@ -45,7 +40,6 @@ NOMBRES = {clave: nombre for clave, (nombre, _, _) in ROLES.items()}
 
 
 def opciones():
-    """Opciones del formulario: los roles y «Solo consulta», con su descripción."""
     return [(clave, nombre, descripcion) for clave, (nombre, descripcion, _) in ROLES.items()] + [
         (SOLO_CONSULTA, "Solo consulta", "Ve cotizaciones, clientes y el catálogo, pero no cambia nada."),
     ]
@@ -60,7 +54,6 @@ def _permisos(codigos):
 
 
 def asegurar_roles():
-    """Crea los grupos de los roles (si faltan) y deja sus permisos tal como están definidos aquí."""
     grupos = {}
     for clave, (nombre, _, codigos) in ROLES.items():
         grupo, _ = Group.objects.get_or_create(name=nombre)
@@ -70,7 +63,6 @@ def asegurar_roles():
 
 
 def rol_de(user):
-    """Clave del rol de una persona (el primero que tenga), o SOLO_CONSULTA."""
     nombres = set(user.groups.values_list("name", flat=True))
     for clave, nombre in NOMBRES.items():
         if nombre in nombres:
@@ -79,7 +71,6 @@ def rol_de(user):
 
 
 def asignar_rol(user, clave):
-    """Deja a la persona solo con el rol indicado (los demás grupos que no son roles se mantienen)."""
     grupos = asegurar_roles()
     user.groups.remove(*grupos.values())
     if clave in grupos:

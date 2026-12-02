@@ -1,9 +1,4 @@
 ---
-// Página principal pública, compartida por / (español) y /en/ (inglés).
-// Los tours, destinos y categorías vienen del CRM (/api/tours/, /api/destinos/ y
-// /api/categorias/): un tour sin foto propia muestra la de su destino.
-// La portada muestra 6 tours destacados; todos, con sus filtros, están en /tours/ (TourCatalogo).
-// El botón «Ver sus tours» de la portada y los puntos del perfil llevan a /tours/?destino=…
 import { Image } from "astro:assets";
 import banner from "../assets/destinos/cotopaxi-banner.jpg";
 import quilotoa from "../assets/quilotoa.jpg";
@@ -31,20 +26,17 @@ const text = t(lang);
 const [tours, destinos, todasLasCategorias] = await Promise.all([fetchTours(), fetchDestinos(), fetchCategorias()]);
 const categoriaPorSlug = new Map(todasLasCategorias.map((categoria) => [categoria.slug, categoria]));
 const destinoDe = (name: string) => destinos.find((destino) => destino.name === name);
-// Foto propia del tour o, si no tiene, la de su destino; cada una se mide una sola vez.
 const fotoDe = (tour: (typeof tours)[number]) => tour.foto ?? destinoDe(tour.destination)?.foto;
 const medidas = await medidasDeFotos(tours.map(fotoDe));
-// Destacados de la portada: los primeros del catálogo (el CRM los ordena, los más nuevos primero).
+// Destacados: los primeros del catálogo (el CRM ordena los más nuevos primero).
 const DESTACADOS = 6;
 const destacados = tours.slice(0, DESTACADOS);
 
-// Por destino: cuántos tours hay y desde qué precio.
 const regionStats = destinos.map((destino) => {
 	const prices = tours.filter((tour) => tour.destination === destino.name).map((tour) => Number(tour.price_usd));
 	return { ...destino, ...destinoText(destino, lang), count: prices.length, from: prices.length ? Math.min(...prices) : null };
 });
 
-// «Del mar a 5.897 metros»: el número cuenta desde 0 al aparecer (script en Layout).
 const ALTURA_COTOPAXI = 5897;
 const alturaTexto = ALTURA_COTOPAXI.toLocaleString(lang === "es" ? "es-EC" : "en-US");
 const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
@@ -52,12 +44,9 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 ---
 
 <Layout title={text.meta.title} description={text.meta.description}>
-	<!-- ===================== Portada: oferta de bienvenida ===================== -->
 	<HeroOferta lang={lang} regiones={regionStats} />
 
-	<!-- ===================== Perfil de altitud (las fotos de los destinos están en la portada) ===================== -->
 	<section id="destinos" class="relative isolate overflow-hidden bg-laguna-profundo text-white">
-		<!-- Fondo con textura: foto oscurecida (parallax), curvas de nivel, resplandor y grano -->
 		<div class="destinos-fondo absolute inset-0 -z-10" aria-hidden="true">
 			<Image
 				src={quilotoa}
@@ -90,12 +79,10 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 		</div>
 	</section>
 
-	<!-- ===================== Para ti: recomendados y favoritos (solo con sesión) ===================== -->
 	<ParaTi lang={lang} />
 	<BotonesFlotantes lang={lang} />
 	<Favoritos lang={lang} />
 
-	<!-- ===================== Tours (CRUD de Django) ===================== -->
 	<section id="tours" class="mx-auto max-w-6xl px-4 pt-24 sm:px-6 md:pt-32" data-pagina-tours={toursPath[lang]}>
 		<div class="flex flex-wrap items-end justify-between gap-4">
 			<div class="max-w-2xl">
@@ -139,7 +126,7 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 				</div>
 			)
 		}
-		<!-- Todas las tarjetas, sin mostrar: «Para ti» copia de aquí sus recomendados y favoritos. -->
+		<!-- Plantilla oculta: «Para ti» copia de aquí sus tarjetas. -->
 		<template id="tarjetas-tours">
 			{
 				tours.map((tour) => (
@@ -158,7 +145,6 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 		<TourDetalle lang={lang} tours={tours} destinos={destinos} categorias={todasLasCategorias} />
 	</section>
 
-	<!-- ===================== Cómo funciona ===================== -->
 	<section id="como-funciona" class="mt-24 bg-crema md:mt-32">
 		<div class="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-24">
 			<div class="max-w-2xl">
@@ -169,12 +155,9 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 		</div>
 	</section>
 
-	<!-- ===================== Antes de viajar ===================== -->
 	<AntesDeViajar lang={lang} destinos={destinos} />
 
-	<!-- ===================== Solicitar cotización ===================== -->
-	<!-- Formulario en React (QuoteForm) que crea la cotización en el CRM de Django. -->
-	<!-- Con sesión se oculta: los viajeros con cuenta cotizan en /cotizar/ (ver SiteHeader). -->
+	<!-- Con sesión se oculta: los viajeros con cuenta cotizan en /cotizar/. -->
 	<section id="cotizar" class="relative isolate overflow-hidden bg-selva" data-solo-sin-sesion>
 		<Image
 			src={banner}
@@ -221,14 +204,12 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 </Layout>
 
 <script>
-	// «Consultar» / «Solicitar cotización» de un tour: se recuerda el tour elegido para el
-	// formulario, que puede activarse después del clic (ver QuoteForm).
+	// El formulario puede activarse después del clic: se recuerda el tour elegido (ver QuoteForm).
 	document.addEventListener("click", (event) => {
 		const link = (event.target as HTMLElement).closest<HTMLElement>("[data-cotizar-tour]");
 		if (link?.dataset.cotizarTour) document.documentElement.dataset.tourElegido = link.dataset.cotizarTour;
 	});
 
-	// «Ver sus tours» (portada) y los puntos del perfil de altitud: todos los tours de esa región.
 	const paginaTours = document.querySelector<HTMLElement>("[data-pagina-tours]")?.dataset.paginaTours ?? "/tours/";
 	for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-region]")) {
 		link.addEventListener("click", (event) => {
@@ -239,14 +220,12 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 </script>
 
 <style>
-	/* ---------- Fondo con textura de la sección «Destinos» ---------- */
 	.destinos-foto {
 		top: -12.5%;
 		opacity: 0.7;
 		mix-blend-mode: luminosity;
 		filter: contrast(1.2) brightness(0.85);
 	}
-	/* Parallax suave al hacer scroll (solo navegadores con animaciones ligadas al scroll). */
 	@supports (animation-timeline: view()) {
 		.destinos-foto {
 			animation: destinos-parallax linear both;
@@ -261,7 +240,6 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 			transform: translateY(8%);
 		}
 	}
-	/* Curvas de nivel, como en un mapa de montaña (anillos generados alrededor de dos cumbres). */
 	.destinos-curvas {
 		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='500' viewBox='0 0 800 500'%3E%3Cg fill='none' stroke='white' stroke-width='1'%3E%3Cpath d='M286 230 L288 232 L289 234 L289 236 L288 237 L287 239 L285 240 L283 242 L281 243 L279 243 L277 244 L275 245 L273 246 L271 247 L269 247 L266 247 L264 247 L262 247 L260 247 L258 247 L256 247 L254 247 L251 247 L249 247 L247 246 L245 245 L243 244 L241 243 L239 243 L237 242 L235 240 L233 239 L232 237 L231 236 L231 234 L232 232 L234 230 L236 228 L237 227 L239 226 L239 225 L240 223 L240 222 L240 220 L241 218 L242 217 L243 216 L245 214 L247 214 L249 213 L251 212 L253 211 L255 210 L258 210 L260 210 L262 210 L265 210 L267 211 L269 212 L271 213 L273 214 L275 214 L277 216 L278 217 L279 218 L280 220 L280 222 L280 223 L281 225 L281 226 L283 227 L284 228Z'/%3E%3Cpath d='M315 230 L318 234 L319 238 L319 241 L316 245 L313 248 L308 250 L304 252 L300 254 L296 256 L292 258 L289 260 L285 261 L281 263 L277 264 L273 265 L268 265 L264 265 L260 264 L256 264 L252 264 L247 264 L243 264 L238 264 L234 263 L229 261 L225 260 L221 258 L217 256 L213 254 L209 251 L207 248 L205 244 L205 241 L206 237 L208 233 L211 230 L214 227 L217 225 L218 222 L219 219 L219 216 L218 213 L219 209 L220 206 L222 203 L225 200 L229 198 L233 197 L237 195 L242 194 L246 192 L250 191 L255 190 L260 189 L265 190 L270 191 L274 192 L278 194 L282 196 L286 198 L289 200 L292 203 L295 205 L297 208 L298 211 L299 214 L301 216 L303 219 L305 221 L308 224 L312 227Z'/%3E%3Cpath d='M347 230 L349 236 L350 241 L347 247 L343 252 L336 256 L330 259 L323 262 L317 264 L312 267 L307 271 L303 274 L298 277 L292 280 L286 281 L279 282 L273 282 L266 282 L260 281 L254 281 L247 282 L241 282 L234 282 L226 282 L219 281 L212 279 L205 277 L199 274 L194 270 L189 266 L185 261 L182 256 L181 251 L181 245 L184 240 L187 235 L191 230 L194 226 L196 222 L197 218 L196 213 L195 208 L195 203 L195 197 L198 192 L202 188 L207 185 L213 182 L220 180 L226 178 L233 176 L239 173 L246 171 L253 170 L260 169 L267 169 L274 171 L281 174 L287 177 L292 180 L297 184 L302 187 L306 191 L310 194 L313 198 L317 201 L320 205 L324 209 L327 212 L332 216 L337 220 L342 225Z'/%3E%3Cpath d='M378 230 L380 238 L378 245 L373 252 L366 258 L358 263 L349 267 L341 271 L334 275 L328 279 L323 284 L317 289 L311 293 L303 296 L295 298 L286 299 L277 299 L268 298 L260 298 L252 299 L243 300 L234 301 L223 302 L213 302 L203 301 L193 298 L185 294 L178 289 L172 283 L167 277 L163 270 L161 263 L161 256 L162 249 L164 242 L167 236 L170 230 L172 224 L173 219 L172 213 L171 207 L169 200 L169 192 L170 185 L175 178 L181 173 L189 169 L198 166 L207 163 L215 161 L223 158 L232 154 L241 151 L250 149 L260 148 L270 149 L279 152 L287 157 L295 162 L301 167 L307 171 L313 176 L319 180 L325 183 L331 187 L337 191 L344 195 L350 200 L356 205 L362 210 L369 216 L374 223Z'/%3E%3Cpath d='M407 230 L407 239 L403 248 L396 256 L387 263 L377 269 L367 275 L359 280 L351 285 L345 291 L339 297 L332 304 L323 309 L314 313 L303 315 L292 316 L281 316 L270 315 L260 316 L249 317 L238 320 L226 322 L212 324 L199 324 L186 322 L175 318 L165 311 L158 303 L153 295 L149 286 L146 277 L144 269 L143 261 L144 252 L145 245 L146 237 L147 230 L148 223 L147 216 L145 208 L143 199 L142 190 L142 181 L146 172 L152 165 L161 159 L171 154 L183 150 L193 147 L204 143 L214 139 L225 135 L236 131 L248 129 L260 129 L272 131 L283 135 L293 142 L301 148 L309 155 L316 160 L324 164 L332 168 L342 171 L352 175 L362 179 L371 184 L380 190 L388 197 L395 204 L401 212 L405 221Z'/%3E%3Cpath d='M433 230 L430 241 L425 251 L417 260 L407 269 L397 276 L386 283 L377 289 L369 296 L362 304 L355 311 L346 319 L336 325 L324 329 L311 332 L298 333 L285 333 L273 334 L260 335 L247 339 L232 342 L217 346 L200 348 L184 347 L169 343 L157 336 L148 326 L141 315 L137 304 L134 293 L132 283 L129 274 L127 265 L125 256 L123 247 L122 239 L121 230 L119 221 L117 212 L115 202 L114 192 L114 181 L116 170 L122 160 L130 152 L141 145 L154 139 L167 135 L180 130 L192 126 L205 121 L217 116 L231 112 L245 110 L260 111 L274 115 L287 121 L298 129 L307 137 L316 144 L325 149 L336 152 L348 154 L362 157 L376 160 L390 165 L402 171 L412 179 L420 188 L426 198 L430 208 L433 219Z'/%3E%3Cpath d='M454 230 L450 242 L445 253 L437 264 L427 274 L417 283 L407 291 L397 299 L388 307 L380 316 L371 325 L360 333 L348 340 L335 345 L320 348 L305 350 L290 352 L275 354 L260 358 L244 362 L226 367 L208 371 L188 372 L170 369 L154 362 L142 351 L134 338 L129 325 L125 311 L123 299 L119 289 L114 279 L109 270 L103 260 L97 251 L93 241 L90 230 L88 219 L86 208 L85 196 L85 184 L87 172 L91 160 L99 149 L109 139 L122 131 L137 124 L151 118 L166 113 L181 108 L195 102 L211 97 L227 94 L243 93 L260 96 L276 101 L290 109 L302 118 L313 125 L324 131 L336 135 L351 137 L368 138 L386 139 L404 143 L421 149 L434 158 L444 168 L451 180 L454 192 L456 205 L456 218Z'/%3E%3Cpath d='M472 230 L469 243 L464 256 L458 268 L449 279 L439 290 L428 300 L417 309 L407 319 L396 328 L386 338 L374 347 L360 355 L345 361 L329 366 L312 370 L295 374 L278 378 L260 383 L241 388 L220 393 L199 395 L177 394 L158 388 L142 377 L131 363 L123 347 L119 331 L116 317 L112 305 L105 294 L97 285 L87 275 L76 265 L67 254 L60 243 L56 230 L55 217 L55 204 L56 191 L58 177 L62 163 L68 150 L76 137 L88 126 L102 116 L118 108 L135 102 L152 96 L169 90 L187 85 L205 81 L223 79 L242 80 L260 83 L277 90 L292 98 L306 106 L320 112 L334 116 L350 118 L369 118 L391 118 L413 120 L435 125 L453 133 L466 144 L474 158 L477 173 L478 188 L477 202 L475 216Z'/%3E%3Cpath d='M490 230 L489 244 L486 259 L480 273 L472 286 L462 298 L450 309 L437 319 L425 329 L413 340 L400 350 L387 361 L373 371 L357 380 L339 387 L321 393 L301 399 L281 404 L260 410 L238 414 L214 417 L191 417 L168 412 L149 402 L133 388 L123 371 L116 354 L111 337 L106 323 L99 311 L88 301 L74 292 L59 283 L44 272 L33 259 L25 245 L22 230 L22 215 L25 200 L28 185 L33 170 L38 155 L44 140 L54 126 L66 113 L82 102 L100 92 L119 85 L139 79 L159 74 L179 70 L200 68 L220 67 L240 69 L260 73 L278 79 L295 85 L312 91 L328 95 L346 97 L367 96 L391 95 L417 95 L442 99 L465 106 L482 118 L493 133 L498 150 L499 167 L496 184 L494 200 L492 215Z'/%3E%3Cpath d='M509 230 L510 246 L510 262 L505 277 L497 292 L485 305 L470 317 L456 329 L442 340 L428 351 L416 364 L402 376 L388 389 L371 401 L352 411 L331 420 L308 426 L285 432 L260 436 L235 438 L209 438 L184 433 L162 425 L142 412 L128 395 L117 377 L109 359 L102 344 L94 331 L81 320 L65 311 L46 302 L27 291 L9 278 L-3 263 L-10 247 L-11 230 L-8 213 L-3 197 L3 180 L8 164 L13 147 L20 130 L30 114 L43 99 L61 86 L81 77 L104 70 L128 65 L151 61 L174 59 L196 58 L218 58 L239 59 L260 62 L280 65 L299 69 L319 72 L339 73 L362 72 L388 71 L415 70 L443 73 L470 79 L492 90 L507 105 L515 124 L517 144 L515 163 L512 181 L509 198 L508 214Z'/%3E%3Cpath d='M531 230 L535 247 L535 265 L531 282 L521 298 L507 313 L490 326 L474 338 L459 350 L445 363 L433 378 L420 394 L405 410 L387 425 L365 438 L341 448 L315 454 L288 458 L260 459 L232 457 L206 452 L180 444 L158 433 L138 418 L123 401 L111 383 L101 367 L90 353 L76 341 L58 332 L37 323 L14 313 L-9 300 L-27 285 L-38 268 L-42 249 L-41 230 L-35 211 L-28 193 L-22 176 L-17 157 L-12 139 L-5 120 L5 101 L20 85 L41 72 L65 63 L92 57 L119 54 L145 52 L170 51 L193 50 L216 49 L238 48 L260 47 L282 47 L305 47 L328 46 L353 46 L380 45 L409 44 L439 46 L468 51 L494 62 L514 76 L527 95 L532 117 L532 139 L529 160 L526 179 L525 196 L527 213Z'/%3E%3Cpath d='M556 230 L561 249 L561 268 L555 287 L543 304 L527 320 L509 334 L492 347 L477 361 L465 377 L453 396 L441 416 L425 435 L404 453 L380 467 L351 476 L321 480 L290 479 L260 476 L231 470 L203 461 L178 450 L155 438 L135 423 L118 408 L102 392 L88 378 L72 366 L53 355 L30 346 L5 336 L-21 324 L-44 310 L-61 292 L-70 272 L-72 251 L-68 230 L-61 210 L-54 190 L-48 171 L-43 151 L-38 130 L-31 109 L-19 89 L-1 72 L23 60 L52 52 L83 48 L113 46 L141 46 L166 45 L190 42 L213 37 L236 32 L260 27 L285 22 L312 19 L340 16 L368 15 L399 16 L430 18 L460 24 L489 34 L513 48 L531 67 L541 88 L545 111 L545 134 L543 156 L542 176 L544 194 L549 212Z'/%3E%3Cpath d='M650 90 L650 92 L649 94 L648 95 L646 97 L644 98 L642 99 L640 100 L638 101 L637 102 L636 103 L634 105 L633 106 L631 107 L629 107 L626 107 L624 107 L622 107 L620 107 L618 107 L616 108 L613 108 L611 109 L608 109 L605 108 L603 107 L601 106 L599 105 L598 103 L597 101 L597 100 L596 98 L596 96 L596 95 L597 93 L597 91 L598 90 L598 89 L598 87 L597 86 L597 84 L597 82 L597 80 L597 79 L598 77 L600 76 L602 75 L604 74 L607 73 L609 73 L611 72 L613 71 L615 70 L618 70 L620 70 L622 70 L625 71 L627 72 L628 73 L630 75 L631 76 L633 77 L634 78 L636 78 L638 79 L640 80 L642 81 L644 82 L645 83 L647 85 L648 86 L649 88Z'/%3E%3Cpath d='M678 90 L677 94 L676 97 L673 100 L669 103 L666 105 L662 108 L659 110 L656 112 L654 114 L652 117 L649 120 L645 122 L641 123 L637 124 L633 124 L628 124 L624 124 L620 125 L616 126 L611 127 L606 128 L600 129 L595 129 L590 128 L586 125 L582 122 L580 119 L578 115 L577 112 L576 108 L576 105 L575 102 L575 99 L574 96 L574 93 L574 90 L574 87 L573 84 L572 81 L572 77 L572 74 L572 70 L574 67 L577 64 L580 62 L585 60 L589 58 L593 57 L598 55 L602 54 L606 52 L610 51 L615 50 L620 50 L625 51 L629 53 L633 56 L636 59 L639 61 L642 63 L645 64 L649 65 L654 66 L658 67 L662 69 L666 71 L670 73 L673 76 L675 79 L677 83 L678 86Z'/%3E%3Cpath d='M704 90 L703 95 L700 100 L696 105 L692 109 L687 113 L683 116 L679 120 L675 123 L671 127 L667 131 L663 134 L658 137 L652 139 L646 141 L639 141 L633 142 L626 143 L620 144 L613 146 L606 148 L598 150 L589 150 L582 149 L575 147 L569 142 L565 137 L563 131 L561 126 L560 120 L559 116 L557 111 L555 107 L553 103 L551 99 L549 94 L548 90 L547 85 L546 81 L546 76 L545 70 L546 65 L548 60 L551 55 L555 51 L561 47 L567 45 L574 42 L580 40 L586 38 L592 35 L599 33 L606 31 L613 31 L620 32 L627 34 L633 37 L638 41 L643 45 L647 48 L653 49 L659 50 L665 51 L673 52 L681 53 L688 56 L694 59 L698 64 L702 69 L703 74 L705 79 L705 85Z'/%3E%3Cpath d='M727 90 L726 97 L723 103 L719 109 L715 115 L709 120 L704 125 L698 130 L693 134 L688 139 L683 144 L677 149 L670 153 L663 156 L654 158 L646 160 L637 161 L629 163 L620 165 L611 168 L600 171 L589 172 L579 172 L569 169 L560 164 L554 157 L551 150 L548 142 L547 134 L545 128 L542 122 L538 117 L534 113 L529 108 L525 102 L522 96 L519 90 L518 84 L518 77 L518 70 L519 64 L521 57 L524 50 L528 44 L534 38 L541 33 L549 29 L558 26 L566 23 L575 20 L583 17 L592 15 L601 14 L611 14 L620 16 L629 19 L636 23 L643 27 L650 31 L657 33 L664 35 L674 35 L684 35 L695 36 L706 38 L715 42 L722 48 L727 54 L729 61 L730 69 L730 76 L729 83Z'/%3E%3Cpath d='M749 90 L748 98 L746 106 L743 114 L738 121 L732 128 L725 134 L718 140 L712 145 L705 151 L698 157 L691 163 L683 168 L674 173 L664 176 L653 180 L643 183 L632 186 L620 189 L608 192 L595 194 L581 194 L569 192 L557 187 L549 179 L542 170 L538 160 L536 151 L533 142 L530 135 L524 130 L517 124 L509 119 L502 113 L495 106 L491 98 L489 90 L489 82 L490 73 L491 65 L494 57 L496 48 L500 40 L505 32 L512 25 L521 19 L531 14 L542 9 L553 6 L564 3 L575 1 L586 -1 L598 -2 L609 -1 L620 1 L630 5 L640 9 L649 13 L658 16 L667 17 L679 17 L692 16 L706 17 L720 18 L733 22 L743 28 L750 36 L753 45 L754 55 L753 64 L751 73 L750 82Z'/%3E%3Cpath d='M770 90 L771 99 L770 109 L767 118 L762 127 L755 135 L746 143 L738 149 L729 156 L721 163 L713 170 L705 178 L696 185 L686 192 L674 197 L662 202 L648 206 L635 210 L620 213 L605 215 L589 215 L574 213 L560 208 L548 201 L539 191 L533 180 L528 169 L524 159 L520 151 L513 144 L504 138 L493 133 L482 126 L471 119 L464 110 L460 100 L458 90 L460 80 L463 70 L466 60 L469 50 L472 40 L476 30 L482 20 L490 12 L501 4 L513 -2 L526 -6 L540 -10 L554 -12 L568 -14 L581 -15 L594 -15 L607 -14 L620 -12 L632 -9 L644 -6 L655 -4 L667 -3 L680 -3 L695 -4 L712 -4 L729 -3 L745 0 L759 6 L769 15 L774 26 L776 38 L775 49 L773 61 L771 71 L770 81Z'/%3E%3Cpath d='M793 90 L795 101 L795 112 L792 123 L786 133 L777 143 L767 151 L756 159 L746 166 L738 175 L729 184 L721 194 L711 204 L700 213 L686 221 L671 227 L655 231 L638 234 L620 236 L602 235 L585 233 L569 228 L554 221 L541 212 L531 201 L524 189 L518 178 L511 168 L503 160 L493 154 L480 148 L465 142 L451 134 L439 125 L432 114 L428 102 L429 90 L432 78 L436 67 L440 55 L444 44 L447 32 L452 20 L458 8 L468 -2 L480 -11 L495 -17 L512 -21 L529 -23 L546 -25 L562 -25 L577 -26 L591 -27 L606 -27 L620 -27 L634 -26 L648 -25 L663 -25 L678 -25 L695 -26 L713 -26 L733 -26 L752 -23 L769 -17 L782 -8 L791 4 L795 17 L795 31 L793 45 L791 57 L790 68 L791 79Z'/%3E%3C/g%3E%3C/svg%3E");
 		background-size: 800px 500px;
@@ -269,7 +247,6 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 		opacity: 0.09;
 		mask-image: radial-gradient(ellipse at 60% 50%, black 30%, transparent 80%);
 	}
-	/* Resplandor terracota detrás del pico de los Andes. */
 	.destinos-brillo {
 		background: radial-gradient(circle, rgb(194 86 46 / 0.32), transparent 65%);
 		filter: blur(10px);
@@ -281,7 +258,6 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 			scale: 1.12;
 		}
 	}
-	/* Grano fino, como textura de película. */
 	.destinos-grano {
 		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 		opacity: 0.16;

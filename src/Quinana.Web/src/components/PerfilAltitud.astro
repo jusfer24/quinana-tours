@@ -1,12 +1,5 @@
 ---
-// Perfil de altitud de Ecuador de oeste a este: Galápagos, Costa, Andes y Amazonía, sobre la
-// banda oscura de la sección «Destinos».
-// Al entrar en pantalla la línea se dibuja de oeste a este y cada destino aparece cuando la
-// línea pasa por él: tallo, foto redonda del CRM, nombre y dato. Cada destino es un enlace que
-// filtra los tours de su región (data-region, ver HomePage).
-// Solo aparecen los destinos que tienen posición en el dibujo (por su nombre en español).
-// Escala vertical aproximada: nivel del mar en y=260, 6.000 m en y≈26 (0,039 px por metro).
-// Sin JavaScript (o con movimiento reducido) todo se ve dibujado desde el principio.
+// Escala: nivel del mar en y=260, 6.000 m en y≈26 (0,039 px por metro).
 import { Image } from "astro:assets";
 import { t, type Lang } from "../i18n/ui";
 import { medidasDeFotos } from "../lib/fotos";
@@ -21,8 +14,7 @@ const { lang, destinos } = Astro.props;
 const text = t(lang).profile;
 const facts: Record<string, string> = text.facts;
 
-// Posición de cada región en el dibujo (viewBox 1200 de ancho). `foto`: dónde va la foto
-// respecto al punto; `texto`: a qué lado de la foto van el nombre y el dato.
+// foto: dónde va la foto respecto al punto; texto: a qué lado van el nombre y el dato.
 type Parada = { x: number; y: number; foto: "arriba" | "derecha"; texto: "derecha" | "izquierda" };
 const stops: Record<string, Parada> = {
 	Galápagos: { x: 95, y: 196, foto: "arriba", texto: "derecha" },
@@ -35,28 +27,24 @@ const medidas = await medidasDeFotos(paradas.map((destino) => destino.foto));
 
 // Espacio extra arriba del dibujo para las fotos: el viewBox empieza en y = -ARRIBA.
 const ARRIBA = 50;
-// ---------- Océano Pacífico: AJUSTA AQUÍ su posición ----------
-// Coordenadas del dibujo: el nivel del mar está en 260 y crecen hacia abajo.
-// Sube el número para bajar las olas o el texto; el espacio de abajo se agranda solo.
+// Coordenadas: el nivel del mar está en 260 y crecen hacia abajo.
 const MAR = {
 	olas: 292, // altura de la primera ola
 	separacion: 13, // distancia entre la primera y la segunda ola
 	texto: 334, // altura del texto «Pacífico»
 };
-// Espacio extra abajo del dibujo para que quepan las olas y el texto.
 const ABAJO = Math.max(MAR.texto - 300 + 10, 0);
 const ALTO = 300 + ARRIBA + ABAJO;
 const izquierda = (x: number) => `${(x / 1200) * 100}%`;
 const arriba = (y: number) => `${((y + ARRIBA) / ALTO) * 100}%`;
-// Segundos hasta que la línea llega a cada punto (se dibuja en 2,2 s de oeste a este).
+// Segundos hasta que la línea llega a cada punto (dibujo de 2,2 s).
 const llegada = (x: number) => (0.25 + (x / 1200) * 2).toFixed(2);
 
 const meters = (m: number) => `${m.toLocaleString(lang === "es" ? "es-EC" : "en-US")} m`;
 const continent =
 	"M300 260C330 258 380 256 420 254C480 252 520 246 560 228C600 205 615 165 640 150C660 142 680 140 690 120C700 95 712 45 722 30C732 45 742 80 752 110C770 150 800 190 840 215C890 242 950 250 1020 251C1080 252 1140 252 1200 252";
 const islands = ["M40 260C60 245 75 200 95 196C115 200 125 240 150 260", "M168 260C178 250 186 240 196 240C206 241 213 252 224 260"];
-// Línea completa de oeste a este, de un solo trazo: nivel del mar, las dos islas, el mar
-// hasta la costa y el continente (así las islas no quedan sueltas).
+// Un solo trazo para que las islas no queden sueltas.
 const sinInicio = (d: string) => d.replace(/^M[\d.]+ [\d.]+/, "");
 const perfilCompleto = `M0 260L40 260${sinInicio(islands[0])}L168 260${sinInicio(islands[1])}L300 260${sinInicio(continent)}`;
 const ola = (y: number) => `M-20 ${y} Q 5 ${y - 5} 30 ${y} T 80 ${y} T 130 ${y} T 180 ${y} T 230 ${y} T 280 ${y} T 330 ${y} T 380 ${y} T 430 ${y}`;
@@ -87,7 +75,6 @@ const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 				</mask>
 			</defs>
 
-			<!-- Referencias de altura -->
 			<g stroke="white" stroke-opacity="0.14" stroke-dasharray="3 7">
 				<line x1="0" x2="1200" y1="143" y2="143"></line>
 				<line x1="0" x2="1200" y1="26" y2="26"></line>
@@ -97,7 +84,6 @@ const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 				<text x="1196" y="20" text-anchor="end">{meters(6000)}</text>
 			</g>
 
-			<!-- Océano Pacífico: olas finas bajo las islas que se desvanecen hacia los lados -->
 			<g mask="url(#perfil-mar)" fill="none" stroke="#8fd3c9" stroke-width="1.4" stroke-linecap="round">
 				{olas.map((d, i) => <path class:list={["perfil-ola", i === 1 && "perfil-ola-lenta"]} d={d} stroke-opacity={i === 0 ? 0.55 : 0.3} />)}
 			</g>
@@ -105,7 +91,6 @@ const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 				{lang === "es" ? "Pacífico" : "Pacific"}
 			</text>
 
-			<!-- Relieve: relleno degradado, nieve del Cotopaxi y línea con brillo -->
 			<g class="perfil-relleno">
 				<path d={`${continent}V300H300Z`} fill="url(#perfil-relleno)"></path>
 				{islands.map((d) => <path d={`${d}Z`} fill="url(#perfil-relleno)" />)}
@@ -116,7 +101,6 @@ const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 			</g>
 		</svg>
 
-		<!-- Destinos: punto, tallo, foto, nombre y dato. Filtran los tours de su región. -->
 		<ul>
 			{
 				paradas.map((destino) => {
@@ -166,7 +150,6 @@ const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 </p>
 
 <script>
-	// Arranca el dibujo cuando el perfil entra en pantalla (una sola vez).
 	for (const perfil of document.querySelectorAll<HTMLElement>("[data-perfil]")) {
 		if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) continue;
 		perfil.dataset.anim = "esperando";
@@ -190,7 +173,6 @@ const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 		display: none;
 	}
 
-	/* ---------- Dibujo al entrar en pantalla ---------- */
 	.perfil-linea {
 		stroke-dasharray: 1;
 		stroke-dashoffset: 0;
@@ -232,7 +214,6 @@ const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 	[data-anim="esperando"] .perfil-ficha {
 		transform: translateY(10px) scale(0.85);
 	}
-	/* Cada destino aparece cuando la línea pasa por él: punto, tallo y luego la foto. */
 	[data-anim="visible"] .perfil-punto {
 		transition-delay: var(--llegada);
 	}
@@ -243,7 +224,6 @@ const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 		transition-delay: calc(var(--llegada) + 0.25s);
 	}
 
-	/* ---------- Detalles en movimiento ---------- */
 	.perfil-desliza {
 		animation: perfil-desliza 1.6s ease-in-out infinite;
 	}
@@ -274,7 +254,6 @@ const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 		}
 	}
 
-	/* ---------- Al pasar el cursor ---------- */
 	.perfil-foto {
 		transition:
 			transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),

@@ -1,8 +1,5 @@
-/* Estilos compartidos por los formularios de acceso (inicio de sesión, registro y
-   recuperación), sobre la tarjeta blanca. Las variables de color se definen en
-   src/pages/login.astro. */
+/* Las variables de color se definen en src/pages/login.astro. */
 
-/* ---------- Base (móvil primero) ---------- */
 .auth-form {
 	display: flex;
 	flex-direction: column;
@@ -17,14 +14,12 @@
 	min-width: 0;
 }
 
-/* Etiqueta encima del campo. */
 .auth-field > label {
 	font-size: 0.875rem;
 	font-weight: 600;
 	color: var(--color-text);
 }
 
-/* Contenedor del campo (permite ubicar el botón "Mostrar" dentro). */
 .auth-control {
 	position: relative;
 }
@@ -94,12 +89,10 @@
 	color: var(--color-error);
 }
 
-/* Sin error no ocupa espacio. */
 .auth-error:empty {
 	display: none;
 }
 
-/* Casilla + texto (recordarme, aceptar términos). */
 .auth-check {
 	display: flex;
 	align-items: flex-start;
@@ -126,10 +119,6 @@
 .auth-check label {
 	cursor: pointer;
 }
-
-/* ----------------------------------------------------------
-   Bloque opcional "Cómo te gusta viajar" (perfil del viajero)
-   ---------------------------------------------------------- */
 
 .auth-prefs {
 	display: flex;
@@ -172,7 +161,6 @@
 	gap: 0.5rem;
 }
 
-/* Cada interés es una casilla con forma de píldora, cómoda de tocar en el móvil. */
 .auth-chip {
 	display: inline-flex;
 	align-items: center;
@@ -191,7 +179,6 @@
 	border-color: var(--color-primary);
 }
 
-/* :has() permite resaltar la píldora marcada sin JavaScript. */
 .auth-chip:has(input:checked) {
 	border-color: var(--color-primary);
 	background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
@@ -211,7 +198,6 @@
 	cursor: pointer;
 }
 
-/* ---------- Botones ---------- */
 .auth-submit,
 .auth-secondary {
 	display: inline-flex;
@@ -255,7 +241,6 @@
 	transform: translateY(1px) scale(0.98);
 }
 
-/* Enviando: el botón se atenúa y muestra un spinner hasta que responde la API. */
 .auth-submit[aria-busy="true"] {
 	gap: 0.6rem;
 	cursor: progress;
@@ -322,13 +307,11 @@
 	border-radius: 2px;
 }
 
-/* "¿Olvidaste tu contraseña?" debajo del campo, alineado a la derecha. */
 .auth-forgot {
 	align-self: flex-end;
 	margin-top: 0.1rem;
 }
 
-/* ---------- Accesibilidad ---------- */
 @media (prefers-reduced-motion: reduce) {
 	.auth-input,
 	.auth-submit,
@@ -336,14 +319,11 @@
 		transition: none;
 	}
 
-	/* Sin giro: el spinner queda fijo y el texto "Ingresando…" indica la espera. */
 	.auth-submit[aria-busy="true"]::before {
 		animation: none;
 	}
 }
 
-/* ===================== Registro por pasos (RegisterForm.astro) ===================== */
-/* Sin JavaScript se ve todo; con el asistente activo ([data-asistente]) un paso a la vez. */
 .registro-progreso {
 	display: none;
 }
@@ -427,7 +407,6 @@
 	color: var(--color-text-soft);
 }
 
-/* Opciones como tarjetas */
 .registro-opciones {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -514,7 +493,6 @@
 	transform: none;
 }
 
-/* Destinos: tarjetas con foto */
 .registro-opcion--foto {
 	display: block;
 	min-height: 0;
@@ -550,8 +528,6 @@
 	box-shadow: 0 0 0 3px var(--color-accent);
 }
 
-/* Navegación */
-/* Atrás (izquierda) · Omitir (centro, medio transparente) · Siguiente (derecha) */
 .registro-navegacion {
 	display: grid;
 	grid-template-columns: 1fr auto 1fr;
@@ -595,7 +571,6 @@
 .registro-atras--datos {
 	justify-self: center;
 }
-/* Sin asistente (sin JavaScript): sin botones de navegación ni progreso. */
 .registro:not([data-asistente]) .registro-navegacion,
 .registro:not([data-asistente]) .registro-atras--datos {
 	display: none;

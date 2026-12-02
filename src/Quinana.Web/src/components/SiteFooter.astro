@@ -13,15 +13,13 @@ const home = homePath[lang];
 const year = new Date().getFullYear();
 const destinos = await fetchDestinos();
 
-// Foto del banner de «Solicitar cotización»: es parte del diseño del sitio, no del catálogo.
 const bannerCredit: Credit = {
 	tema: "Cotopaxi",
 	autor: "Bernard Gagnon",
 	licencia: "CC BY-SA 3.0",
 	url: "https://commons.wikimedia.org/wiki/File:Cotopaxi_02.jpg",
 };
-// Las licencias CC BY-SA exigen dar crédito al autor de cada foto. Las de los destinos
-// se cargan en el CRM junto con la foto.
+// Las licencias CC BY-SA exigen dar crédito al autor de cada foto.
 const credits = [...destinos.flatMap((destino) => (destino.credito ? [destino.credito] : [])), bannerCredit];
 ---
 

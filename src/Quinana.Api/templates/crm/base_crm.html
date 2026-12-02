@@ -1,17 +1,10 @@
 {% extends "base.html" %}
-{% comment %}
-  Layout del panel interno: barra lateral verde, barra superior con buscador y usuario, y el contenido.
-  - Escritorio: la barra lateral se contrae a una franja de íconos (botón «Contraer menú») y la
-    elección se recuerda en localStorage.
-  - Móvil: la barra es una franja arriba; el botón de menú abre y cierra la lista de secciones.
-  Cada vista marca su sección con el atributo `seccion` de StaffRequiredMixin.
-{% endcomment %}
 
 {% block body_class %}crm{% endblock %}
 {% block header %}{% endblock %}
 
 {% block head_extra %}
-  {# Aplica la barra contraída antes de pintar, para que no se vea un salto al cargar. #}
+  {# Antes de pintar, para evitar el salto al cargar. #}
   <script>
     try { if (localStorage.getItem("crm-menu") === "contraido") document.documentElement.classList.add("crm-contraido"); } catch (e) {}
   </script>
@@ -138,7 +131,6 @@
     </div>
   </div>
 
-  {# Ventana flotante: la ficha de un cliente o de una cotización al tocar su fila en una lista. #}
   <dialog class="ficha-flotante" data-ficha-flotante aria-label="Ficha">
     <div class="ficha-flotante-barra">
       <a class="btn btn-secondary btn-sm" href="#" data-ficha-completa>Abrir ficha completa {% include "crm/_icono.html" with nombre="externo" %}</a>
@@ -150,7 +142,6 @@
   </dialog>
 
   <script>
-    // Barra lateral: contraer/expandir en escritorio (se recuerda) y abrir/cerrar el menú en móvil.
     (function () {
       const raiz = document.documentElement;
       const contraer = document.querySelector(".crm-collapse-btn");
@@ -179,8 +170,6 @@
       });
     })();
 
-    // Ventana flotante: tocar una fila [data-ficha-url] (o el nombre, [data-abrir-ficha]) abre su
-    // ficha sin salir de la lista. Ctrl/⌘ + clic en el nombre la abre en otra pestaña, como siempre.
     (function () {
       const ventana = document.querySelector("[data-ficha-flotante]");
       if (!ventana) return;
@@ -198,7 +187,6 @@
           const respuesta = await fetch(url + "?panel=1&volver=" + encodeURIComponent(volver), { credentials: "same-origin" });
           if (!respuesta.ok) throw new Error(respuesta.status);
           cuerpo.innerHTML = await respuesta.text();
-          // Las acciones de la ficha (estado, nota, quitar un regalo…) vuelven a esta lista.
           cuerpo.querySelectorAll('form[method="post"]').forEach(function (form) {
             // Sin «action», un formulario se enviaría a la lista: va a la ficha.
             if (!form.getAttribute("action")) form.action = url;
@@ -224,7 +212,6 @@
         ultimaFila?.focus();
       });
       ventana.querySelector("[data-ficha-cerrar]").addEventListener("click", cerrar);
-      // Tocar el fondo oscuro cierra.
       ventana.addEventListener("click", function (e) {
         if (e.target === ventana) cerrar();
       });

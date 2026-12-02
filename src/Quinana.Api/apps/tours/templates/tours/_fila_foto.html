@@ -1,8 +1,3 @@
-{% comment %}
-  Una foto de la galería (formset «galeria»). Recibe `f`.
-  Tarjeta: la foto con botones encima (mover, cambiar, quitar) y la descripción debajo. El orden
-  no se escribe: se arrastra la tarjeta (o se usan las flechas) y el script numera «orden».
-{% endcomment %}
 <li class="foto-tarjeta" data-fila draggable="true"{% if f.DELETE.value %} hidden{% endif %}>
   {% for campo in f.hidden_fields %}{{ campo }}{% endfor %}
   <span hidden>{{ f.DELETE }}</span>

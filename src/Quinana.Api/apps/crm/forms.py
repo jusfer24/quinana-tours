@@ -1,5 +1,3 @@
-"""Formularios del CRM: filtros de la lista, nueva cotización y acciones del detalle."""
-
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
@@ -13,7 +11,6 @@ Estado = LeadCotizacion.EstadoEmbudo
 
 
 def personal():
-    """Usuarios que pueden ser responsables de una cotización: el personal activo."""
     return get_user_model().objects.filter(is_staff=True, is_active=True).order_by("first_name", "username")
 
 
@@ -23,15 +20,11 @@ class PersonalChoiceField(forms.ModelChoiceField):
 
 
 class EstiloPanelMixin:
-    """Aplica la clase visual del panel (form-input) a todos los campos."""
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-input")
 
-
-# ---------- Filtros de la lista y del embudo (GET) ----------
 
 class LeadFiltroForm(EstiloPanelMixin, forms.Form):
     RESPONSABLE_YO = "yo"
@@ -86,16 +79,10 @@ class LeadFiltroForm(EstiloPanelMixin, forms.Form):
 
     @property
     def activo(self):
-        """True si hay algún filtro aplicado (para mostrar "Quitar filtros")."""
         return self.is_valid() and any(self.cleaned_data.values())
 
 
-# ---------- Nueva cotización (registrada a mano por el equipo) ----------
-
-
 class LeadForm(EstiloPanelMixin, forms.ModelForm):
-    """Cotización que llega por teléfono, WhatsApp, etc. Crea también el contacto principal."""
-
     telefono = forms.CharField(label="Teléfono / WhatsApp", max_length=30, required=False)
     canal_preferido = forms.ChoiceField(
         label="Canal preferido", choices=Contacto.CanalPreferido.choices, initial=Contacto.CanalPreferido.EMAIL,
@@ -139,8 +126,6 @@ class LeadForm(EstiloPanelMixin, forms.ModelForm):
             )
         return lead
 
-
-# ---------- Acciones del detalle (POST con campo "accion") ----------
 
 class EstadoForm(EstiloPanelMixin, forms.Form):
     estado = forms.ChoiceField(

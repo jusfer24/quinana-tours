@@ -17,8 +17,6 @@ def validar_peso_foto(foto):
 
 
 class FotoInput(forms.ClearableFileInput):
-    """Selector de archivo con la casilla para quitar la foto actual (sin el «Actualmente/Modificar»)."""
-
     template_name = "tours/widgets/foto.html"
 
     def __init__(self, quitar_texto, attrs=None):
@@ -46,11 +44,7 @@ def campo_foto(label, quitar_texto):
 
 
 def tendra_foto(form, cleaned):
-    """Si el registro quedará con foto al guardar: una nueva, o la actual si no se marcó «Borrar».
-
-    Django deja en cleaned["foto"] el archivo nuevo, la foto actual si no se tocó el campo,
-    o False si se marcó «Borrar». Si el campo tiene errores, se mira la foto actual.
-    """
+    """cleaned["foto"]: archivo nuevo, la actual si no se tocó, o False si se marcó «Borrar»."""
     if "foto" in cleaned:
         return bool(cleaned["foto"])
     return bool(form.instance.foto)
@@ -61,13 +55,10 @@ def _texto(placeholder="", **attrs):
 
 
 def _descripcion_foto():
-    """La descripción de la foto suele ser una frase larga: caja de varias líneas."""
     return forms.Textarea(attrs={"class": "form-input", "rows": 3, "maxlength": 250})
 
 
 class IconoSelect(forms.RadioSelect):
-    """Opciones de ícono como una cuadrícula de botones con el dibujo de cada uno."""
-
     template_name = "tours/widgets/iconos.html"
 
     def create_option(self, *args, **kwargs):
@@ -77,13 +68,11 @@ class IconoSelect(forms.RadioSelect):
 
 
 def _lista(texto):
-    """Una línea por elemento: quita viñetas, espacios y líneas vacías."""
     return [linea.strip().lstrip("-•*·").strip() for linea in texto.splitlines() if linea.strip().lstrip("-•*·").strip()]
 
 
 class TourForm(forms.ModelForm):
     foto = campo_foto("Subir foto propia", "Quitar la foto propia (vuelve a la del destino)")
-    # Incluye / No incluye: una línea por elemento (se guardan como InclusionExclusion).
     incluye = forms.CharField(
         label="Incluye",
         required=False,
@@ -164,7 +153,6 @@ class TourForm(forms.ModelForm):
         return self._validar_lista("no_incluye")
 
     def guardar_inclusiones(self, tour):
-        """Reemplaza el incluye / no incluye del tour por las líneas del formulario."""
         Tipo = InclusionExclusion.Tipo
         tour.inclusiones_exclusiones.all().delete()
         InclusionExclusion.objects.bulk_create(
@@ -233,8 +221,7 @@ class DestinationForm(forms.ModelForm):
         return cleaned
 
     def save(self, commit=True):
-        # Las fotos que sube el equipo son propias: al cambiar o quitar la foto se borra el
-        # crédito de la anterior (las cuatro fotos iniciales son de Wikimedia, con licencia CC).
+        # Las fotos subidas son propias: al cambiarla se borra el crédito CC de la anterior.
         destino = super().save(commit=False)
         if "foto" in self.changed_data:
             destino.credito_tema = destino.credito_autor = destino.credito_licencia = destino.credito_url = ""
@@ -244,7 +231,7 @@ class DestinationForm(forms.ModelForm):
 
 
 class CategoriaForm(forms.ModelForm):
-    """El slug (clave del filtro en el sitio) se genera del nombre al crear y no cambia al editar."""
+    """Se genera al crear y no cambia al editar: es la clave del filtro del sitio."""
 
     icono = forms.ChoiceField(
         label="Elige el ícono de la categoría",
@@ -289,8 +276,6 @@ class CategoriaForm(forms.ModelForm):
         return categoria
 
 
-# ---------------------------------------------------------------- Itinerario y galería del tour
-
 class DiaItinerarioForm(forms.ModelForm):
     class Meta:
         model = DiaItinerario
@@ -310,8 +295,7 @@ class DiaItinerarioForm(forms.ModelForm):
 
 class BaseItinerarioFormSet(forms.BaseInlineFormSet):
     def clean(self):
-        # Antes que la validación de Django, para mostrar el error en el día repetido
-        # (la de Django solo da un mensaje general de «información duplicada»).
+        # Antes que la validación de Django, para marcar el día repetido (Django solo da un error general).
         vistos = set()
         for form in self.forms:
             if not form.cleaned_data or form.cleaned_data.get("DELETE"):
@@ -333,7 +317,6 @@ class FotoTourForm(forms.ModelForm):
         label="Foto",
         help_text=FOTO_AYUDA,
         validators=[FileExtensionValidator(FOTO_FORMATOS), validar_peso_foto],
-        # La misma zona de «Elegir una foto o arrastrarla aquí» que la foto de la tarjeta.
         widget=FotoInput("", attrs={"class": "form-input", "accept": "image/jpeg,image/png,image/webp"}),
         error_messages={
             "required": "Elige una foto.",
@@ -347,9 +330,8 @@ class FotoTourForm(forms.ModelForm):
         fields = ["foto", "foto_alt", "orden"]
         labels = {"foto_alt": "Descripción de la foto", "orden": "Orden"}
         widgets = {
-            # Varias líneas: la descripción completa se ve sin desplazarse (crece al escribir).
             "foto_alt": forms.Textarea(attrs={"class": "form-input", "rows": 3, "maxlength": 250, "placeholder": "Ej. Tortuga gigante en la Reserva El Chato", "data-crece": ""}),
-            # El orden no se escribe: lo pone el script según la posición de la tarjeta.
+            # El orden lo pone el script según la posición de la tarjeta.
             "orden": forms.HiddenInput(),
         }
         error_messages = {"foto_alt": {"required": "Describe la foto: la leen los lectores de pantalla y Google."}}
@@ -358,11 +340,7 @@ class FotoTourForm(forms.ModelForm):
 GaleriaFormSet = forms.inlineformset_factory(Tour, FotoTour, form=FotoTourForm, extra=0, can_delete=True)
 
 
-# ---------------------------------------------------------------- Filtros de la lista de tours (CRM)
-
 class TourFiltroForm(forms.Form):
-    """Buscar, filtrar y ordenar la lista de tours del CRM (formulario GET)."""
-
     DURACIONES = {"1": (1, 1), "2-3": (2, 3), "4-7": (4, 7), "8+": (8, 99)}
     ORDENES = {
         "recientes": ("-created_at",),
@@ -422,5 +400,4 @@ class TourFiltroForm(forms.Form):
 
     @property
     def activo(self):
-        """True si hay algún filtro aplicado (el orden no cuenta), para mostrar «Quitar filtros»."""
         return self.is_valid() and any(v for k, v in self.cleaned_data.items() if k != "orden")

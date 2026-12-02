@@ -1,9 +1,4 @@
-{% comment %}
-  Retirar un beneficio de las notificaciones del cliente, o volver a activarlo. Recibe `entrega` y
-  `volver` (URL a la que regresar). Un beneficio usado no se toca.
-  Con `externo`, solo el botón: su formulario va fuera de la tabla (no se pueden anidar
-  formularios), en crm/_formularios_regalo.html.
-{% endcomment %}{% if perms.tours.add_regalo and not entrega.usado %}
+{# Con `externo`, solo el botón: su formulario va fuera de la tabla (no se anidan formularios). #}{% if perms.tours.add_regalo and not entrega.usado %}
   {% if not externo %}<form method="post" action="{% url 'regalo_entrega_accion' entrega.pk %}" class="form-inline">{% csrf_token %}<input type="hidden" name="next" value="{{ volver }}">{% endif %}
     {% if entrega.retirado %}
       <button type="submit" name="accion" value="reactivar" class="link link--sm"{% if externo %} form="accion-regalo-{{ entrega.pk }}"{% endif %}>Volver a activar</button>

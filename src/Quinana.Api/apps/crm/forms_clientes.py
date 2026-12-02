@@ -1,5 +1,3 @@
-"""Formularios de Clientes (viajeros con cuenta en el sitio) y de Regalos del CRM."""
-
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Exists, OuterRef, Q
@@ -11,7 +9,6 @@ from .forms import EstiloPanelMixin
 
 
 def clientes():
-    """Viajeros con cuenta en el sitio: usuarios activos que no son del equipo."""
     return get_user_model().objects.filter(is_staff=False, is_active=True)
 
 
@@ -36,7 +33,6 @@ class ClienteFiltroForm(EstiloPanelMixin, forms.Form):
             n_favoritos=Count("favoritos", distinct=True),
             n_cotizaciones=Count("cotizaciones", distinct=True),
             n_regalos=Count("regalos", distinct=True),
-            # Ya cotizó (con su cuenta o con su correo): si no, tiene la bienvenida pendiente.
             ya_cotizo=Exists(LeadCotizacion.objects.filter(
                 Q(usuario=OuterRef("pk")) | Q(email_cliente__iexact=OuterRef("email"))
             )),
@@ -69,7 +65,6 @@ class ClienteFiltroForm(EstiloPanelMixin, forms.Form):
 
     @property
     def activo(self):
-        """True si hay algún filtro aplicado (el orden no cuenta)."""
         return self.is_valid() and any(v for k, v in self.cleaned_data.items() if k != "orden")
 
 
@@ -79,8 +74,6 @@ class ClienteChoiceField(forms.ModelMultipleChoiceField):
 
 
 class RegaloForm(EstiloPanelMixin, forms.ModelForm):
-    """Nuevo beneficio (modelo Regalo) y a quién se envía: a los clientes elegidos o a todos."""
-
     PARA_ELEGIDOS = "elegidos"
     PARA_TODOS = "todos"
 
@@ -109,7 +102,6 @@ class RegaloForm(EstiloPanelMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["tour"].queryset = Tour.objects.filter(publicado=True).order_by("title")
         self.fields["tour"].empty_label = "Cualquier tour"
-        # Las casillas y los radios no llevan la clase de los campos de texto.
         for nombre in ("para", "destinatarios"):
             self.fields[nombre].widget.attrs.pop("class", None)
 
@@ -126,7 +118,6 @@ class RegaloForm(EstiloPanelMixin, forms.ModelForm):
         return data
 
     def lista_destinatarios(self):
-        """Clientes que recibirán el regalo (después de validar)."""
         if self.cleaned_data["para"] == self.PARA_TODOS:
             return list(clientes())
         return list(self.cleaned_data["destinatarios"])

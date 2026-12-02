@@ -1,7 +1,4 @@
-"""Pruebas de la integración HubSpot. No usan token real ni red: HubSpot se simula.
-
-Ejecutar con:  python manage.py test integrations.hubspot
-"""
+"""HubSpot simulado: sin token ni red."""
 
 from datetime import timedelta
 from decimal import Decimal
@@ -42,8 +39,6 @@ HUBSPOT = dict(HUBSPOT_ACCESS_TOKEN="token-de-prueba", HUBSPOT_PIPELINE_ID="defa
 
 
 class FakeHubSpot:
-    """Doble en memoria con la misma interfaz pública que HubSpotClient."""
-
     def __init__(self):
         self.contactos = {}  # id -> props
         self.deals = {}  # id -> props
@@ -110,12 +105,10 @@ class Base(TestCase):
             title="Islas Encantadas", destination=cls.destino, duration_days=5,
             description="Recorrido por las islas.", price_usd=Decimal("1200.00"),
         )
-        # El vocabulario compartido con HubSpot (intereses_de_viaje).
         for slug, nombre in INTERESES_HUBSPOT.items():
             Categoria.objects.get_or_create(slug=slug, defaults={"nombre": nombre})
 
     def crear_viajero(self, email="ana.perez@example.com", nombre="Ana María Pérez", **preferencias):
-        """Viajero registrado, con perfil solo si se pasan preferencias."""
         usuario = get_user_model().objects.create_user(
             username=email, email=email, password="Quinana-2026!", first_name=nombre,
         )
@@ -205,15 +198,13 @@ class DealTests(Base):
 
 @override_settings(**HUBSPOT)
 class EtapasDelEmbudoTests(Base):
-    """El estado comercial del CRM interno se refleja en la etapa del Deal."""
-
     def test_cada_estado_tiene_su_etapa(self):
         lead = self.crear_lead()
         esperado = {
-            LeadCotizacion.EstadoEmbudo.NUEVA: "appointmentscheduled",  # la etapa inicial configurada
-            LeadCotizacion.EstadoEmbudo.SEGUIMIENTO: "qualifiedtobuy",  # "En proceso"
-            LeadCotizacion.EstadoEmbudo.COTIZADA: "decisionmakerboughtin",  # "Cotización enviada"
-            LeadCotizacion.EstadoEmbudo.NEGOCIACION: "contractsent",  # "En negociación"
+            LeadCotizacion.EstadoEmbudo.NUEVA: "appointmentscheduled",
+            LeadCotizacion.EstadoEmbudo.SEGUIMIENTO: "qualifiedtobuy",
+            LeadCotizacion.EstadoEmbudo.COTIZADA: "decisionmakerboughtin",
+            LeadCotizacion.EstadoEmbudo.NEGOCIACION: "contractsent",
         }
         for estado, etapa in esperado.items():
             lead.estado_embudo = estado
@@ -251,7 +242,6 @@ class EtapasDelEmbudoTests(Base):
         lead.refresh_from_db()
         deal_id = lead.hubspot_id
 
-        # El equipo mueve la cotización en el panel: vuelve a la cola y se reenvía.
         crm_services.cambiar_estado(lead, LeadCotizacion.EstadoEmbudo.COTIZADA, None)
         lead.refresh_from_db()
         self.assertEqual(lead.estado_sincronizacion, Sync.PENDIENTE)
@@ -273,7 +263,6 @@ class EtapasDelEmbudoTests(Base):
         self.assertEqual(hs.deals[lead.hubspot_id]["dealstage"], "closedwon")
 
     def test_usa_el_hubspot_id_guardado_sin_volver_a_buscar(self):
-        """Evita una llamada de búsqueda y el retraso del buscador de HubSpot."""
         hs = FakeHubSpot()
         lead = self.crear_lead()
         hs.deals["555"] = {"quinana_lead_id": str(lead.pk), "dealstage": "viejo"}
@@ -353,13 +342,11 @@ class SincronizacionLeadTests(Base):
         self.assertIsNone(services.sincronizar_lead(FakeHubSpot(), lead.pk))
 
     def test_fallo_parcial_no_duplica_deal(self):
-        """El Deal se creó en HubSpot pero falló la asociación/guardado: al reintentar se reutiliza."""
         hs = FakeHubSpot()
         hs.fallar_en["asociar_deal_con_contacto"] = HubSpotRequestError(502, "bad gateway")
         lead = self.crear_lead()
         services.sincronizar_lead(hs, lead.pk)
         self.assertEqual(len(hs.deals), 1)
-        # Recuperación manual: ERROR -> PENDIENTE, y se vuelve a ejecutar.
         LeadCotizacion.objects.filter(pk=lead.pk).update(estado_sincronizacion=Sync.PENDIENTE)
         hs.fallar_en.clear()
         self.assertEqual(services.sincronizar_lead(hs, lead.pk), Sync.COMPLETADO)
@@ -398,6 +385,18 @@ class LotesYComandoTests(Base):
         self.assertEqual(resumen["errores"], 2)
         self.assertEqual(LeadCotizacion.objects.filter(estado_sincronizacion=Sync.ERROR).count(), 2)
 
+    def test_no_envia_las_cotizaciones_de_demo(self):
+        hs = FakeHubSpot()
+        real = self.crear_lead(email="uno@example.com")
+        demo = self.crear_lead(email="emily.carter@Demo.Quinana.Test")
+        resumen = services.sincronizar_pendientes(hs)
+        self.assertEqual(resumen["pendientes"], 1)
+        self.assertEqual([p["email"] for p in hs.contactos.values()], ["uno@example.com"])
+        real.refresh_from_db()
+        demo.refresh_from_db()
+        self.assertEqual(real.estado_sincronizacion, Sync.COMPLETADO)
+        self.assertEqual(demo.estado_sincronizacion, Sync.PENDIENTE)
+
     def test_comando_muestra_resumen(self):
         self.crear_lead()
         out = StringIO()
@@ -417,8 +416,6 @@ class LotesYComandoTests(Base):
 
 
 class ClienteHTTPTests(TestCase):
-    """El cliente real con requests simulado: rutas, cabeceras, timeout y errores."""
-
     def cliente(self, respuesta=None, error=None):
         session = mock.Mock(headers={})
         if error:
@@ -467,15 +464,13 @@ class ClienteHTTPTests(TestCase):
 
 @override_settings(**HUBSPOT)
 class PerfilEnPropiedadesTests(Base):
-    """Paso 3: el perfil del viajero viaja como propiedades personalizadas del Contact."""
-
     def test_perfil_completo_se_mapea(self):
         usuario = self.crear_viajero(
             intereses=["lujo", "crucero"], frecuencia_viaje="mensual",
             canal_preferido="whatsapp", destino_preferido=self.destino,
         )
         self.assertEqual(mapper.propiedades_perfil(usuario.perfil_viajero), {
-            "intereses_de_viaje": "crucero;lujo",  # checkbox múltiple: valores con ";"
+            "intereses_de_viaje": "crucero;lujo",
             "frecuencia_de_viaje": "mensual",
             "canal_de_contacto_preferido": "whatsapp",
             "destino_preferido": "Destino de prueba HubSpot",
@@ -503,7 +498,6 @@ class PerfilEnPropiedadesTests(Base):
         self.assertEqual(hs.contactos[cid]["phone"], "+1 415 555 0134")
 
     def test_no_envia_intereses_que_no_existen_en_hubspot(self):
-        # «naturaleza» es una categoría del sitio sin opción en HubSpot: se omite y se envía el resto.
         usuario = self.crear_viajero(email="ana.perez@example.com", intereses=["playa"])
         usuario.perfil_viajero.intereses.add(Categoria.objects.get_or_create(slug="naturaleza", defaults={"nombre": "Naturaleza"})[0])
         hs = FakeHubSpot()
@@ -518,8 +512,6 @@ class PerfilEnPropiedadesTests(Base):
 
 @override_settings(**HUBSPOT)
 class ColaDeContactosTests(Base):
-    """Paso 4: viajeros que se registran sin pedir cotización."""
-
     def fila_de(self, usuario):
         return SincronizacionContacto.objects.get(usuario=usuario)
 
@@ -531,7 +523,7 @@ class ColaDeContactosTests(Base):
         self.assertEqual(services.sincronizar_contacto_registrado(hs, fila.pk), Sync.COMPLETADO)
         fila.refresh_from_db()
         (contact_id,) = hs.contactos
-        self.assertEqual(fila.hubspot_id, contact_id)  # ID del Contact, no de un Deal
+        self.assertEqual(fila.hubspot_id, contact_id)
         self.assertEqual(fila.estado_sincronizacion, Sync.COMPLETADO)
         self.assertGreaterEqual(fila.fecha_ultima_sincronizacion, antes)
         self.assertEqual(hs.contactos[contact_id]["intereses_de_viaje"], "aventura")
@@ -614,14 +606,12 @@ class ColaDeContactosTests(Base):
             call_command("sincronizar_hubspot", solo="contactos", stdout=StringIO())
         lead.refresh_from_db()
         fila.refresh_from_db()
-        self.assertEqual(lead.estado_sincronizacion, Sync.PENDIENTE)  # la otra cola no se tocó
+        self.assertEqual(lead.estado_sincronizacion, Sync.PENDIENTE)
         self.assertEqual(fila.estado_sincronizacion, Sync.COMPLETADO)
 
 
 @override_settings(HUBSPOT_ACCESS_TOKEN="")
 class RegistroSinHubSpotTests(Base):
-    """El registro y el perfil solo encolan: nunca llaman a HubSpot desde la petición."""
-
     def setUp(self):
         cache.clear()
 
@@ -667,7 +657,7 @@ class RegistroSinHubSpotTests(Base):
         red.assert_not_called()
         fila.refresh_from_db()
         self.assertEqual(fila.estado_sincronizacion, Sync.PENDIENTE)
-        self.assertEqual(fila.hubspot_id, "900")  # no se pierde el Contact ya creado
+        self.assertEqual(fila.hubspot_id, "900")
 
 
 @override_settings(HUBSPOT_ACCESS_TOKEN="")

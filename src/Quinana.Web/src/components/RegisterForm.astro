@@ -1,13 +1,5 @@
 ---
-// Formulario de registro por pasos. Estilos en src/styles/auth.css y validación y envío en
-// src/lib/auth-forms.ts (el envío no cambia: todo es un solo <form>).
-//
-// Primero, cuatro preguntas opcionales del perfil del viajero (PerfilViajero en Django), una por
-// pantalla: qué le interesa (varias), destino, frecuencia y canal de contacto (una). Cada una con
-// «Atrás», «Omitir» (al centro) y «Siguiente». Después, los datos de la cuenta.
-// Los intereses y destinos vienen del CRM (/api/categorias/ y /api/destinos/): el value es el slug
-// de la categoría y el nombre del destino. A HubSpot solo llegan los intereses que existen allí.
-// Sin JavaScript se ve todo en una página, como antes (el asistente lo activa el script).
+// Sin JavaScript se ve todo en una página; el asistente lo activa el script.
 import { Image } from "astro:assets";
 import { medidasDeFotos } from "../lib/fotos";
 import { categoriaLabel, destinoText, fetchCategorias, fetchDestinos } from "../lib/tours";
@@ -15,7 +7,6 @@ import { categoriaLabel, destinoText, fetchCategorias, fetchDestinos } from "../
 const [categorias, destinos] = await Promise.all([fetchCategorias(), fetchDestinos()]);
 const medidas = await medidasDeFotos(destinos.map((d) => d.foto));
 
-// Íconos de línea (24×24) de las opciones de frecuencia y contacto.
 const FRECUENCIAS = [
 	{ value: "una_vez_al_ano", label: "Una vez al año", icono: ["M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z", "M4 10h16", "M8 3v4", "M16 3v4"] },
 	{ value: "varias_veces_al_ano", label: "Varias veces al año", icono: ["M17 2l4 4-4 4", "M3 11V9a3 3 0 0 1 3-3h15", "M7 22l-4-4 4-4", "M21 13v2a3 3 0 0 1-3 3H3"] },
@@ -32,13 +23,11 @@ const TOTAL = 5;
 ---
 
 <form class="auth-form registro" id="register-form" novalidate data-registro>
-	<!-- Progreso (solo con el asistente activo) -->
 	<div class="registro-progreso" aria-hidden="true">
 		<span class="registro-progreso-texto" data-progreso-texto>Paso 1 de {TOTAL}</span>
 		<span class="registro-progreso-barra"><span data-progreso-barra></span></span>
 	</div>
 
-	<!-- 1. Intereses (varios) -->
 	<fieldset class="registro-paso" data-paso="0">
 		<legend class="registro-pregunta" tabindex="-1">¿Qué tipo de viaje te interesa?</legend>
 		<p class="registro-ayuda">Elige todos los que quieras. Nos sirve para recomendarte paquetes.</p>
@@ -65,7 +54,6 @@ const TOTAL = 5;
 		</div>
 	</fieldset>
 
-	<!-- 2. Destino (uno) -->
 	<fieldset class="registro-paso" data-paso="1">
 		<legend class="registro-pregunta" tabindex="-1">¿Qué destino te llama más?</legend>
 		<p class="registro-ayuda">Elige uno.</p>
@@ -96,7 +84,6 @@ const TOTAL = 5;
 		</div>
 	</fieldset>
 
-	<!-- 3. Frecuencia (una) -->
 	<fieldset class="registro-paso" data-paso="2">
 		<legend class="registro-pregunta" tabindex="-1">¿Con qué frecuencia viajas?</legend>
 		<div class="registro-opciones">
@@ -122,7 +109,6 @@ const TOTAL = 5;
 		</div>
 	</fieldset>
 
-	<!-- 4. Canal de contacto (uno) -->
 	<fieldset class="registro-paso" data-paso="3">
 		<legend class="registro-pregunta" tabindex="-1">¿Cómo prefieres que te contactemos?</legend>
 		<div class="registro-opciones">
@@ -148,7 +134,6 @@ const TOTAL = 5;
 		</div>
 	</fieldset>
 
-	<!-- 5. Datos de la cuenta -->
 	<fieldset class="registro-paso registro-paso--datos" data-paso="4">
 		<legend class="registro-pregunta" tabindex="-1">Crea tu cuenta</legend>
 
@@ -263,8 +248,6 @@ const TOTAL = 5;
 </form>
 
 <script>
-	// Asistente: una pregunta por pantalla. Todo sigue siendo un solo formulario (auth-forms.ts
-	// lo valida y lo envía); aquí solo se muestra un paso a la vez.
 	const form = document.querySelector<HTMLFormElement>("[data-registro]");
 	if (form) {
 		const pasos = [...form.querySelectorAll<HTMLFieldSetElement>("[data-paso]")];
@@ -296,14 +279,11 @@ const TOTAL = 5;
 			if (objetivo.closest("[data-siguiente]")) ir(actual + 1);
 			else if (objetivo.closest("[data-atras]")) ir(actual - 1);
 			else if (objetivo.closest("[data-omitir]")) {
-				// Omitir borra lo elegido en esta pregunta y pasa a la siguiente.
 				pasos[actual].querySelectorAll<HTMLInputElement>("input").forEach((input) => (input.checked = false));
 				ir(actual + 1);
 			}
 		});
-		// Tras crear la cuenta (auth-forms.ts hace reset), vuelve a la primera pregunta.
 		form.addEventListener("reset", () => setTimeout(() => ir(0, false)));
-		// Si un error del servidor cae en los datos, ese paso ya es el visible.
 		ir(0, false);
 	}
 </script>

@@ -1,13 +1,3 @@
-"""Clientes y Regalos del panel interno (CRM).
-
-- Clientes: viajeros con cuenta en el sitio (no son del equipo). Lista con filtros y la ficha de
-  cada uno: preferencias, favoritos, recomendaciones, cotizaciones y regalos recibidos.
-- Regalos: beneficios que el equipo envía a uno, varios o todos los clientes; el viajero los ve
-  en el círculo de regalos del sitio como una notificación (ver accounts/views.py: regalos_de).
-
-Ver listas y fichas: personal (is_staff). Crear o retirar regalos: permisos del modelo Regalo.
-"""
-
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db import transaction
@@ -38,7 +28,6 @@ class ClienteListView(StaffRequiredMixin, ListView):
         return self._filtro
 
     def get_queryset(self):
-        # Con el detalle de cada número (favoritos, cotizaciones y regalos) para verlo al tocarlo.
         return self.get_filtro().filtrar(
             clientes().select_related("perfil_viajero__destino_preferido").prefetch_related(
                 "perfil_viajero__intereses",
@@ -77,7 +66,6 @@ class ClienteDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
             "perfil": getattr(cliente, "perfil_viajero", None),
             "favoritos": [por_id[i] for i in favoritos if i in por_id],
             "recomendados": [por_id[i] for i in recomendados if i in por_id],
-            # Sus cotizaciones: las que pidió con su cuenta y las de su mismo correo.
             "cotizaciones": LeadCotizacion.objects.filter(Q(usuario=cliente) | Q(email_cliente__iexact=cliente.email))
             .select_related("tour", "regalo").order_by("-created_at"),
             "regalos": cliente.regalos.select_related("regalo__tour", "cotizacion__tour").order_by("-entregado"),
@@ -85,8 +73,6 @@ class ClienteDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
         })
         return context
 
-
-# ---------- Regalos ----------
 
 class RegaloListView(StaffRequiredMixin, ListView):
     template_name = "crm/regalo_list.html"
@@ -96,7 +82,7 @@ class RegaloListView(StaffRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        # Beneficio de bienvenida: no se envía, lo tienen todos hasta su primera cotización.
+        # La bienvenida no se envía: la tienen todos hasta su primera cotización.
         context["bienvenida"] = {
             "pct": DESCUENTO_BIENVENIDA,
             "pendientes": clientes().exclude(
@@ -115,8 +101,6 @@ class RegaloListView(StaffRequiredMixin, ListView):
 
 
 class RegaloCreateView(StaffRequiredMixin, PermissionRequiredMixin, CreateView):
-    """Nuevo regalo. Con ?para=1,2,3 o ?c=… llega con esos clientes ya elegidos; con ?todos=1, para todos."""
-
     model = Regalo
     form_class = RegaloForm
     template_name = "crm/regalo_form.html"
@@ -125,7 +109,6 @@ class RegaloCreateView(StaffRequiredMixin, PermissionRequiredMixin, CreateView):
 
     def get_initial(self):
         initial = super().get_initial()
-        # ?para=1,2,3 (desde la ficha) o ?c=1&c=2 (casillas de la lista de clientes).
         pedidos = self.request.GET.get("para", "").split(",") + self.request.GET.getlist("c")
         ids = [i for i in pedidos if i.isdigit()]
         if ids:
@@ -173,8 +156,6 @@ class RegaloDetailView(StaffRequiredMixin, DetailView):
 
 
 class RegaloDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
-    """Retira el regalo: desaparece de la bandeja de todos sus clientes (las cotizaciones quedan)."""
-
     model = Regalo
     template_name = "crm/regalo_confirm_delete.html"
     context_object_name = "regalo"
@@ -187,10 +168,7 @@ class RegaloDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
 
 
 class RegaloEntregaAccionView(StaffRequiredMixin, PermissionRequiredMixin, View):
-    """Retira un regalo de las notificaciones de un cliente, o se lo vuelve a activar (POST).
-
-    Un regalo ya usado en una cotización no se toca: queda como registro de esa cotización.
-    """
+    """Un regalo ya usado no se toca: queda como registro de la cotización."""
 
     permission_required = "tours.add_regalo"
     http_method_names = ["post"]

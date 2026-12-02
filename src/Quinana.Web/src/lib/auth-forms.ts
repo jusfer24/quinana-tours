@@ -1,7 +1,3 @@
-// Lógica de los formularios de acceso: validación en el cliente, botones
-// "Mostrar contraseña" y el cuadro de términos y privacidad.
-// Cada campo muestra su error en el elemento con id `${input.id}-error`.
-
 import { API_URL, ApiError, post } from "./api";
 
 type Field = HTMLInputElement;
@@ -32,7 +28,6 @@ function fieldsIn(root: ParentNode): Field[] {
 	return [...root.querySelectorAll<Field>("input[required], input[data-match]")];
 }
 
-/** Valida los campos y enfoca el primero con error. Devuelve true si todos son válidos. */
 function validateAll(fields: Field[]): boolean {
 	const results = fields.map(validate);
 	const firstInvalid = fields[results.indexOf(false)];
@@ -46,8 +41,7 @@ function watchFields(fields: Field[]): void {
 			input.addEventListener("change", () => validate(input));
 			continue;
 		}
-		// Al salir del campo solo se valida si el usuario ya escribió algo; así no aparecen
-		// errores por solo pasar por un campo (o cambiar de pestaña). El envío valida todo.
+		// Al salir del campo solo se valida si ya se escribió algo.
 		let touched = false;
 		input.addEventListener("input", () => {
 			touched = true;
@@ -59,17 +53,12 @@ function watchFields(fields: Field[]): void {
 	}
 }
 
-// Adónde va cada usuario tras iniciar sesión: el equipo, al panel interno (CRM) de Django;
-// los viajeros, a la página principal del sitio (el panel es solo para el personal).
 const STAFF_AFTER_LOGIN_URL = `${API_URL}/crm/`;
 const TRAVELER_AFTER_LOGIN_URL = "/";
 
-// Envío de cada formulario a la API de Django y qué hacer si sale bien.
-// Sin entrada = la función aún no existe.
 type Handler = {
 	send: (data: FormData) => Promise<unknown>;
 	done: (form: HTMLFormElement, data: FormData) => void;
-	/** Si sale bien, la página cambia: el botón sigue "cargando" hasta que se vaya. */
 	redirects?: boolean;
 };
 const HANDLERS: Record<string, Handler> = {
@@ -106,17 +95,13 @@ const HANDLERS: Record<string, Handler> = {
 				full_name: data.get("full_name"),
 				email: data.get("email"),
 				password: data.get("password"),
-				// Se omite si el viajero no respondió nada: el registro no depende de esto.
 				preferencias: preferencesFrom(data),
 			}),
 		done: (form, data) => showLoginAfterRegister(form, String(data.get("email"))),
 	},
 };
 
-/**
- * Preferencias de viaje del bloque "Cómo te gusta viajar", o undefined si está vacío
- * (JSON.stringify descarta la clave y Django recibe el registro de siempre).
- */
+// undefined si está vacío: JSON.stringify descarta la clave.
 function preferencesFrom(data: FormData): Record<string, unknown> | undefined {
 	const preferences: Record<string, unknown> = {};
 	const intereses = data.getAll("intereses").map(String).filter(Boolean);
@@ -128,10 +113,8 @@ function preferencesFrom(data: FormData): Record<string, unknown> | undefined {
 	return Object.keys(preferences).length > 0 ? preferences : undefined;
 }
 
-/** Tras crear la cuenta, vuelve a "Iniciar sesión" con el correo ya escrito y un aviso. */
 function showLoginAfterRegister(registerForm: HTMLFormElement, email: string): void {
 	registerForm.reset();
-	// La página cambia de vista con los elementos [data-go] (ver login.astro).
 	document.getElementById("tab-login")?.click();
 
 	const loginForm = document.getElementById("login-form");
@@ -142,11 +125,6 @@ function showLoginAfterRegister(registerForm: HTMLFormElement, email: string): v
 	loginForm?.querySelector<Field>('[name="password"]')?.focus();
 }
 
-/**
- * Muestra los errores por campo que devolvió la API bajo cada input (por su atributo name).
- * Devuelve true si pudo mostrar al menos uno; si no, quien llama muestra el mensaje general
- * (p. ej. errores anidados como `preferencias`, que no corresponden a un input suelto).
- */
 function showFieldErrors(form: HTMLFormElement, fields: Record<string, string[]>): boolean {
 	let shown = false;
 	for (const [name, messages] of Object.entries(fields)) {
@@ -163,7 +141,6 @@ function showFieldErrors(form: HTMLFormElement, fields: Record<string, string[]>
 	return shown;
 }
 
-/** Estado de espera del botón de envío: spinner (ver .auth-submit[aria-busy] en auth.css) y texto opcional. */
 function setBusy(button: HTMLButtonElement | null, busy: boolean): void {
 	if (!button) return;
 	button.disabled = busy;
@@ -185,8 +162,7 @@ function initForm(form: HTMLFormElement): void {
 	const handler = HANDLERS[form.id];
 	watchFields(fields);
 
-	// Al volver con "Atrás" el navegador restaura la página tal como quedó al irse
-	// (botón cargando, "¡Listo! Redirigiendo…"): se deja el formulario listo otra vez.
+	// Al volver con «Atrás» el navegador restaura la página como quedó: se reinicia el formulario.
 	window.addEventListener("pageshow", (event) => {
 		if (!event.persisted) return;
 		setBusy(submitButton, false);
@@ -254,7 +230,6 @@ function initTermsDialog(): void {
 	for (const closer of dialog.querySelectorAll("[data-terms-close]")) {
 		closer.addEventListener("click", () => dialog.close());
 	}
-	// Clic fuera del contenido (sobre el fondo) cierra el cuadro.
 	dialog.addEventListener("click", (event) => {
 		if (event.target === dialog) dialog.close();
 	});

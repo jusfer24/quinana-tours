@@ -1,8 +1,4 @@
-"""Modelo (M del patrón MVC) del catálogo de tours.
-
-Las reglas de datos viven aquí y en la base de datos (CheckConstraint), no solo en
-el navegador: un dato inválido no se puede guardar aunque se desactive JavaScript.
-"""
+"""Las reglas también están en la base (CheckConstraint): no dependen del navegador."""
 
 
 
@@ -21,16 +17,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 
-# ==========================================================
-# 1. DESTINO
-# ==========================================================
-
 class Destination(models.Model):
-    """Región del sitio público (sección «Destinos», filtro de tours y foto por defecto).
-
-    Todo lo que el sitio muestra de un destino se edita aquí, en los dos idiomas del sitio.
-    """
-
     name = models.CharField("nombre", max_length=100)
     name_en = models.CharField("nombre en inglés", max_length=100, blank=True)
     frase = models.CharField("frase", max_length=120, blank=True)
@@ -67,19 +54,8 @@ class Destination(models.Model):
         return bool(self.credito_autor and self.credito_url)
 
 
-# ==========================================================
-# 2. CATEGORIA
-# ==========================================================
-
 class Categoria(models.Model):
-    """Tipo de viaje (Aventura, Cultura, Playa…). Filtra los tours en el sitio público y
-    describe las preferencias del perfil del viajero.
-
-    `slug` es la clave del filtro en el sitio; el CRM lo genera a partir del nombre.
-    Para HubSpot, el slug es el valor de la opción de `intereses_de_viaje`: solo se envían los
-    que están en INTERESES_HUBSPOT. Una categoría nueva no llega a HubSpot hasta que se crea
-    esa opción allí y se añade a INTERESES_HUBSPOT.
-    """
+    """slug: clave del filtro del sitio y opción de intereses_de_viaje en HubSpot (ver INTERESES_HUBSPOT)."""
 
     nombre = models.CharField("nombre", max_length=100)
     nombre_en = models.CharField("nombre en inglés", max_length=100, blank=True)
@@ -103,9 +79,7 @@ class Categoria(models.Model):
         return trazo(self.icono)
 
 
-# Opciones de `intereses_de_viaje` en HubSpot (propiedad de Contact ya creada en el portal).
-# Las categorías con estos slugs se sincronizan; las demás (p. ej. «naturaleza» o las creadas
-# en el CRM) se quedan solo en el sitio hasta que exista la opción en HubSpot.
+# Deben existir como opción en HubSpot; si no, la sincronización falla.
 INTERESES_HUBSPOT = {
     "aventura": "Aventura",
     "cultural": "Cultural",
@@ -114,10 +88,9 @@ INTERESES_HUBSPOT = {
     "lujo": "Lujo",
 }
 
+# Cotizaciones de cargar_leads_demo: nunca se envían a HubSpot, que es el portal real.
+DOMINIO_DEMO = "@demo.quinana.test"
 
-# ==========================================================
-# 3. TOUR
-# ==========================================================
 
 class Tour(models.Model):
     MAX_DURATION_DAYS = 60
@@ -136,8 +109,6 @@ class Tour(models.Model):
         related_name="tours",
     )
 
-    # Un tour puede ser de varios tipos (p. ej. Crucero y Lujo). Son las mismas etiquetas que
-    # elige el viajero en su perfil, así se puede recomendar por coincidencia.
     categorias = models.ManyToManyField(
         Categoria,
         related_name="tours",
@@ -145,7 +116,6 @@ class Tour(models.Model):
         blank=True,
     )
 
-    # Usuario administrativo que gestiona el tour.
     managed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -168,8 +138,7 @@ class Tour(models.Model):
         validators=[MinLengthValidator(10)],
     )
 
-    # Precio por persona que se muestra en el sitio. Puede quedar vacío mientras el tour es un
-    # borrador (publicado=False): para publicarlo hay que ponerlo (ver clean()).
+    # Puede quedar vacío en un borrador; para publicar es obligatorio (ver clean()).
     price_usd = models.DecimalField(
         "precio (USD)",
         max_digits=10,
@@ -182,7 +151,6 @@ class Tour(models.Model):
         ],
     )
 
-    # ---------- Información adicional (ventana del tour en el sitio) ----------
     publicado = models.BooleanField(
         "publicado en el sitio",
         default=True,
@@ -221,7 +189,7 @@ class Tour(models.Model):
         help_text="Recomendaciones, qué llevar, condiciones, alojamiento u operador local. Un párrafo por línea.",
     )
 
-    # Foto de la tarjeta en el sitio. Sin foto, el sitio usa la de su destino.
+    # Sin foto, el sitio usa la del destino.
     foto = models.ImageField("foto", upload_to="tours/", blank=True)
     foto_alt = models.CharField("descripción de la foto", max_length=250, blank=True)
 
@@ -284,13 +252,8 @@ class Tour(models.Model):
 
     @property
     def foto_visible(self):
-        """La foto que muestra la tarjeta del sitio: la del tour o, si no tiene, la del destino."""
         return self.foto or self.destination.foto
 
-
-# ==========================================================
-# 4. DIA_ITINERARIO
-# ==========================================================
 
 class DiaItinerario(models.Model):
     numero_dia = models.PositiveSmallIntegerField("número de día")
@@ -322,10 +285,6 @@ class DiaItinerario(models.Model):
         return f"{self.tour} - Día {self.numero_dia}"
 
 
-# ==========================================================
-# 5. INCLUSION_EXCLUSION
-# ==========================================================
-
 class InclusionExclusion(models.Model):
     class Tipo(models.TextChoices):
         INCLUYE = "INCLUYE", "Incluye"
@@ -356,10 +315,6 @@ class InclusionExclusion(models.Model):
         return f"{self.get_tipo_display()}: {self.descripcion}"
 
 
-# ==========================================================
-# 6. IMAGEN_TOUR
-# ==========================================================
-
 class ImagenTour(models.Model):
     url_webp = models.URLField("URL de imagen WebP", max_length=500)
     alt_text = models.CharField("texto alternativo", max_length=250)
@@ -373,10 +328,6 @@ class ImagenTour(models.Model):
     def __str__(self):
         return f"Imagen de {self.tour}"
 
-
-# ==========================================================
-# 6b. FOTO_TOUR (galería de la ventana del tour; se suben en el CRM)
-# ==========================================================
 
 class FotoTour(models.Model):
     tour = models.ForeignKey(Tour, on_delete=models.CASCADE, related_name="galeria", verbose_name="tour")
@@ -392,10 +343,6 @@ class FotoTour(models.Model):
     def __str__(self):
         return f"Foto de {self.tour}"
 
-
-# ==========================================================
-# 7. LEAD_COTIZACION
-# ==========================================================
 
 class LeadCotizacion(models.Model):
 
@@ -432,10 +379,8 @@ class LeadCotizacion(models.Model):
         blank=True,
     )
 
-    # Lo que el cliente escribió al pedir la cotización (intereses, dudas, presupuesto).
     mensaje = models.TextField("mensaje del cliente", blank=True)
 
-    # Si la pidió con su cuenta del sitio: el viajero y el regalo que aplicó (si alguno).
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="cotizaciones", verbose_name="cuenta del viajero",
@@ -444,11 +389,9 @@ class LeadCotizacion(models.Model):
         "Regalo", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="cotizaciones", verbose_name="beneficio aplicado",
     )
-    # Descuento de bienvenida (%) de la primera cotización de un viajero con cuenta. Se guarda el
-    # % de ese momento: si cambia la política, las cotizaciones anteriores no cambian.
+    # Se guarda el % de ese momento: si cambia la política, las anteriores no cambian.
     descuento_bienvenida = models.PositiveSmallIntegerField("descuento de bienvenida (%)", null=True, blank=True)
 
-    # Cuándo llegó la solicitud: ordena el CRM y detecta las que llevan días sin atender.
     created_at = models.DateTimeField("fecha de solicitud", default=timezone.now, editable=False)
 
     estado_embudo = models.CharField(
@@ -545,18 +488,11 @@ class LeadCotizacion(models.Model):
 
     @property
     def valor_estimado(self):
-        """Precio del tour por el número de pasajeros (referencia para el embudo)."""
         # Un tour en borrador puede no tener precio todavía.
         return (self.tour.price_usd or Decimal("0")) * self.numero_pasajeros
 
 
-# ==========================================================
-# 7b. ACTIVIDAD_LEAD (historial y notas de seguimiento del CRM)
-# ==========================================================
-
 class ActividadLead(models.Model):
-    """Cada cosa que pasa con una cotización: notas del equipo y cambios automáticos."""
-
     class Tipo(models.TextChoices):
         CREACION = "CREACION", "Cotización registrada"
         NOTA = "NOTA", "Nota"
@@ -590,10 +526,6 @@ class ActividadLead(models.Model):
         return f"{self.get_tipo_display()} - {self.lead}"
 
 
-# ==========================================================
-# 8. CONTACTO
-# ==========================================================
-
 class Contacto(models.Model):
 
     class CanalPreferido(models.TextChoices):
@@ -622,18 +554,8 @@ class Contacto(models.Model):
         return f"{self.nombre} ({self.email})"
 
 
-# ==========================================================
-# 8b. PERFIL_VIAJERO (preferencias de la cuenta del sitio público)
-# ==========================================================
-
 class PerfilViajero(models.Model):
-    """Cómo le gusta viajar al viajero registrado: alimenta las recomendaciones y HubSpot.
-
-    Los valores de `frecuencia_viaje` y `canal_preferido` son exactamente las opciones de las
-    propiedades `frecuencia_de_viaje` y `canal_de_contacto_preferido` que ya existen en HubSpot;
-    `intereses` usa el slug de Categoria (ver INTERESES_HUBSPOT). Todo es opcional: el registro
-    funciona igual si el viajero no responde nada.
-    """
+    """frecuencia_viaje y canal_preferido usan los mismos valores que sus propiedades en HubSpot."""
 
     class Frecuencia(models.TextChoices):
         UNA_VEZ_AL_ANO = "una_vez_al_ano", "Una vez al año"
@@ -695,7 +617,7 @@ class PerfilViajero(models.Model):
 
     @property
     def tiene_preferencias(self):
-        """Si el viajero respondió algo: evita sincronizar perfiles vacíos a HubSpot."""
+        """Evita sincronizar perfiles vacíos a HubSpot."""
         return bool(
             self.destino_preferido_id
             or self.frecuencia_viaje
@@ -704,19 +626,13 @@ class PerfilViajero(models.Model):
         )
 
     def tours_recomendados(self, limite=6, excluir=()):
-        """Tours publicados que encajan con el viajero (ver recomendar_tours)."""
         return recomendar_tours(
             self.intereses.values_list("pk", flat=True), self.destino_preferido_id, limite, excluir
         )
 
 
 def recomendar_tours(intereses, destino_id=None, limite=6, excluir=()):
-    """Tours publicados que encajan con unos intereses (ids de categoría) y un destino.
-
-    Orden: los que comparten más intereses (y, entre ellos, los del destino); si no alcanzan,
-    se completa con tours del destino. `excluir`: ids que no se recomiendan (p. ej. los que
-    el viajero ya tiene en favoritos).
-    """
+    """Orden: más intereses en común y, entre ellos, los del destino; luego se completa con el destino."""
     intereses = list(intereses)
     publicados = Tour.objects.filter(publicado=True).exclude(pk__in=list(excluir))
     elegidos = []
@@ -744,10 +660,6 @@ def recomendar_tours(intereses, destino_id=None, limite=6, excluir=()):
     return elegidos
 
 
-# ==========================================================
-# 8b2. FAVORITO (tours que el viajero guarda en el sitio)
-# ==========================================================
-
 class Favorito(models.Model):
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="favoritos", verbose_name="viajero")
     tour = models.ForeignKey(Tour, on_delete=models.CASCADE, related_name="favoritos", verbose_name="tour")
@@ -763,17 +675,7 @@ class Favorito(models.Model):
         return f"{self.usuario} ♥ {self.tour}"
 
 
-# ==========================================================
-# 8b3. REGALO (beneficios que el equipo envía a los viajeros desde el CRM)
-# ==========================================================
-
 class Regalo(models.Model):
-    """Un regalo o beneficio: descuento, tour al que aplica, mensaje y vencimiento.
-
-    Se entrega a uno, varios o todos los viajeros (RegaloEntregado); el viajero lo ve en el
-    círculo de regalos del sitio como una notificación.
-    """
-
     titulo = models.CharField("título", max_length=120)
     mensaje = models.TextField("mensaje", max_length=1000)
     descuento_pct = models.PositiveSmallIntegerField(
@@ -805,14 +707,11 @@ class Regalo(models.Model):
         return self.vence is None or self.vence >= timezone.localdate()
 
 
-# Descuento de bienvenida: el que promete la portada al crear la cuenta («queda reservado para tu
-# primera cotización»). Se aplica solo, sin enviarlo como regalo.
+# Se aplica sola en la primera cotización, sin enviarla como regalo.
 DESCUENTO_BIENVENIDA = 10
 
 
 def bienvenida_pendiente(user):
-    """% de bienvenida del viajero si todavía no tiene cotizaciones (con su cuenta o con su
-    correo); None si ya cotizó, si es del equipo o si no hay sesión."""
     if not getattr(user, "is_authenticated", False) or user.is_staff:
         return None
     ya_cotizo = LeadCotizacion.objects.filter(Q(usuario=user) | Q(email_cliente__iexact=user.email)).exists()
@@ -824,13 +723,11 @@ class RegaloEntregadoQuerySet(models.QuerySet):
         return self.filter(Q(regalo__vence__isnull=True) | Q(regalo__vence__gte=timezone.localdate()))
 
     def activos(self):
-        """Los que el viajero todavía ve y puede usar: vigentes, sin usar y sin retirar."""
         return self.vigentes().filter(usado__isnull=True, retirado__isnull=True)
 
 
 class RegaloEntregado(models.Model):
-    """Un regalo en la bandeja de un viajero: cuándo lo leyó, si lo usó (y en qué cotización) o si
-    el equipo se lo retiró. Usado o retirado, deja de verse en el sitio."""
+    """Usado o retirado, deja de verse en el sitio."""
 
     regalo = models.ForeignKey(Regalo, on_delete=models.CASCADE, related_name="entregas", verbose_name="beneficio")
     usuario = models.ForeignKey(
@@ -858,7 +755,6 @@ class RegaloEntregado(models.Model):
 
     @property
     def estado(self):
-        """usado, retirado, vencido, leido o sin_leer (para el CRM)."""
         if self.usado:
             return "usado"
         if self.retirado:
@@ -868,20 +764,8 @@ class RegaloEntregado(models.Model):
         return "leido" if self.leido else "sin_leer"
 
 
-# ==========================================================
-# 8c. SINCRONIZACION_CONTACTO (cola de viajeros registrados hacia HubSpot)
-# ==========================================================
-
 class SincronizacionContacto(models.Model):
-    """Estado de sincronización del viajero registrado como Contact de HubSpot.
-
-    Existe porque la sincronización del CDP arranca desde `LeadCotizacion`, y un viajero
-    puede crear su cuenta y su perfil **sin pedir todavía ninguna cotización**: sin esta cola
-    no llegaría nunca al CRM. Se crea al registrarse y vuelve a PENDIENTE cada vez que el
-    viajero cambia sus preferencias, para que el comando reenvíe lo nuevo.
-
-    Ojo: aquí `hubspot_id` guarda el ID del **Contact** (en LeadCotizacion guarda el del Deal).
-    """
+    """Cola propia: un viajero puede tener cuenta sin cotizaciones. Aquí hubspot_id es del Contact, no del Deal."""
 
     usuario = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -917,11 +801,7 @@ class SincronizacionContacto(models.Model):
 
 
 def marcar_contacto_pendiente(usuario):
-    """Pone al viajero en la cola de HubSpot (al registrarse o al cambiar sus preferencias).
-
-    Solo toca la base de datos: nunca llama a HubSpot desde la petición del usuario, así el
-    registro y el perfil siguen funcionando aunque la integración esté caída o sin configurar.
-    """
+    """Solo toca la base: el registro funciona aunque HubSpot esté caído."""
     Sync = LeadCotizacion.EstadoSincronizacion
     fila, creada = SincronizacionContacto.objects.get_or_create(usuario=usuario)
     if not creada and fila.estado_sincronizacion != Sync.PENDIENTE:
@@ -929,10 +809,6 @@ def marcar_contacto_pendiente(usuario):
         fila.save(update_fields=["estado_sincronizacion"])
     return fila
 
-
-# ==========================================================
-# 9. PASAJERO_DETALLE
-# ==========================================================
 
 class PasajeroDetalle(models.Model):
     nombre = models.CharField("nombre", max_length=200)
@@ -956,10 +832,6 @@ class PasajeroDetalle(models.Model):
     def __str__(self):
         return f"{self.nombre} - {self.lead}"
 
-
-# ==========================================================
-# 10. PAGO_HITO
-# ==========================================================
 
 class PagoHito(models.Model):
 
@@ -1025,10 +897,6 @@ class PagoHito(models.Model):
     def __str__(self):
         return f"{self.tipo_pago} - {self.monto} USD"
 
-
-# ==========================================================
-# 11. EVENTO_COMPORTAMIENTO
-# ==========================================================
 
 class EventoComportamiento(models.Model):
 

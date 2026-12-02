@@ -1,8 +1,4 @@
 ---
-// Todos los tours con sus filtros (/tours/ y /en/tours/). Los tours, destinos y categorías
-// vienen del CRM; el filtro corre en el navegador y se refleja en la URL
-// (?categoria=…&destino=…&duracion=…&precio_min=…&precio_max=…&favoritos=1&recomendados=1), así un enlace puede llegar ya filtrado
-// (p. ej. «Ver sus tours» de un destino en la portada). Cotizar lleva al formulario de la portada.
 import { homePath, t, toursPath, type Lang } from "../i18n/ui";
 import Layout from "../layouts/Layout.astro";
 import { medidasDeFotos } from "../lib/fotos";
@@ -19,16 +15,13 @@ const { lang } = Astro.props;
 const text = t(lang);
 const home = homePath[lang];
 const [tours, destinos, todasLasCategorias] = await Promise.all([fetchTours(), fetchDestinos(), fetchCategorias()]);
-// En el filtro solo aparecen las categorías que tienen algún tour.
 const categorias = todasLasCategorias.filter((categoria) => tours.some((tour) => tour.categorias.includes(categoria.slug)));
 const categoriaPorSlug = new Map(todasLasCategorias.map((categoria) => [categoria.slug, categoria]));
 const destinoDe = (name: string) => destinos.find((destino) => destino.name === name);
 const fotoDe = (tour: (typeof tours)[number]) => tour.foto ?? destinoDe(tour.destination)?.foto;
 const medidas = await medidasDeFotos(tours.map(fotoDe));
 
-// Presupuesto: la barra no es lineal. Cada punto es un precio de ESCALA_PRECIOS: de $10 en $10
-// hasta $100, de $25 hasta $300, de $50 hasta $1.000 y de $250 después. Así la mitad de la barra
-// es para los tours económicos (la mayoría) y se puede elegir, p. ej., de $20 a $50.
+// La barra no es lineal: la mitad es para los tours económicos (ver ESCALA_PRECIOS).
 const precios = tours.map((tour) => Number(tour.price_usd));
 const masCaro = precios.length ? Math.max(...precios) : 100;
 const ESCALA_PRECIOS: number[] = [];
@@ -37,7 +30,6 @@ for (let precio = 0; ; precio += precio < 100 ? 10 : precio < 300 ? 25 : precio 
 	if (precio >= masCaro) break;
 }
 const ultimoPunto = ESCALA_PRECIOS.length - 1;
-// Atajos de rango (solo los que tienen sentido para los precios del catálogo).
 const atajosPrecio = [
 	{ desde: 0, hasta: 50, etiqueta: `${text.tours.upTo} ${formatPrice("50")}` },
 	{ desde: 50, hasta: 100, etiqueta: `${formatPrice("50")} – ${formatPrice("100")}` },
@@ -65,8 +57,6 @@ const selectClass =
 	</section>
 
 	<section id="tours" class="mx-auto max-w-[96rem] px-4 pb-24 sm:px-6 lg:px-8">
-		<!-- Filtros: en pantallas grandes, columna izquierda fija junto a los tours; en el celular y la
-		     tablet, arriba y fijo bajo el encabezado al bajar (.fijo: solo cambia el fondo). -->
 		<div class="h-px" data-centinela-filtro aria-hidden="true"></div>
 		<div class="lg:mt-10 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-10">
 		<form id="tour-search" class="filtro-tours mt-10 grid gap-4 border-y border-borde bg-white py-5 sm:grid-cols-3 lg:mt-0 lg:flex lg:flex-col lg:gap-6">
@@ -117,8 +107,6 @@ const selectClass =
 					<option value="6-99">{text.tours.from6}</option>
 				</select>
 			</label>
-			<!-- Presupuesto: rango con dos bolitas (mínimo y máximo) sobre ESCALA_PRECIOS y atajos debajo.
-			     Cada bolita guarda la posición en la escala; el precio sale de data-escala. -->
 			<div class="filtro-precio" data-filtro-precio data-escala={JSON.stringify(ESCALA_PRECIOS)}>
 				<p class="text-xs font-semibold text-musgo">{text.tours.budget}</p>
 				<div class="rango-precio relative mt-2 h-7">
@@ -127,7 +115,6 @@ const selectClass =
 					<input type="range" name="precio_min" min="0" max={ultimoPunto} step="1" value="0" aria-label={text.tours.priceMin} aria-valuetext={formatPrice("0")} />
 					<input type="range" name="precio_max" min="0" max={ultimoPunto} step="1" value={ultimoPunto} aria-label={text.tours.priceMax} aria-valuetext={formatPrice(String(ESCALA_PRECIOS[ultimoPunto]))} />
 				</div>
-				<!-- Mínimo bajo el extremo izquierdo y máximo bajo el derecho, cada uno en una sola línea. -->
 				<output class="mt-1.5 flex justify-between gap-3 text-sm font-bold whitespace-nowrap text-selva" aria-live="polite">
 					<span data-precio-desde>{formatPrice("0")}</span>
 					<span data-precio-hasta>{formatPrice(String(ESCALA_PRECIOS[ultimoPunto]))}</span>
@@ -149,7 +136,6 @@ const selectClass =
 					)
 				}
 			</div>
-			<!-- Solo con sesión: sus favoritos (♥) y sus 3 recomendaciones. -->
 			<fieldset class="sm:col-span-3" data-filtro-mios hidden>
 				<legend class="text-xs font-semibold text-musgo">{text.tours.mine}</legend>
 				<div class="filtro-chips mt-2 flex flex-wrap gap-2">
@@ -219,7 +205,6 @@ const selectClass =
 	const clear = document.getElementById("tour-clear");
 	const CAMPOS = ["categoria", "destino", "duracion", "precio_min", "precio_max", "favoritos", "recomendados"] as const;
 
-	// ---------- Rango de precio: dos bolitas que no se cruzan y la franja elegida entre ellas.
 	const desde = form?.elements.namedItem("precio_min") as HTMLInputElement | null;
 	const hasta = form?.elements.namedItem("precio_max") as HTMLInputElement | null;
 	const precioDesde = form?.querySelector<HTMLElement>("[data-precio-desde]");
@@ -229,9 +214,7 @@ const selectClass =
 	const ultimo = escala.length - 1;
 	const atajos = [...(form?.querySelectorAll<HTMLButtonElement>("[data-atajo-precio]") ?? [])];
 	const dolares = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-	/** Precio de una bolita (su posición en la escala). */
 	const precioDe = (bolita: HTMLInputElement) => escala[Number(bolita.value)] ?? 0;
-	/** Posición en la escala para un precio: la más cercana hacia abajo (mínimo) o hacia arriba (máximo). */
 	function puntoDe(precio: number, haciaArriba: boolean) {
 		if (haciaArriba) {
 			const i = escala.findIndex((p) => p >= precio);
@@ -243,7 +226,6 @@ const selectClass =
 	}
 	function pintarPrecio(movido?: HTMLInputElement) {
 		if (!desde || !hasta) return;
-		// Las bolitas no se cruzan: siempre queda al menos un punto entre ellas.
 		if (Number(desde.value) >= Number(hasta.value)) {
 			if (movido === hasta) hasta.value = String(Math.min(Number(desde.value) + 1, ultimo));
 			else desde.value = String(Math.max(Number(hasta.value) - 1, 0));
@@ -272,18 +254,15 @@ const selectClass =
 		const data = new FormData(form);
 		const valores = Object.fromEntries(CAMPOS.map((campo) => [campo, String(data.get(campo) ?? "")])) as Record<(typeof CAMPOS)[number], string>;
 		const { categoria, destino, duracion } = valores;
-		// Precio en dólares (las bolitas guardan su posición). Un extremo en su tope no filtra
-		// (ni se escribe en la URL).
+		// Un extremo en su tope no filtra ni se escribe en la URL.
 		valores.precio_min = desde && Number(desde.value) > 0 ? String(precioDe(desde)) : "";
 		valores.precio_max = hasta && Number(hasta.value) < ultimo ? String(precioDe(hasta)) : "";
 		const presupuesto = valores.precio_min || valores.precio_max ? `${valores.precio_min || 0}-${valores.precio_max || 999999}` : "";
-		// «Tus tours»: solo los favoritos y/o los recomendados del viajero con sesión.
 		const sesion = sesionActual();
 		const mios = [
 			...(valores.favoritos ? sesion.favoritos : []),
 			...(valores.recomendados ? sesion.recomendados : []),
 		].map(String);
-		// Sin sesión (o mientras carga) «Tus tours» no filtra.
 		const conMios = Boolean(sesion.user && (valores.favoritos || valores.recomendados));
 		let visible = 0;
 		for (const card of cards) {
@@ -299,12 +278,10 @@ const selectClass =
 		if (count) count.textContent = String(visible);
 		empty.hidden = visible > 0 || cards.length === 0;
 		if (clear) clear.hidden = !categoria && !destino && !duracion && !presupuesto && !conMios;
-		// La URL refleja los filtros: se puede compartir o recargar sin perderlos.
 		const params = new URLSearchParams(Object.entries(valores).filter(([, valor]) => valor));
 		history.replaceState(null, "", params.size ? `?${params}` : location.pathname);
 	}
 
-	// Con View Transitions las tarjetas se reacomodan animadas; si no, cambian al instante.
 	function applyFilters(): void {
 		if (document.startViewTransition && !reduceMotion) {
 			// Si llega otro cambio antes de terminar, el navegador salta la animación: no es un error.
@@ -312,14 +289,12 @@ const selectClass =
 		} else updateCards();
 	}
 
-	// En el filtro compacto los tipos de viaje van en una fila que se desliza: el elegido queda a la vista.
 	function mostrarTipoElegido() {
 		const fila = form?.querySelector<HTMLElement>(".filtro-chips");
 		const elegido = fila?.querySelector<HTMLElement>("label:has(input:checked)");
 		if (fila && elegido) fila.scrollLeft = elegido.offsetLeft - fila.offsetLeft - 16;
 	}
 
-	// Filtro fijo: al pasar bajo el encabezado se compacta.
 	const centinela = document.querySelector("[data-centinela-filtro]");
 	if (form && centinela) {
 		new IntersectionObserver(
@@ -334,7 +309,6 @@ const selectClass =
 	}
 
 	if (form) {
-		// Filtros que llegan en la URL (p. ej. /tours/?destino=Andes).
 		const url = new URLSearchParams(location.search);
 		for (const campo of CAMPOS) {
 			const valor = url.get(campo);
@@ -350,19 +324,16 @@ const selectClass =
 			}
 		}
 		form.addEventListener("change", (event) => {
-			// El precio ya se aplicó mientras se movía (evento «input»).
 			if ((event.target as HTMLInputElement).type === "range") return;
 			applyFilters();
 			mostrarTipoElegido();
 		});
-		// Mientras se arrastra una bolita, la lista se actualiza al instante (sin animación).
 		form.addEventListener("input", (event) => {
 			const campo = event.target as HTMLInputElement;
 			if (campo.type !== "range") return;
 			pintarPrecio(campo);
 			updateCards();
 		});
-		// Atajos de precio: mueven las dos bolitas (otro toque en el mismo atajo lo quita).
 		for (const atajo of atajos) {
 			atajo.addEventListener("click", () => {
 				if (!desde || !hasta) return;
@@ -383,7 +354,6 @@ const selectClass =
 		pintarPrecio();
 		updateCards();
 
-		// Con sesión aparece «Tus tours»; al guardar o quitar un favorito, la lista se vuelve a filtrar.
 		const mios = form.querySelector<HTMLElement>("[data-filtro-mios]")!;
 		alCambiarSesion((sesion) => {
 			mios.hidden = !sesion.user;
@@ -398,14 +368,11 @@ const selectClass =
 </script>
 
 <style>
-	/* ---------- Filtro fijo bajo el encabezado (h-18 = 4.5rem) ----------
-	   Al quedar fijo (.fijo) solo cambia el fondo: el tamaño es siempre el mismo, así la página no
-	   salta al bajar despacio. */
+	/* Al quedar fijo solo cambia el fondo: si cambiara el tamaño, la página saltaría. */
 	.filtro-tours {
 		position: sticky;
 		top: 4.5rem;
 		z-index: 30;
-		/* El fondo blanco llega a los bordes de la pantalla sin cambiar el ancho del filtro. */
 		box-shadow: 0 0 0 100vmax white;
 		clip-path: inset(0 -100vmax);
 		transition:
@@ -416,7 +383,6 @@ const selectClass =
 	.filtro-tours.fijo {
 		border-top-color: transparent;
 		border-bottom-color: rgb(255 255 255 / 0.4);
-		/* Translúcido: los tours se adivinan detrás, desenfocados. */
 		background: rgb(255 255 255 / 0.62);
 		box-shadow:
 			0 0 0 100vmax rgb(255 255 255 / 0.62),
@@ -428,7 +394,7 @@ const selectClass =
 	.filtro-tours.fijo > label select {
 		background-color: rgb(255 255 255 / 0.55);
 	}
-	/* ---------- Rango de precio: dos range superpuestos; solo sus bolitas reciben el puntero. */
+	/* Dos range superpuestos: solo sus bolitas reciben el puntero. */
 	.rango-precio input {
 		position: absolute;
 		inset: 0;
@@ -467,7 +433,6 @@ const selectClass =
 		cursor: grabbing;
 		transform: scale(1.15);
 	}
-	/* El foco se marca en la bolita, no en toda la barra. */
 	.rango-precio input:focus-visible {
 		outline: none;
 	}
@@ -483,7 +448,6 @@ const selectClass =
 	.filtro-tours fieldset {
 		min-inline-size: 0;
 	}
-	/* Tipos de viaje en una sola fila que se desliza (el elegido se lleva a la vista). */
 	.filtro-chips {
 		flex-wrap: nowrap;
 		overflow-x: auto;
@@ -492,7 +456,6 @@ const selectClass =
 	.filtro-chips label {
 		flex-shrink: 0;
 	}
-	/* Pantallas grandes: columna izquierda fija, sin fondo de lado a lado; el contenido se desplaza a la derecha. */
 	@media (min-width: 1024px) {
 		.filtro-tours,
 		.filtro-tours.fijo {
@@ -517,7 +480,6 @@ const selectClass =
 		}
 	}
 	@media (max-width: 639px) {
-		/* En el celular, siempre compacto: los tres desplegables en una fila. */
 		.filtro-tours {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			align-items: end;
@@ -542,7 +504,6 @@ const selectClass =
 			padding: 0.4rem 0.85rem;
 			font-size: 0.85rem;
 		}
-		/* Los chips se entienden solos: sin títulos, el filtro fijo ocupa menos pantalla. */
 		.filtro-tours legend {
 			position: absolute;
 			width: 1px;
@@ -559,7 +520,6 @@ const selectClass =
 			transition: none;
 		}
 	}
-	/* Fondo de la cabecera: resplandor terracota y curvas de nivel sobre el verde selva. */
 	.catalogo-fondo {
 		background:
 			radial-gradient(60rem 30rem at 85% 0%, rgb(194 86 46 / 0.35), transparent 60%),

@@ -1,4 +1,4 @@
-"""Errores propios de la integración. Los mensajes nunca incluyen el token ni datos personales."""
+"""Los mensajes nunca incluyen el token ni datos personales."""
 
 
 class HubSpotError(Exception):
@@ -10,8 +10,6 @@ class HubSpotConfigError(HubSpotError):
 
 
 class HubSpotRequestError(HubSpotError):
-    """HubSpot respondió con un código HTTP de error."""
-
     def __init__(self, status_code, mensaje):
         self.status_code = status_code
         super().__init__(f"HTTP {status_code}: {mensaje}")

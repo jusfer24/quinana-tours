@@ -1,12 +1,4 @@
-"""Carga cotizaciones de ejemplo para probar el CRM en local.
-
-Ejecutar con:  python manage.py cargar_leads_demo
-               python manage.py cargar_leads_demo --borrar   (solo elimina las de ejemplo)
-
-Necesita el catálogo (python manage.py cargar_catalogo) y al menos un usuario del
-personal. Las cotizaciones de ejemplo usan correos @demo.quinana.test: al volver a
-correrlo se reemplazan, sin tocar las cotizaciones reales.
-"""
+"""Datos de ejemplo con correos @demo.quinana.test: se reemplazan sin tocar las cotizaciones reales."""
 
 import random
 from datetime import timedelta
@@ -19,12 +11,12 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from crm import services
-from tours.models import ActividadLead, Contacto, LeadCotizacion, PagoHito, PasajeroDetalle, Tour
-
-DOMINIO = "@demo.quinana.test"
+from tours.models import (
+    DOMINIO_DEMO as DOMINIO, ActividadLead, Contacto, LeadCotizacion, PagoHito, PasajeroDetalle, Tour,
+)
 Estado = LeadCotizacion.EstadoEmbudo
 Resultado = LeadCotizacion.ResultadoCierre
-HISTORICAS = 23  # + las 11 de LEADS ≈ 34 en total
+HISTORICAS = 23
 
 # (nombre, teléfono, pasajeros, días desde la solicitud, días hasta el viaje, etapa, resultado, origen, mensaje)
 LEADS = [
@@ -112,7 +104,6 @@ class Command(BaseCommand):
                     requerimientos_dieteticos="Vegetariano" if n == 1 else "",
                 )
 
-            # Historial como lo habría ido dejando el equipo.
             services.registrar_creacion(lead, None)
             if responsable:
                 services.asignar(lead, responsable, responsable)
@@ -132,7 +123,6 @@ class Command(BaseCommand):
                     ), responsable)
                 services.cerrar(lead, resultado, MOTIVOS[resultado], responsable)
 
-            # Reparte las fechas del historial entre la solicitud y hoy (antes quedaban todas "ahora").
             actividades = list(lead.actividades.order_by("id"))
             paso_horas = max(hace * 24 // max(len(actividades), 1), 1)
             for n, actividad in enumerate(actividades):
@@ -147,12 +137,7 @@ class Command(BaseCommand):
         ))
 
     def cargar_historicas(self, tours, equipo, ahora, hoy):
-        """Cotizaciones de los últimos 6 meses para que el inicio tenga tendencias reales.
-
-        Semilla fija: cada ejecución genera exactamente los mismos datos. Las más antiguas
-        tienen más probabilidad de estar cerradas; el tiempo de primera respuesta varía
-        (la mayoría en horas, algunas pasan de la meta de 24 h).
-        """
+        """Semilla fija: cada ejecución genera los mismos datos."""
         azar = random.Random(2026)
         origenes = (
             ["Sitio web"] * 14 + ["WhatsApp"] * 4
@@ -160,14 +145,13 @@ class Command(BaseCommand):
         )
         creadas = 0
         for n in range(HISTORICAS):
-            # Algo más de solicitudes en los meses recientes (la demanda viene creciendo).
             dias_atras = int(azar.triangular(0, 200, 70))
             creada = ahora - timedelta(days=dias_atras, hours=azar.randint(0, 23))
             nombre = f"{azar.choice(NOMBRES)} {azar.choice(APELLIDOS)}"
             email = f"{slugify(nombre).replace('-', '.')}.{n}{DOMINIO}"
             pax = azar.choice([1, 2, 2, 2, 3, 4, 4, 5, 6])
             responsable = azar.choice(equipo)
-            respuesta_h = azar.lognormvariate(1.8, 0.9)  # mediana ≈ 6 h
+            respuesta_h = azar.lognormvariate(1.8, 0.9)
             cierre = None
             if dias_atras > 45 or (dias_atras > 7 and azar.random() < dias_atras / 60):
                 etapa = Estado.CERRADA
@@ -177,7 +161,6 @@ class Command(BaseCommand):
                 cierre = creada + timedelta(days=azar.randint(4, min(dias_atras - 1, 45)))
             else:
                 resultado = None
-                # Las "nuevas" son de los últimos días; las demás ya avanzaron en el embudo.
                 if dias_atras <= 3:
                     etapa = Estado.NUEVA
                 else:
@@ -186,7 +169,7 @@ class Command(BaseCommand):
                 responsable = None if azar.random() < 0.6 else responsable
             if resultado:
                 fecha_viaje = cierre.date() + timedelta(days=azar.randint(10, 150))
-            else:  # abiertas: el viaje todavía no llega
+            else:
                 fecha_viaje = hoy + timedelta(days=azar.randint(12, 200))
 
             lead = LeadCotizacion.objects.create(
@@ -198,7 +181,6 @@ class Command(BaseCommand):
             )
             Contacto.objects.create(lead=lead, nombre=nombre, email=email)
 
-            # Historial con fechas coherentes: creación → primera acción → etapas → cierre.
             actividades = [ActividadLead(lead=lead, tipo=ActividadLead.Tipo.CREACION, fecha=creada,
                                          texto=f"Cotización registrada para «{lead.tour}».")]
             if responsable:
@@ -208,7 +190,6 @@ class Command(BaseCommand):
                         lead=lead, autor=responsable, tipo=ActividadLead.Tipo.ASIGNACION, fecha=primera,
                         texto=f"Responsable: {services.nombre_de(responsable)}.",
                     ))
-                # Última acción: el cierre, o un seguimiento reciente (algunas quedan quietas).
                 ultima = cierre or (ahora - timedelta(days=azar.choice([0, 1, 1, 2, 3, 4, 8]), hours=2))
                 if etapa != Estado.NUEVA and ultima < ahora:
                     actividades.append(ActividadLead(

@@ -1,9 +1,4 @@
-"""Íconos que el equipo puede elegir para cada categoría (tipo de viaje).
-
-Son trazos SVG de 24×24 (estilo lineal, sin relleno). La API entrega el trazo
-(`icono_svg`) para que el sitio Astro dibuje el mismo ícono que se eligió en el CRM:
-para agregar uno nuevo basta con sumarlo aquí.
-"""
+"""Para agregar un ícono basta con sumarlo aquí; la API entrega el trazo al sitio."""
 
 from django.utils.safestring import mark_safe
 
@@ -30,5 +25,4 @@ OPCIONES = [("", "Sin ícono")] + [(clave, nombre) for clave, (nombre, _) in ICO
 
 
 def trazo(clave):
-    """El contenido SVG del ícono (seguro para la plantilla), o "" si no tiene."""
     return mark_safe(ICONOS[clave][1]) if clave in ICONOS else ""

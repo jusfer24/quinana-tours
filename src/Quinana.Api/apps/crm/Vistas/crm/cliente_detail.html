@@ -1,8 +1,4 @@
 {% extends base_ficha %}
-{% comment %}
-  Ficha de un cliente: cómo le gusta viajar, sus favoritos y recomendaciones (lo mismo que ve en
-  «Para ti»), sus cotizaciones y los beneficios que recibió.
-{% endcomment %}
 
 {% block title %}{{ cliente.first_name|default:cliente.email }} · Clientes · CRM Quinana Tours{% endblock %}
 
@@ -10,7 +6,6 @@
   {% if not en_panel %}<a class="back-link back-link--light" href="{% url 'cliente_list' %}">← Clientes</a>{% endif %}
 
   <div class="detail">
-    {# ---------- Columna principal ---------- #}
     <div class="detail-main">
       <section class="card">
         <div class="card-header">
@@ -88,7 +83,6 @@
       </section>
     </div>
 
-    {# ---------- Columna lateral: regalos ---------- #}
     <aside class="detail-side">
       <section class="card">
         <h2 class="section-title">{% include "crm/_icono.html" with nombre="regalo" %} Beneficios <span class="badge">{{ regalos|length }}</span></h2>

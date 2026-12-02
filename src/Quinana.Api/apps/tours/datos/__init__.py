@@ -1,12 +1,4 @@
-"""Contenido inicial del catálogo: los cuatro destinos del sitio público (de oeste a este)
-y las categorías (tipos de viaje) de los tours de ejemplo.
-
-Los destinos vivían fijos en el sitio Astro (src/lib/regions.ts); ahora son datos del CRM.
-Lo usan las migraciones 0006 (textos de destinos) y 0008 (categorías) y el comando
-cargar_catalogo. Solo se completa lo que falta: nunca se pisa lo que el equipo ya editó.
-
-Fotos de Wikimedia Commons (carpeta destinos/). Las CC BY-SA exigen dar crédito.
-"""
+"""Solo completa lo que falta: nunca pisa lo que el equipo editó. Las fotos CC BY-SA exigen crédito."""
 
 from pathlib import Path
 
@@ -74,11 +66,7 @@ CAMPOS_DE_TEXTO = [
 
 
 def completar_destinos(Destination, crear=False, con_fotos=False):
-    """Completa los campos vacíos de los cuatro destinos. Devuelve cuántos cambió.
-
-    `Destination` es el modelo (el real o el histórico de una migración).
-    `crear` crea los que falten; `con_fotos` sube la foto si el destino no tiene una.
-    """
+    """Recibe el modelo real o el histórico de una migración."""
     from django.core.files import File
 
     cambiados = 0
@@ -116,7 +104,6 @@ CATEGORIAS = [
     {"slug": "lujo", "nombre": "Lujo", "nombre_en": "Luxury", "icono": "diamante"},
 ]
 
-# Categorías de los tours de ejemplo (cargar_catalogo), por título.
 CATEGORIAS_DE_TOURS = {
     "Galápagos: crucero por las islas centrales": ["crucero", "lujo", "naturaleza", "aventura"],
     "Galápagos island hopping": ["naturaleza", "playa", "aventura"],
@@ -131,10 +118,7 @@ CATEGORIAS_DE_TOURS = {
 
 
 def completar_categorias(Categoria, Tour):
-    """Crea las categorías que falten y se las asigna a los tours de ejemplo sin categoría.
-
-    Recibe los modelos (los reales o los históricos de una migración).
-    """
+    """Recibe los modelos reales o los históricos de una migración."""
     categorias = {}
     for orden, datos in enumerate(CATEGORIAS, start=1):
         categoria, creada = Categoria.objects.get_or_create(
@@ -154,6 +138,5 @@ def completar_categorias(Categoria, Tour):
 
 
 def completar_iconos(Categoria):
-    """Pone el ícono inicial a las categorías iniciales que todavía no tienen uno."""
     for datos in CATEGORIAS:
         Categoria.objects.filter(slug=datos["slug"], icono="").update(icono=datos["icono"])

@@ -1,8 +1,5 @@
 ---
-// «Para ti»: solo para viajeros con sesión. Muestra 3 tours recomendados por sus
-// preferencias y sus favoritos. El sitio es estático: el script copia las tarjetas de la
-// plantilla con todos los tours (#tarjetas-tours, li[data-id]) según los ids que devuelve
-// /api/auth/me/. Los corazones los maneja Favoritos.astro.
+// El sitio es estático: el script copia las tarjetas de #tarjetas-tours según los ids de /api/auth/me/.
 import { t, type Lang } from "../i18n/ui";
 
 interface Props {
@@ -49,7 +46,6 @@ const para = text.forYou;
 	const listaRecomendados = seccion.querySelector<HTMLElement>("[data-recomendados]")!;
 	const listaFavoritos = seccion.querySelector<HTMLElement>("[data-favoritos]")!;
 
-	// Copia de la tarjeta de un tour (de la plantilla con todos los tours de la portada).
 	const plantilla = document.getElementById("tarjetas-tours") as HTMLTemplateElement | null;
 	function tarjeta(id: number) {
 		const original = plantilla?.content.querySelector<HTMLElement>(`li[data-id="${id}"]`);
@@ -80,7 +76,6 @@ const para = text.forYou;
 </script>
 
 <style>
-	/* Fondo propio para separarla de «Tours para empezar»: tono durazno con puntitos terracota. */
 	.para-ti {
 		background-color: #fbefe6;
 		background-image:

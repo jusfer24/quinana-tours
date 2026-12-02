@@ -6,12 +6,7 @@ import RegisterForm from "../components/RegisterForm.astro";
 import StaffLoginForm from "../components/StaffLoginForm.astro";
 import TermsDialog from "../components/TermsDialog.astro";
 import "../styles/auth.css";
-// Galería de la tarjeta (y del fondo desenfocado). Fotos con licencia Unsplash:
-// uso comercial gratuito, sin atribución obligatoria.
-// - Quilotoa: Robinson Recalde (https://unsplash.com/photos/ifR_v_GWliQ)
-// - Baños: Andres Medina (https://unsplash.com/photos/F26TDHAk-1w)
-// - Galápagos: Heidi Bruce (https://unsplash.com/photos/LJIjXgutX4g)
-// - Cuyabeno: https://unsplash.com/photos/-yRBdN28AVU
+// Fotos de Unsplash: uso comercial gratuito, sin atribución obligatoria.
 import quilotoa from "../assets/acceso/quilotoa-laguna.jpg";
 import cotopaxi from "../assets/destinos/cotopaxi-banner.jpg";
 import banos from "../assets/acceso/banos-montanas.jpg";
@@ -58,15 +53,11 @@ const slides = [
 		<title>Acceso · Quinana Tours</title>
 		<meta name="description" content="Inicia sesión o crea tu cuenta en Quinana Tours." />
 		<meta name="robots" content="noindex" />
-		<!-- Mismas fuentes que el resto del sitio (astro.config.mjs) -->
 		<Font cssVariable="--font-bricolage" preload />
 		<Font cssVariable="--font-instrument" preload />
 	</head>
 	<body>
 		<main class="access-page" data-view="welcome">
-			<!-- Fondo decorativo: la misma galería, desenfocada y sincronizada con la tarjeta.
-			     Usa el ancho de 800 px, que la foto de la tarjeta también usa en escritorio,
-			     así el navegador descarga cada imagen una sola vez. -->
 			<div class="backdrop" aria-hidden="true" style={`--slides: ${slides.length}`}>
 				<div class="backdrop-track">
 					{
@@ -86,13 +77,10 @@ const slides = [
 				</div>
 			</div>
 
-			<!-- Marca: arriba a la izquierda, fuera de la tarjeta -->
 			<a href="/" class="brand">Quinana Tours</a>
 
 			<div class="frame">
-				<!-- Columna de contenido -->
 				<div class="content">
-					<!-- Vista 1: bienvenida -->
 					<section class="welcome view" id="view-welcome" aria-labelledby="welcome-title">
 						<h1 id="welcome-title">Descubre Ecuador a tu manera</h1>
 						<p class="welcome-text">
@@ -106,7 +94,6 @@ const slides = [
 						</div>
 					</section>
 
-					<!-- Vista 2: inicio de sesión / registro / recuperación -->
 					<section class="auth view" id="view-auth" aria-label="Acceso" hidden>
 						<button type="button" class="back" data-go="welcome">
 							<span aria-hidden="true">←</span> Volver
@@ -167,8 +154,6 @@ const slides = [
 					</section>
 				</div>
 
-				<!-- Columna de la foto -->
-				<!-- Galería en bucle (solo CSS): cada foto entra con un fundido y un zoom lento. -->
 				<figure class="photo" style={`--slides: ${slides.length}`}>
 					{
 						slides.map((slide, i) => (
@@ -272,7 +257,6 @@ const slides = [
 		if (target) go(target.dataset.go as View);
 	});
 
-	// Flechas izquierda/derecha para moverse entre pestañas (patrón ARIA de tabs).
 	tablist.addEventListener("keydown", (event) => {
 		if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
 		const next = page.dataset.view === "register" ? "login" : "register";
@@ -287,33 +271,29 @@ const slides = [
 </script>
 
 <style is:global>
-	/* Transición suave al navegar desde/hacia la página principal (ver global.css). */
 	@view-transition {
 		navigation: auto;
 	}
 
 	:root {
-		/* Paleta "Selva y tierra". Para cambiar los colores del acceso basta con editar este bloque. */
-		--color-page: #134e4a; /* fondo de la página: verde azulado */
+		--color-page: #134e4a;
 		--color-page-deep: #0b3533;
-		--color-page-light: rgba(250, 243, 228, 0.1); /* luces crema muy tenues */
-		--color-bg: #1f3d2b; /* verde bosque: títulos */
-		--color-surface: #ffffff; /* tarjeta y campos */
-		--color-primary: #1f3d2b; /* botones principales y pestaña activa */
+		--color-page-light: rgba(250, 243, 228, 0.1);
+		--color-bg: #1f3d2b;
+		--color-surface: #ffffff;
+		--color-primary: #1f3d2b;
 		--color-primary-hover: #2e5a3f;
 		--color-on-primary: #ffffff;
-		--color-accent: #c2562e; /* terracota: enlaces */
+		--color-accent: #c2562e;
 		--color-text: #1b2420;
 		--color-text-soft: #5d6b63;
 		--color-border: #cddbd1;
 		--color-focus: rgba(46, 90, 63, 0.12);
 		--color-focus-ring: rgba(46, 90, 63, 0.35);
 		--color-error: #b42318;
-		/* Vidrio: opacidad alta para que se vea elegante sin perder legibilidad. */
 		--glass-soft: rgba(255, 255, 255, 0.78);
 		--glass-border: rgba(255, 255, 255, 0.6);
 		--glass-blur: blur(22px) saturate(160%);
-		/* Tarjeta central: marco de vidrio translúcido y panel esmerilado para el formulario. */
 		--glass-frame: rgba(255, 255, 255, 0.16);
 		--glass-frame-border: rgba(255, 255, 255, 0.38);
 		--glass-frame-blur: blur(24px) saturate(150%);
@@ -336,10 +316,6 @@ const slides = [
 </style>
 
 <style>
-	/* =====================================================================
-	   Base: móvil (< 640px)
-	   La foto va arriba como banner y el contenido debajo; la página hace scroll.
-	   ===================================================================== */
 	.access-page {
 		box-sizing: border-box;
 		position: relative;
@@ -348,8 +324,7 @@ const slides = [
 		align-items: center;
 		min-height: 100vh;
 		min-height: 100dvh;
-		padding: 4rem 0.75rem 0.75rem; /* arriba: espacio para la marca */
-		/* Verde azulado con dos luces crema muy tenues (arriba a la izquierda y abajo a la derecha). */
+		padding: 4rem 0.75rem 0.75rem;
 		background:
 			radial-gradient(ellipse 60% 50% at 12% 8%, var(--color-page-light), transparent 70%),
 			radial-gradient(ellipse 55% 45% at 90% 95%, var(--color-page-light), transparent 70%),
@@ -358,18 +333,12 @@ const slides = [
 		isolation: isolate; /* el fondo con z-index -1 queda dentro de la página */
 	}
 
-	/* ---------- Galería en bucle ----------
-	   Las fotos de la tarjeta, los nombres de lugar y el fondo comparten el mismo
-	   ritmo: cada foto se ve 4 s y se funde con la siguiente durante 1 s. Todas
-	   arrancan juntas al cargar, así que el fondo siempre acompaña a la tarjeta.
-	   Los porcentajes de los @keyframes asumen 5 fotos (cada una ocupa 20 % del ciclo,
-	   el fundido 5 %); si cambia el número de fotos, hay que ajustarlos. */
+	/* Los @keyframes asumen 5 fotos (20 % del ciclo cada una): si cambia el número, hay que ajustarlos. */
 	.slide {
 		--slide-time: 4s;
 		--fade-time: 1s;
 		opacity: 0;
 		animation-duration: calc(var(--slides) * var(--slide-time));
-		/* La primera foto arranca ya visible (sin fundido inicial). */
 		animation-delay: calc(var(--i) * var(--slide-time) - var(--fade-time));
 		animation-timing-function: ease-in-out;
 		animation-iteration-count: infinite;
@@ -390,7 +359,6 @@ const slides = [
 		}
 	}
 
-	/* Igual que slide-fade, con un acercamiento lento mientras la foto está visible. */
 	@keyframes slide-ken-burns {
 		0% {
 			opacity: 0;
@@ -409,8 +377,6 @@ const slides = [
 		}
 	}
 
-	/* Fondo: la galería con desenfoque leve; el degradado verde de arriba queda
-	   como respaldo mientras carga. */
 	.backdrop {
 		position: fixed;
 		inset: 0;
@@ -419,7 +385,6 @@ const slides = [
 		pointer-events: none;
 	}
 
-	/* Paneo lento de todo el fondo, independiente del cambio de foto. */
 	.backdrop-track {
 		position: absolute;
 		inset: 0;
@@ -443,7 +408,6 @@ const slides = [
 		animation-name: slide-fade;
 	}
 
-	/* Velo verde oscuro: une la foto con la paleta y hace resaltar la marca y la tarjeta. */
 	.backdrop::after {
 		content: "";
 		position: absolute;
@@ -451,7 +415,6 @@ const slides = [
 		background: linear-gradient(160deg, rgba(11, 53, 51, 0.25) 0%, rgba(11, 53, 51, 0.5) 100%);
 	}
 
-	/* Marca fija en la esquina superior izquierda. */
 	.brand,
 	.welcome h1,
 	.panel-title {
@@ -479,14 +442,13 @@ const slides = [
 		border-radius: 2px;
 	}
 
-	/* Tarjeta de vidrio (glassmorphism): deja ver el fondo desenfocado a través del marco. */
 	.frame {
 		box-sizing: border-box;
 		position: relative;
 		isolation: isolate;
 		overflow: hidden;
 		display: flex;
-		flex-direction: column-reverse; /* en móvil la foto queda arriba */
+		flex-direction: column-reverse;
 		gap: 0.6rem;
 		width: 100%;
 		padding: 0.6rem;
@@ -497,11 +459,9 @@ const slides = [
 		border-radius: 1.5rem;
 		box-shadow:
 			0 30px 70px rgba(0, 0, 0, 0.3),
-			inset 0 1px 0 rgba(255, 255, 255, 0.45); /* brillo en el borde superior */
+			inset 0 1px 0 rgba(255, 255, 255, 0.45);
 	}
 
-	/* Destello de luz que recorre el vidrio cada pocos segundos; queda detrás del
-	   panel y de la foto, así que solo se ve en el marco. */
 	.frame::before {
 		content: "";
 		position: absolute;
@@ -529,7 +489,6 @@ const slides = [
 		}
 	}
 
-	/* Panel esmerilado más opaco para que el formulario se lea bien sobre el vidrio. */
 	.content {
 		position: relative;
 		z-index: 1;
@@ -559,14 +518,12 @@ const slides = [
 		}
 	}
 
-	/* ---------- Bienvenida ---------- */
 	.welcome h1 {
 		margin: 0 0 0.75rem;
 		font-size: 2rem;
 		line-height: 1.12;
 		letter-spacing: -0.01em;
 		color: var(--color-bg);
-		/* Relieve: brillo claro debajo y sombra verde difusa. */
 		text-shadow:
 			0 1px 0 rgba(255, 255, 255, 0.7),
 			0 4px 18px rgba(31, 61, 43, 0.25);
@@ -585,7 +542,6 @@ const slides = [
 		gap: 0.7rem;
 	}
 
-	/* El botón principal de la bienvenida "respira" con un halo suave. */
 	.welcome .auth-submit {
 		animation: cta-glow 2.8s ease-in-out infinite;
 	}
@@ -600,7 +556,6 @@ const slides = [
 		}
 	}
 
-	/* ---------- Acceso ---------- */
 	.back {
 		display: inline-flex;
 		align-items: center;
@@ -625,7 +580,6 @@ const slides = [
 		border-radius: 0.4rem;
 	}
 
-	/* Pestañas como en la referencia: activa rellena, inactiva con borde. */
 	.tabs {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -688,17 +642,15 @@ const slides = [
 		color: var(--color-text-soft);
 	}
 
-	/* ---------- Foto ---------- */
 	.photo {
 		position: relative;
-		z-index: 1; /* sobre el destello del vidrio */
+		z-index: 1;
 		height: 210px;
 		margin: 0;
 		overflow: hidden;
 		border-radius: 1.1rem;
 	}
 
-	/* Las fotos de la galería se apilan; la animación decide cuál se ve. */
 	.photo-img {
 		position: absolute;
 		inset: 0;
@@ -709,7 +661,6 @@ const slides = [
 		animation-name: slide-ken-burns;
 	}
 
-	/* Degradado para que el texto blanco sea legible sobre la foto. */
 	.photo::after {
 		content: "";
 		position: absolute;
@@ -741,7 +692,6 @@ const slides = [
 			0 4px 22px rgba(0, 0, 0, 0.5);
 	}
 
-	/* Los nombres de lugar se apilan en la misma celda y cambian junto con la foto. */
 	.photo-places {
 		display: grid;
 		justify-items: start;
@@ -762,9 +712,6 @@ const slides = [
 		border-radius: 999px;
 	}
 
-	/* =====================================================================
-	   Tableta (≥ 640px): tarjeta centrada, foto como banner más alto
-	   ===================================================================== */
 	@media (min-width: 640px) {
 		.access-page {
 			justify-content: center;
@@ -801,11 +748,6 @@ const slides = [
 		}
 	}
 
-	/* =====================================================================
-	   Escritorio (≥ 960px): dos columnas como en la referencia —
-	   contenido a la izquierda, foto a la derecha; la tarjeta tiene alto fijo
-	   (no cambia al pasar de pestaña) y el contenido se desplaza si no cabe.
-	   ===================================================================== */
 	@media (min-width: 960px) {
 		.access-page {
 			padding: 5rem 4vw 2.5rem;
@@ -853,7 +795,6 @@ const slides = [
 			font-size: 0.85rem;
 		}
 
-		/* Tarjeta flotante sobre la foto (como en la referencia). */
 		.photo-card {
 			display: block;
 			position: absolute;
@@ -871,7 +812,6 @@ const slides = [
 			animation: card-float 6s ease-in-out infinite;
 		}
 
-		/* La tarjeta flota suavemente sobre la foto. */
 		@keyframes card-float {
 			0%,
 			100% {
@@ -902,9 +842,6 @@ const slides = [
 		}
 	}
 
-	/* =====================================================================
-	   Pantallas grandes (≥ 1440px)
-	   ===================================================================== */
 	@media (min-width: 1440px) {
 		.content {
 			padding-inline: 3.5rem;
@@ -919,9 +856,6 @@ const slides = [
 		}
 	}
 
-	/* =====================================================================
-	   Pantallas bajas (laptops pequeñas)
-	   ===================================================================== */
 	@media (min-width: 960px) and (max-height: 720px) {
 		.access-page {
 			padding-top: 3.75rem;
@@ -941,7 +875,6 @@ const slides = [
 		}
 	}
 
-	/* Sin animaciones constantes para quien pide menos movimiento. */
 	@media (prefers-reduced-motion: reduce) {
 		.view,
 		.slide,
@@ -951,7 +884,6 @@ const slides = [
 			animation: none;
 		}
 
-		/* La galería se queda quieta en la primera foto. */
 		.slide:first-child {
 			opacity: 1;
 		}

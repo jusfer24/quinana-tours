@@ -22,7 +22,6 @@ urlpatterns = [
     path('eliminar/<int:pk>/', TourDeleteView.as_view(), name='tour_delete'),
 ]
 
-# /crm/catalogo/destinos/ (ver crm/urls.py)
 destino_urlpatterns = [
     path('', DestinationListView.as_view(), name='destino_list'),
     path('nuevo/', DestinationCreateView.as_view(), name='destino_create'),
@@ -30,7 +29,6 @@ destino_urlpatterns = [
     path('eliminar/<int:pk>/', DestinationDeleteView.as_view(), name='destino_delete'),
 ]
 
-# /crm/catalogo/categorias/ (ver crm/urls.py)
 categoria_urlpatterns = [
     path("", CategoriaListView.as_view(), name="categoria_list"),
     path("nueva/", CategoriaCreateView.as_view(), name="categoria_create"),

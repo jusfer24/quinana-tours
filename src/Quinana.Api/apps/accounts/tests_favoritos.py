@@ -1,5 +1,3 @@
-"""Favoritos y recomendaciones del viajero con sesión (/api/auth/favoritos/ y /api/auth/me/)."""
-
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -49,14 +47,12 @@ class FavoritosYRecomendacionesTests(TestCase):
         datos = self.client.get("/api/auth/me/").json()
         self.assertEqual(datos["user"]["full_name"], "Ana Pérez")
         self.assertEqual(datos["favoritos"], [])
-        # Más intereses en común primero; nunca un borrador; como mucho 3.
         self.assertEqual(datos["recomendados"], [self.isla_aventura_playa.pk, self.isla_playa.pk, self.andes_aventura.pk])
 
     def test_sin_preferencias_no_hay_recomendaciones(self):
         self.assertEqual(self.client.get("/api/auth/me/").json()["recomendados"], [])
 
     def test_el_primer_me_gusta_ya_trae_recomendaciones(self):
-        # Sin preferencias: cuentan los tipos de viaje y el destino de lo que guardó.
         respuesta = self.client.post("/api/auth/favoritos/", {"tour": self.isla_aventura_playa.pk}, format="json")
         self.assertEqual(respuesta.json()["recomendados"], [self.isla_playa.pk, self.andes_aventura.pk])
 
@@ -75,9 +71,7 @@ class FavoritosYRecomendacionesTests(TestCase):
         respuesta = self.client.post("/api/auth/favoritos/", {"tour": self.isla_aventura_playa.pk}, format="json")
         self.assertEqual(respuesta.status_code, 201)
         self.assertEqual(respuesta.json()["favoritos"], [self.isla_aventura_playa.pk])
-        # Lo que ya está en favoritos no se recomienda.
         self.assertNotIn(self.isla_aventura_playa.pk, respuesta.json()["recomendados"])
-        # Guardarlo otra vez no lo duplica.
         self.assertEqual(self.client.post("/api/auth/favoritos/", {"tour": self.isla_aventura_playa.pk}, format="json").status_code, 200)
         respuesta = self.client.delete(f"/api/auth/favoritos/{self.isla_aventura_playa.pk}/")
         self.assertEqual(respuesta.json()["favoritos"], [])

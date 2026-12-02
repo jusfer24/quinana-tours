@@ -1,11 +1,4 @@
 {% extends "crm/base_crm.html" %}
-{% comment %}
-  Formulario del tour: la tarjeta del sitio (título, destino, días, descripción, precio, foto) y la
-  información adicional que el viajero ve al abrir el tour (subtítulo, horario, oferta, itinerario
-  por días, incluye / no incluye, información adicional y galería).
-  El itinerario y la galería son formsets: «Agregar» clona la fila vacía (<template>) y «Quitar»
-  marca la fila para borrarla. Todo se guarda junto al pulsar «Guardar».
-{% endcomment %}
 
 {% block title %}{% if object %}Editar «{{ object.title }}»{% else %}Nuevo tour{% endif %} · CRM Quinana Tours{% endblock %}
 
@@ -116,7 +109,6 @@
   </div>
 
   <script>
-    // Filas del itinerario y de la galería: agregar (desde la fila vacía) y quitar.
     (function () {
       document.querySelectorAll("[data-formset]").forEach(function (bloque) {
         const prefijo = bloque.dataset.formset;
@@ -134,7 +126,6 @@
           lista.insertAdjacentHTML("beforeend", html);
           total.value = String(indice + 1);
           const fila = lista.lastElementChild;
-          // El día nuevo se numera solo (el siguiente al último visible).
           const numero = fila.querySelector("[name$='-numero_dia']");
           if (numero) numero.value = String(visibles());
           numerar();
@@ -142,7 +133,6 @@
           if (primero) primero.focus();
         });
 
-        // Galería: el orden es la posición de cada tarjeta (se arrastra o se usan las flechas).
         function numerar() {
           if (prefijo !== "galeria") return;
           lista.querySelectorAll("[data-fila]:not([hidden])").forEach(function (fila, i) {
@@ -153,7 +143,6 @@
           });
         }
         numerar();
-        // Descripción de las fotos: crece con el texto y muestra cuántos caracteres van.
         function ajustar(campo) {
           campo.style.height = "auto";
           campo.style.height = campo.scrollHeight + 2 + "px";
@@ -206,7 +195,6 @@
           });
         }
 
-        // Galería: al elegir una foto, su tarjeta muestra la vista previa y el nombre del archivo.
         lista.addEventListener("change", function (e) {
           const input = e.target;
           if (!input.matches || !input.matches("input[type=file]")) return;

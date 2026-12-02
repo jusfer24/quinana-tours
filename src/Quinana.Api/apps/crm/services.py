@@ -1,9 +1,4 @@
-"""Acciones sobre las cotizaciones del CRM.
-
-Cada acción guarda el cambio y deja su rastro en el historial (ActividadLead) dentro de
-la misma transacción: si algo falla, no queda ni el cambio ni la actividad a medias.
-Las vistas solo validan formularios y llaman a estas funciones.
-"""
+"""Cada acción guarda el cambio y su ActividadLead en una sola transacción."""
 
 from django.db import transaction
 from django.utils import timezone
@@ -12,7 +7,6 @@ from tours.models import ActividadLead, LeadCotizacion
 
 Estado = LeadCotizacion.EstadoEmbudo
 
-# Orden del embudo para el botón "Avanzar" (la última etapa se cierra con resultado).
 ESTADOS_ABIERTOS = [Estado.NUEVA, Estado.SEGUIMIENTO, Estado.COTIZADA, Estado.NEGOCIACION]
 
 
@@ -23,7 +17,6 @@ def nombre_de(user):
 
 
 def siguiente_estado(lead):
-    """Etapa abierta que sigue a la actual, o None si ya está en la última o cerrada."""
     if lead.estado_embudo not in ESTADOS_ABIERTOS:
         return None
     i = ESTADOS_ABIERTOS.index(lead.estado_embudo)
@@ -35,13 +28,7 @@ def _registrar(lead, autor, tipo, texto):
 
 
 def _reencolar_para_hubspot(lead):
-    """Deja la cotización PENDIENTE para que el comando reenvíe su etapa a HubSpot.
-
-    Solo escribe en la base de datos: el panel no llama nunca a HubSpot, así el CRM sigue
-    funcionando igual si la integración está caída o sin configurar. Se usa `update()` para no
-    interferir con los `update_fields` de cada acción ni pisar una sincronización en curso.
-    El `hubspot_id` se conserva, así que el Deal se actualiza en vez de duplicarse.
-    """
+    """Solo marca en la base: el panel nunca llama a HubSpot. update() para no pisar update_fields ni una sincronización en curso."""
     LeadCotizacion.objects.filter(pk=lead.pk).update(
         estado_sincronizacion=LeadCotizacion.EstadoSincronizacion.PENDIENTE
     )
@@ -57,7 +44,6 @@ def registrar_creacion(lead, autor):
 
 @transaction.atomic
 def cambiar_estado(lead, nuevo, autor):
-    """Mueve una cotización abierta a otra etapa abierta (cerrar tiene su propia acción)."""
     if lead.esta_cerrada:
         raise ValueError("La cotización está cerrada: reábrela antes de cambiar su estado.")
     if nuevo not in ESTADOS_ABIERTOS:
@@ -102,7 +88,6 @@ def cerrar(lead, resultado, motivo, autor):
 
 @transaction.atomic
 def reabrir(lead, autor):
-    """Vuelve a "En seguimiento"; el resultado anterior queda en el historial."""
     if not lead.esta_cerrada:
         raise ValueError("La cotización no está cerrada.")
     anterior = lead.get_resultado_cierre_display()
@@ -125,7 +110,6 @@ def agregar_nota(lead, texto, autor):
 
 @transaction.atomic
 def registrar_pago(lead, pago, autor):
-    """Guarda un PagoHito (formulario sin el lead) y lo anota en el historial."""
     pago.lead = lead
     pago.save()
     _registrar(

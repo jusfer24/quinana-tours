@@ -1,22 +1,15 @@
 ---
-// «Cómo funciona» como una ruta de viaje: una furgoneta recorre la línea de izquierda a derecha
-// y, al pasar por cada parada, se enciende su número y aparece el paso.
-// Escritorio: la ruta es horizontal sobre las tres columnas. Móvil: vertical, a la izquierda.
-// Arranca al entrar en pantalla (data-viaje="en-curso"). Sin JavaScript o con movimiento
-// reducido se ve todo directamente.
 interface Props {
 	steps: { title: string; text: string }[];
 }
 
 const { steps } = Astro.props;
-// Cuándo llega la furgoneta a cada parada (s). En escritorio las paradas están equiespaciadas:
-// la 2.ª a mitad del recorrido; con la curva ease-in-out, a mitad de tiempo.
+// Paradas equiespaciadas: con ease-in-out, la 2.ª llega a mitad de tiempo.
 const DURACION = 5.5;
 const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DURACION : 0);
 ---
 
 <div class="ruta relative mt-12" data-ruta style={`--duracion:${DURACION}s`}>
-	<!-- Ruta horizontal (escritorio): línea, progreso y furgoneta -->
 	<div class="ruta-pista pointer-events-none absolute inset-x-0 top-0 hidden h-20 md:block" aria-hidden="true">
 		<span class="ruta-linea absolute bottom-5 left-5 h-0.5"></span>
 		<span class="ruta-progreso absolute bottom-5 left-5 h-[3px] -translate-y-px rounded-full bg-terracota"></span>
@@ -25,19 +18,15 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 			<span class="ruta-humo ruta-humo-2"></span>
 			<span class="ruta-humo ruta-humo-3"></span>
 			<svg class="ruta-van-cuerpo h-12 w-[4.5rem]" viewBox="0 0 72 48" fill="none">
-				<!-- equipaje en el techo -->
 				<rect x="18" y="2" width="14" height="7" rx="1.5" fill="#e9b949" stroke="#1f3d2b" stroke-width="1.5"></rect>
 				<rect x="33" y="4" width="12" height="5" rx="1.5" fill="#f6b08f" stroke="#1f3d2b" stroke-width="1.5"></rect>
 				<path d="M14 10h36" stroke="#1f3d2b" stroke-width="1.5" stroke-linecap="round"></path>
-				<!-- carrocería -->
 				<path d="M6 36V18a8 8 0 0 1 8-8h32c3 0 5 1.2 6.6 3.4L62 26h3.5A3.5 3.5 0 0 1 69 29.5V36a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill="#c2562e" stroke="#1f3d2b" stroke-width="1.8" stroke-linejoin="round"></path>
 				<path d="M6 28h63" stroke="#faf6ee" stroke-width="2.5"></path>
-				<!-- ventanas -->
 				<rect x="11" y="14" width="12" height="9" rx="2" fill="#dff1ee" stroke="#1f3d2b" stroke-width="1.5"></rect>
 				<rect x="26" y="14" width="12" height="9" rx="2" fill="#dff1ee" stroke="#1f3d2b" stroke-width="1.5"></rect>
 				<path d="M41 14h5.5c1.6 0 2.8.7 3.7 2l3.6 7H41z" fill="#dff1ee" stroke="#1f3d2b" stroke-width="1.5" stroke-linejoin="round"></path>
 				<circle cx="66" cy="31" r="1.6" fill="#e9b949"></circle>
-				<!-- ruedas -->
 				<g class="ruta-rueda"><circle cx="19" cy="38" r="6" fill="#1b2420"></circle><circle cx="19" cy="38" r="2.4" fill="#faf6ee"></circle><path d="M19 33.5v9M14.5 38h9" stroke="#5d6b63" stroke-width="1.2"></path></g>
 				<g class="ruta-rueda"><circle cx="55" cy="38" r="6" fill="#1b2420"></circle><circle cx="55" cy="38" r="2.4" fill="#faf6ee"></circle><path d="M55 33.5v9M50.5 38h9" stroke="#5d6b63" stroke-width="1.2"></path></g>
 			</svg>
@@ -45,7 +34,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 	</div>
 
 	<ol class="ruta-pasos relative grid gap-10 md:grid-cols-3 md:gap-8 md:pt-20">
-		<!-- Ruta vertical (móvil) -->
 		<span class="ruta-linea-movil pointer-events-none absolute top-5 bottom-5 left-5 w-0.5 md:hidden" aria-hidden="true"></span>
 		{
 			steps.map((step, index) => (
@@ -68,7 +56,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 </div>
 
 <script>
-	// Arranca el viaje cuando la ruta entra en pantalla (una sola vez).
 	for (const ruta of document.querySelectorAll<HTMLElement>("[data-ruta]")) {
 		if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) continue;
 		ruta.dataset.viaje = "esperando";
@@ -77,7 +64,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 				if (!entrada.isIntersecting) return;
 				ruta.dataset.viaje = "en-curso";
 				observador.disconnect();
-				// Al llegar, las ruedas paran y la furgoneta se balancea al frenar.
 				const duracion = parseFloat(getComputedStyle(ruta).getPropertyValue("--duracion")) * 1000;
 				setTimeout(() => (ruta.dataset.viaje = "llego"), duracion);
 			},
@@ -88,7 +74,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 </script>
 
 <style>
-	/* ---------- Línea punteada y progreso ---------- */
 	/* Paradas: columnas iguales con 2rem de separación; la parada i está en i·(100% + 2rem)/3.
 	   Las líneas van del centro de la 1.ª parada (left 1.25rem) al centro de la última. */
 	.ruta-linea,
@@ -112,9 +97,7 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 		opacity: 0.5;
 	}
 
-	/* ---------- Furgoneta ---------- */
 	/* Su centro (2.25rem) coincide con el centro de cada parada (1.25rem desde su borde). */
-	/* z-index: pasa por encima de las paradas, no por debajo. */
 	.ruta-van {
 		left: -1rem;
 		z-index: 10;
@@ -134,7 +117,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 		opacity: 0;
 	}
 
-	/* ---------- Paradas ---------- */
 	.ruta-parada {
 		color: #c2562e;
 		background: #faf6ee;
@@ -149,7 +131,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 		scale: 1.1;
 	}
 
-	/* ---------- Estado inicial: solo cuando el viaje está por empezar ---------- */
 	[data-viaje="esperando"] .ruta-progreso {
 		scale: 0 1;
 	}
@@ -162,7 +143,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 		opacity: 0.4;
 	}
 
-	/* ---------- El viaje ---------- */
 	[data-viaje="en-curso"] .ruta-van,
 	[data-viaje="llego"] .ruta-van {
 		animation: ruta-avanza var(--duracion) cubic-bezier(0.45, 0, 0.55, 1) both;
@@ -180,7 +160,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 	.ruta-pista {
 		--estacionada: calc((200% + 4rem) / 3 + 3rem);
 	}
-	/* Sin animación (estado final): la furgoneta ya está estacionada. */
 	.ruta-van {
 		left: var(--estacionada);
 	}
@@ -243,7 +222,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 		}
 	}
 
-	/* Cada parada se enciende y su paso aparece cuando llega la furgoneta. */
 	[data-viaje="en-curso"] .ruta-parada,
 	[data-viaje="llego"] .ruta-parada,
 	:not([data-viaje]) > .ruta-pasos .ruta-parada {
@@ -284,7 +262,6 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 		}
 	}
 
-	/* Móvil: sin furgoneta; las paradas se encienden en orden más rápido. */
 	@media (max-width: 767px) {
 		[data-viaje="en-curso"] .ruta-paso {
 			--llegada: 0s;

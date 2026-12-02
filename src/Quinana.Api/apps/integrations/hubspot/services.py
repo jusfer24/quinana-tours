@@ -1,8 +1,4 @@
-"""Sincronización outbound de una cotización: Contact (por email) → Deal (por quinana_lead_id) → asociación.
-
-Django es la fuente de verdad: aquí solo se escriben hubspot_id, estado_sincronizacion
-y fecha_ultima_sincronizacion; el resto de datos del CDP nunca se modifica.
-"""
+"""Django es la fuente de verdad: aquí solo se escriben los campos de sincronización."""
 
 import logging
 
@@ -10,7 +6,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from tours.models import LeadCotizacion, SincronizacionContacto
+from tours.models import DOMINIO_DEMO, LeadCotizacion, SincronizacionContacto
 
 from . import mapper
 from .client import HubSpotClient
@@ -29,7 +25,6 @@ def _config_deal():
 
 
 def _crear_o_actualizar_contacto(client, props):
-    """Crea o actualiza el Contact por email, sea de una cotización o de una cuenta."""
     existente = client.buscar_contacto_por_email(props["email"])
     if existente:
         client.actualizar_contacto(existente["id"], props)
@@ -48,19 +43,11 @@ def _crear_o_actualizar_contacto(client, props):
 
 
 def sincronizar_contacto(client, lead):
-    """Crea o actualiza el Contact de una cotización (incluye el perfil si hay cuenta)."""
-    # propiedades_contacto valida el email antes de llamar a HubSpot.
     return _crear_o_actualizar_contacto(client, mapper.propiedades_contacto(lead))
 
 
 def sincronizar_deal(client, lead, contact_id):
-    """Crea el Deal o actualiza su etapa si ya existe; luego lo asocia. Devuelve su ID.
-
-    Un lead vuelve a PENDIENTE cada vez que cambia de etapa en el CRM interno (ver
-    crm.services), así que esta función se ejecuta varias veces por lead a lo largo de la
-    venta. Nunca crea un segundo Deal: primero usa el `hubspot_id` que ya guardamos y, si no
-    hay, lo busca por `quinana_lead_id`.
-    """
+    """Nunca crea un segundo Deal: usa el hubspot_id guardado o busca por quinana_lead_id."""
     pipeline, etapa_inicial = _config_deal()
     etapa = mapper.etapa_para(lead, etapa_inicial)
 
@@ -89,11 +76,7 @@ def _guardar_estado(lead, estado, hubspot_id=None):
 
 
 def sincronizar_lead(client, lead_id):
-    """Sincroniza un lead PENDIENTE. Devuelve COMPLETADO, ERROR o None (ya tomado por otro proceso).
-
-    La fila queda bloqueada (SELECT ... FOR UPDATE SKIP LOCKED en PostgreSQL) mientras se
-    sincroniza, así dos ejecuciones simultáneas nunca procesan el mismo lead.
-    """
+    """SELECT … FOR UPDATE SKIP LOCKED: dos ejecuciones nunca procesan el mismo lead."""
     with transaction.atomic():
         lead = (
             LeadCotizacion.objects.select_for_update(skip_locked=True, of=("self",))
@@ -107,7 +90,7 @@ def sincronizar_lead(client, lead_id):
             contact_id = sincronizar_contacto(client, lead)
             deal_id = sincronizar_deal(client, lead, contact_id)
         except HubSpotError as exc:
-            # Sin email, nombre ni token en el log: solo ID local y tipo/código del error.
+            # Sin datos personales ni token en el log.
             logger.warning("HubSpot: lead %s falló (%s): %s", lead.pk, type(exc).__name__, exc)
             _guardar_estado(lead, Sync.ERROR)
             return Sync.ERROR
@@ -115,13 +98,18 @@ def sincronizar_lead(client, lead_id):
         return Sync.COMPLETADO
 
 
-def _ids_pendientes(modelo, tamano_lote):
-    """IDs en estado PENDIENTE por lotes (keyset por pk), sin cargar todo en memoria."""
+def leads_pendientes():
+    return LeadCotizacion.objects.filter(estado_sincronizacion=Sync.PENDIENTE).exclude(
+        email_cliente__iendswith=DOMINIO_DEMO
+    )
+
+
+def _ids_pendientes(pendientes, tamano_lote):
+    """Por lotes (keyset por pk), sin cargar todo en memoria."""
     ultimo = 0
     while True:
         lote = list(
-            modelo.objects.filter(estado_sincronizacion=Sync.PENDIENTE, pk__gt=ultimo)
-            .order_by("pk").values_list("pk", flat=True)[:tamano_lote]
+            pendientes.filter(pk__gt=ultimo).order_by("pk").values_list("pk", flat=True)[:tamano_lote]
         )
         if not lote:
             return
@@ -130,21 +118,17 @@ def _ids_pendientes(modelo, tamano_lote):
 
 
 def ids_pendientes(tamano_lote=100):
-    """IDs de cotizaciones pendientes de sincronizar."""
-    yield from _ids_pendientes(LeadCotizacion, tamano_lote)
+    yield from _ids_pendientes(leads_pendientes(), tamano_lote)
 
 
 def ids_contactos_pendientes(tamano_lote=100):
-    """IDs de filas de viajeros registrados pendientes de sincronizar."""
-    yield from _ids_pendientes(SincronizacionContacto, tamano_lote)
+    yield from _ids_pendientes(
+        SincronizacionContacto.objects.filter(estado_sincronizacion=Sync.PENDIENTE), tamano_lote
+    )
 
 
 def sincronizar_contacto_registrado(client, fila_id):
-    """Envía a HubSpot el Contact de un viajero registrado (con o sin cotizaciones).
-
-    Devuelve COMPLETADO, ERROR o None si otra ejecución ya tomó la fila. Guarda el ID del
-    **Contact** en `hubspot_id` (a diferencia del lead, que guarda el del Deal).
-    """
+    """Guarda el ID del Contact (el lead guarda el del Deal)."""
     with transaction.atomic():
         fila = (
             SincronizacionContacto.objects.select_for_update(skip_locked=True, of=("self",))
@@ -158,7 +142,7 @@ def sincronizar_contacto_registrado(client, fila_id):
             props = mapper.propiedades_contacto_registrado(fila.usuario)
             contact_id = _crear_o_actualizar_contacto(client, props)
         except HubSpotError as exc:
-            # Sin email ni nombre en el log: solo el ID local y el tipo/código del error.
+            # Sin datos personales en el log.
             logger.warning(
                 "HubSpot: contacto %s falló (%s): %s", fila.pk, type(exc).__name__, exc,
             )
@@ -176,7 +160,6 @@ def sincronizar_contacto_registrado(client, fila_id):
 
 
 def sincronizar_contactos_pendientes(client=None, tamano_lote=100):
-    """Procesa la cola de viajeros registrados, uno por uno y sin detenerse en los fallos."""
     client = client or HubSpotClient()
     resumen = {
         "pendientes": SincronizacionContacto.objects.filter(
@@ -187,7 +170,7 @@ def sincronizar_contactos_pendientes(client=None, tamano_lote=100):
     for fila_id in ids_contactos_pendientes(tamano_lote):
         try:
             resultado = sincronizar_contacto_registrado(client, fila_id)
-        except Exception:  # error inesperado (p. ej. BD): se registra y se sigue con el resto
+        except Exception:  # error inesperado: se registra y sigue con el resto
             logger.exception("HubSpot: error inesperado con el contacto %s", fila_id)
             resultado = Sync.ERROR
             SincronizacionContacto.objects.filter(
@@ -206,13 +189,13 @@ def sincronizar_contactos_pendientes(client=None, tamano_lote=100):
 def sincronizar_pendientes(client=None, tamano_lote=100):
     client = client or HubSpotClient()
     resumen = {
-        "pendientes": LeadCotizacion.objects.filter(estado_sincronizacion=Sync.PENDIENTE).count(),
+        "pendientes": leads_pendientes().count(),
         "procesados": 0, "completados": 0, "errores": 0, "omitidos": 0,
     }
     for lead_id in ids_pendientes(tamano_lote):
         try:
             resultado = sincronizar_lead(client, lead_id)
-        except Exception:  # error inesperado (p. ej. BD): se registra y se sigue con el resto
+        except Exception:  # error inesperado: se registra y sigue con el resto
             logger.exception("HubSpot: error inesperado con el lead %s", lead_id)
             resultado = Sync.ERROR
             LeadCotizacion.objects.filter(pk=lead_id, estado_sincronizacion=Sync.PENDIENTE).update(

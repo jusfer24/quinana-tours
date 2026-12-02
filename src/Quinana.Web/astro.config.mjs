@@ -5,14 +5,12 @@ import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import { loadEnv } from 'vite';
 
-// Las fotos del catálogo se suben en el CRM y Django las sirve. Astro las descarga al compilar
-// y las optimiza como las locales (<Image/>), así que hay que autorizar el dominio de la API.
+// Astro descarga y optimiza las fotos del CRM al compilar: hay que autorizar el dominio de la API.
 const env = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '');
 const catalogApi = new URL(env.CATALOG_API_URL || env.PUBLIC_API_URL || 'http://localhost:8000');
 
-// https://astro.build/config
 export default defineConfig({
-  // Dominio público: lo usan las etiquetas hreflang. Cambiarlo cuando haya dominio propio.
+  // Dominio público para hreflang: cambiarlo cuando haya dominio propio.
   site: 'https://quinana-tours.pages.dev',
 
   integrations: [react()],
@@ -25,14 +23,13 @@ export default defineConfig({
     ],
   },
 
-  // Sitio bilingüe: español en la raíz (/) e inglés en /en/.
   i18n: {
     locales: ['es', 'en'],
     defaultLocale: 'es',
     routing: { prefixDefaultLocale: false },
   },
 
-  // Fuentes descargadas al compilar y servidas desde el propio sitio (sin Google Fonts).
+  // Sin Google Fonts: se descargan al compilar.
   fonts: [
     {
       provider: fontProviders.fontsource(),
@@ -52,7 +49,6 @@ export default defineConfig({
       fallbacks: ['sans-serif'],
     },
     {
-      // Cursiva de la portada («a tu medida.»).
       provider: fontProviders.fontsource(),
       name: 'Instrument Serif',
       cssVariable: '--font-instrument-serif',

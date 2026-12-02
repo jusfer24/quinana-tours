@@ -1,7 +1,4 @@
 {% extends "crm/base_crm.html" %}
-{% comment %}
-  Agregar o editar una persona del equipo: sus datos, su usuario para entrar y su rol.
-{% endcomment %}
 
 {% block title %}{% if persona %}{{ persona.get_full_name|default:persona.username }}{% else %}Agregar persona{% endif %} · Equipo · CRM Quinana Tours{% endblock %}
 

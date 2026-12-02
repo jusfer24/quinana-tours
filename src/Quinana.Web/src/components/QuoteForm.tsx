@@ -1,10 +1,4 @@
-// Formulario "Solicitar cotización" (isla React, se hidrata al hacerse visible).
-// Valida en el navegador con Zod + React Hook Form y envía a la API de Django
-// (POST /api/cotizaciones/), que crea la cotización en el CRM.
-// Los textos llegan por props desde src/i18n/ui.ts para servir en español e inglés.
-// Los botones "Consultar" de cada tour ([data-cotizar-tour]) preseleccionan su tour aquí.
-// Con sesión, nombre y correo vienen de la cuenta, y se puede aplicar un regalo: la página lo
-// avisa con el evento «quinana:regalo» (o <html data-regalo-elegido> si el formulario aún no estaba).
+// El tour llega de [data-cotizar-tour]; el regalo, del evento «quinana:regalo».
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
@@ -27,17 +21,15 @@ interface Props {
 
 const MAX_TRAVELERS = 30;
 
-/** Número con su prefijo internacional: «+593 99 123 4567». Si ya empieza con «+», tal cual. */
 function telefonoCompleto(numero: string, pais: string): string {
 	const limpio = numero.trim();
 	if (!limpio) return "";
 	if (limpio.startsWith("+")) return limpio;
-	// Sin el 0 inicial de los números nacionales (099… en Ecuador → +593 99…).
 	return `+${codigoDe(pais)} ${limpio.replace(/^0+/, "")}`;
 }
 
 
-/** Fecha en formato AAAA-MM-DD (hora local), a `days` días de hoy. */
+// AAAA-MM-DD en hora local, a `days` días de hoy.
 function isoDate(days: number): string {
 	const date = new Date();
 	date.setDate(date.getDate() + days);
@@ -67,7 +59,6 @@ function buildSchema(errors: Texts["errors"]) {
 
 type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 
-// Nombre del campo en la API de Django → nombre en este formulario.
 const API_FIELDS: Record<string, keyof FormValues> = {
 	nombre: "name",
 	email: "email",
@@ -87,11 +78,10 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 	const [sent, setSent] = useState<{ name: string; email: string } | null>(null);
 	const [regalo, setRegalo] = useState<RegaloElegido | null>(null);
 	const [cuenta, setCuenta] = useState<string | null>(null);
-	// % de bienvenida si es su primera cotización (se aplica solo en el servidor).
+	// Se aplica en el servidor; aquí solo se muestra.
 	const [bienvenida, setBienvenida] = useState<number | null>(null);
 	const [bienvenidaAplicada, setBienvenidaAplicada] = useState<number | null>(null);
-	// País del WhatsApp: se adivina por el idioma del navegador (después de hidratar, para no
-	// desentonar con el HTML del servidor) y el viajero puede cambiarlo.
+	// Después de hidratar, para no desentonar con el HTML del servidor.
 	const [pais, setPais] = useState("US");
 	useEffect(() => setPais(paisDelNavegador()), []);
 	const successRef = useRef<HTMLHeadingElement>(null);
@@ -108,11 +98,8 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 		defaultValues: { name: "", email: "", phone: "", tour: "", travelers: 2, date: "", message: "", website: "" },
 	});
 
-	// "Consultar" en una tarjeta de tour: deja ese tour elegido en el formulario.
-	// El formulario se activa al llegar a él (client:visible), así que el clic suele ocurrir antes:
-	// la página guarda el tour en <html data-tour-elegido> y aquí se lee al activarse.
+	// client:visible: el clic suele llegar antes de activarse, así que el tour se guarda en <html data-tour-elegido>.
 	useEffect(() => {
-		// También desde otra página: /?tour=12#cotizar (p. ej. desde la página de todos los tours).
 		const pendiente = document.documentElement.dataset.tourElegido ?? new URLSearchParams(location.search).get("tour") ?? undefined;
 		if (pendiente) setValue("tour", pendiente, { shouldValidate: true });
 		function onClick(event: MouseEvent) {
@@ -123,7 +110,6 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 		return () => document.removeEventListener("click", onClick);
 	}, [setValue]);
 
-	// Con sesión: nombre y correo de la cuenta (si el viajero aún no escribió otros).
 	useEffect(() => {
 		cargarSesion().then(({ user, bienvenida }) => {
 			if (!user) return;
@@ -134,7 +120,6 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 		});
 	}, [getValues, setValue]);
 
-	// Regalo elegido en la página (o antes de que el formulario estuviera activo).
 	useEffect(() => {
 		const pendiente = document.documentElement.dataset.regaloElegido;
 		if (pendiente) setRegalo(JSON.parse(pendiente) as RegaloElegido);
@@ -157,20 +142,16 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 			await post("/api/cotizaciones/", {
 				nombre: values.name,
 				email: values.email,
-				// +código y número; si el viajero escribió su número con «+», se respeta tal cual.
 				telefono: telefonoCompleto(values.phone, pais),
 				tour: Number(values.tour),
 				pasajeros: values.travelers,
 				fecha: values.date,
 				mensaje: values.message,
 				website: values.website,
-				// De dónde llegó la visita (Instagram, un buscador, directo…). Django lo traduce
-				// a una etiqueta del CRM; ver src/lib/attribution.ts.
 				origen: trackOrigin(),
 				regalo: regalo?.id ?? null,
 			});
 			setSent({ name: values.name.split(" ")[0], email: values.email });
-			// La bienvenida ya se usó: se recarga la sesión (panel de regalos, «Para ti»…).
 			setBienvenidaAplicada(bienvenida);
 			setBienvenida(null);
 			recargarSesion().catch(() => {});
@@ -184,7 +165,6 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 				setError("root", { message: text.errors.regalo });
 				return;
 			}
-			// Errores por campo: se muestran con el texto del idioma de la página.
 			for (const field of known) {
 				const name = API_FIELDS[field];
 				setError(name, { message: text.errors[name as keyof Texts["errors"]] ?? text.errors.generic });

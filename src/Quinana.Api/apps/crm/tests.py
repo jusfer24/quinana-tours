@@ -1,8 +1,3 @@
-"""Pruebas del panel interno (CRM): acceso, navegación y gestión de cotizaciones.
-
-Ejecutar con:  python manage.py test crm
-"""
-
 import re
 from datetime import timedelta
 from decimal import Decimal
@@ -23,7 +18,6 @@ PASSWORD = "Quinana-2026!"
 
 
 def enlace_activo(response):
-    """Texto del enlace del menú marcado con aria-current="page" (sin el ícono)."""
     html = response.content.decode()
     enlace = re.search(r'aria-current="page">(.*?)</a>', html, re.S).group(1)
     return re.sub(r"<svg.*?</svg>|<[^>]+>", "", enlace, flags=re.S).split()[0]
@@ -58,7 +52,6 @@ class PanelAccessTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Solicitudes recibidas")
         self.assertContains(response, 'href="%s"' % reverse("tour_list"))
-        # La sección activa queda marcada para lectores de pantalla.
         self.assertEqual(enlace_activo(response), "Inicio")
 
     def test_catalogo_marca_su_seccion(self):
@@ -78,8 +71,6 @@ class PanelAccessTestCase(TestCase):
 
 
 class LeadTestCase(TestCase):
-    """Datos comunes: un tour, un admin (todos los permisos), un staff sin permisos y una cotización."""
-
     @classmethod
     def setUpTestData(cls):
         User = get_user_model()
@@ -238,8 +229,6 @@ class LeadDetailActionsTests(LeadTestCase):
 
 
 class SolicitudCotizacionApiTests(TestCase):
-    """POST /api/cotizaciones/: formulario "Solicitar cotización" del sitio público."""
-
     @classmethod
     def setUpTestData(cls):
         andes, _ = Destination.objects.get_or_create(name="Andes")
@@ -299,13 +288,10 @@ class SolicitudCotizacionApiTests(TestCase):
 
 
 class InicioMetricasTests(LeadTestCase):
-    """Indicadores del inicio (crm/metricas.py) con datos controlados."""
-
     def cerrar(self, nombre, resultado, hace_dias):
         lead = LeadCotizacion.objects.create(
             nombre_cliente=nombre, email_cliente=f"{nombre}@test.com", tour=self.tour,
             numero_pasajeros=2, fecha_estimada=timezone.localdate() + timedelta(days=40),
-            # Llegó antes del periodo: solo cuenta su cierre, no su tiempo de respuesta.
             created_at=timezone.now() - timedelta(days=hace_dias + 40),
         )
         services.cerrar(lead, resultado, "" if resultado == "GANADA" else "Precio", self.admin)
@@ -315,16 +301,15 @@ class InicioMetricasTests(LeadTestCase):
     def test_indicadores_del_periodo(self):
         self.cerrar("ganada", "GANADA", 3)
         self.cerrar("perdida", "PERDIDA", 4)
-        self.cerrar("antigua", "GANADA", 60)  # fuera del periodo de 30 días
-        # La cotización de setUp se responde 2 horas después de llegar.
+        self.cerrar("antigua", "GANADA", 60)
         ActividadLead.objects.create(
             lead=self.lead, autor=self.admin, tipo=ActividadLead.Tipo.NOTA, texto="Llamada",
             fecha=self.lead.created_at + timedelta(hours=2),
         )
         response = self.client.get(reverse("crm_inicio"), {"periodo": "30"})
         kpi = response.context["kpi"]
-        self.assertEqual(kpi["conversion"]["valor"], 50)  # 1 ganada de 2 cerradas en 30 días
-        self.assertEqual(kpi["ganado"]["valor"], "$1 000")  # 500 USD × 2 pax
+        self.assertEqual(kpi["conversion"]["valor"], 50)
+        self.assertEqual(kpi["ganado"]["valor"], "$1 000")
         self.assertEqual(kpi["respuesta"]["horas"], 2)
         self.assertTrue(kpi["respuesta"]["cumple"])
 
@@ -346,7 +331,6 @@ class InicioMetricasTests(LeadTestCase):
         self.assertNotRegex(response.content.decode(), r'(x|y|width|cx|cy)="\d+,\d')
 
     def test_calendario_marca_la_salida_y_los_dias_de_viaje(self):
-        # Tour de 2 días que sale el día 10 del mes siguiente.
         salida = (timezone.localdate().replace(day=1) + timedelta(days=40)).replace(day=10)
         LeadCotizacion.objects.filter(pk=self.lead.pk).update(fecha_estimada=salida)
         services.cerrar(self.lead, "GANADA", "", self.admin)
@@ -354,7 +338,7 @@ class InicioMetricasTests(LeadTestCase):
         dias = {d["fecha"]: d for semana in response.context["viajes"]["semanas"] for d in semana}
         self.assertEqual(dias[salida]["salidas"], 1)
         self.assertEqual(dias[salida]["chips"][0]["texto"], "Emily · 2 pax")
-        self.assertEqual(dias[salida + timedelta(days=1)]["en_ruta"], 1)  # segundo día del tour
+        self.assertEqual(dias[salida + timedelta(days=1)]["en_ruta"], 1)
         self.assertEqual(dias[salida + timedelta(days=2)]["en_ruta"], 0)
 
     def test_mes_invalido_muestra_el_mes_actual(self):
@@ -363,8 +347,6 @@ class InicioMetricasTests(LeadTestCase):
 
 
 class FichaFlotanteDeCotizacionTests(TestCase):
-    """La ficha de la cotización también se abre en la ventana flotante de la lista."""
-
     @classmethod
     def setUpTestData(cls):
         cls.admin = get_user_model().objects.create_superuser("jefa", "jefa@quinana.test", "Quinana-2026!")

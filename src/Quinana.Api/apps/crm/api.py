@@ -1,18 +1,3 @@
-"""API pública para solicitar una cotización desde el sitio Astro (formulario "Solicitar cotización").
-
-No pide sesión: cualquier visitante puede enviarla. Con sesión, la cotización queda ligada a
-la cuenta del viajero y puede aplicar uno de sus regalos vigentes ("regalo": id de la entrega);
-si es su primera cotización, además lleva el descuento de bienvenida (DESCUENTO_BIENVENIDA).
-Se protege con:
-- CSRF: el sitio pide el token en /api/auth/csrf/ y lo manda en X-CSRFToken (igual que el login).
-- Límite de envíos por IP (DEFAULT_THROTTLE_RATES["cotizaciones"] en settings).
-- Campo trampa "website": invisible para personas; si llega con algo, es un bot y se
-  responde 201 sin guardar nada (así el bot no aprende a esquivarlo).
-
-Cada solicitud crea la cotización (estado "Nueva"), su contacto principal y la primera
-entrada del historial, y aparece en el CRM con el aviso de "nuevas".
-"""
-
 from django.db import transaction
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -38,12 +23,10 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
     pasajeros = serializers.IntegerField(min_value=1, max_value=MAX_PASAJEROS)
     fecha = serializers.DateField()
     mensaje = serializers.CharField(max_length=2000, required=False, allow_blank=True)
-    website = serializers.CharField(required=False, allow_blank=True)  # campo trampa
-    # De dónde llegó la visita: el sitio manda el utm_source (o el dominio que la refirió) y
-    # aquí se traduce a una etiqueta del CRM. Nunca se guarda tal cual lo que venga del
-    # navegador: ver crm/origenes.py.
+    website = serializers.CharField(required=False, allow_blank=True)  # campo trampa: si llega con algo, es un bot
+    # Nunca se guarda tal cual: se traduce con crm/origenes.py.
     origen = serializers.CharField(max_length=100, required=False, allow_blank=True)
-    # Regalo del viajero con sesión (id de su RegaloEntregado). Solo uno suyo y vigente.
+    # Solo un regalo propio y vigente.
     regalo = serializers.IntegerField(required=False, allow_null=True)
 
     def __init__(self, *args, **kwargs):
@@ -94,8 +77,7 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
     def create(self, data):
         usuario = self.context.get("usuario")
         usuario = usuario if getattr(usuario, "is_authenticated", False) else None
-        # Primera cotización de un viajero con cuenta: lleva el descuento de bienvenida (se mira
-        # antes de crearla, porque después ya tendría una).
+        # Se mira antes de crearla: después ya tendría una.
         bienvenida = bienvenida_pendiente(usuario) if usuario else None
         lead = LeadCotizacion.objects.create(
             nombre_cliente=data["nombre"],
@@ -109,7 +91,6 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
             regalo=data["regalo"].regalo if data.get("regalo") else None,
             descuento_bienvenida=bienvenida,
         )
-        # El regalo aplicado queda usado en esta cotización: sale de sus notificaciones.
         if entrega := data.get("regalo"):
             ahora = timezone.now()
             entrega.usado = ahora
@@ -136,7 +117,7 @@ class SolicitudCotizacionView(APIView):
 
     def post(self, request):
         if request.data.get("website"):
-            return Response(status=status.HTTP_201_CREATED)  # bot: se ignora en silencio
+            return Response(status=status.HTTP_201_CREATED)  # bot: 201 sin guardar, para que no aprenda a esquivarlo
         serializer = SolicitudCotizacionSerializer(data=request.data, context={"usuario": request.user})
         serializer.is_valid(raise_exception=True)
         serializer.save()

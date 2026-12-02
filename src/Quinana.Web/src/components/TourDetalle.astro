@@ -1,13 +1,5 @@
 ---
-// Ventana con la información completa de un tour: se abre al tocar su tarjeta ([data-abrir-tour]).
-// Diseño: foto grande con el título encima y las miniaturas apiladas a la derecha (tocar una la
-// pasa a la foto grande; tocar la grande la amplía a pantalla completa), datos en recuadros con
-// ícono, itinerario como línea de tiempo, incluye / no incluye en tarjetas, información adicional
-// en tarjetas por tema y un pie con el precio y el botón para cotizar.
-// Los datos van en un JSON y la ventana se arma al abrirla, siempre con textContent (el texto del
-// CRM nunca se interpreta como HTML). Las fotos se optimizan a WebP con getImage al compilar.
-// El botón de cotizar es un [data-cotizar-tour]: QuoteForm preselecciona el tour. El corazón
-// guarda el tour en favoritos (ParaTi.astro).
+// Todo con textContent: el texto del CRM nunca se interpreta como HTML.
 import { getImage } from "astro:assets";
 import CorazonFavorito from "./CorazonFavorito.astro";
 import { t, type Lang } from "../i18n/ui";
@@ -19,7 +11,6 @@ interface Props {
 	tours: Tour[];
 	destinos: Destino[];
 	categorias: Categoria[];
-	/** Página con el formulario de cotización; sin ella, el formulario está en la misma página. */
 	cotizarEn?: string;
 }
 
@@ -27,7 +18,6 @@ const { lang, tours, destinos, categorias, cotizarEn } = Astro.props;
 const text = t(lang).tours;
 const m = text.modal;
 
-// Fotos de cada tour: su portada (o la del destino) y su galería.
 const fotosDe = (tour: Tour) => {
 	const destino = destinos.find((d) => d.name === tour.destination);
 	const portada = tour.foto ?? destino?.foto;
@@ -238,7 +228,6 @@ const etiquetas = {
 		itinerario: Dia[]; incluye: string[]; noIncluye: string[]; info: string; fotos: Foto[];
 	};
 
-	// Íconos de línea (24×24) para los recuadros y las tarjetas de información.
 	const ICONOS: Record<string, string[]> = {
 		reloj: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2"],
 		pin: ["M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z", "M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"],
@@ -268,7 +257,6 @@ const etiquetas = {
 		}
 		return svg;
 	}
-	// Ícono de cada tarjeta de información según su título.
 	function iconoDeTema(titulo: string) {
 		const t = titulo.toLowerCase();
 		if (/importante|aviso|condici/.test(t)) return "alerta";
@@ -296,7 +284,6 @@ const etiquetas = {
 		const mostrar = (sel: string, visible: boolean) => ($(sel).hidden = !visible);
 		const contador = (n: number, total: number) => etiquetas.photo.replace("{n}", String(n)).replace("{total}", String(total));
 
-		// Párrafos y listas («- elemento») como checklist.
 		function bloques(texto: string) {
 			const piezas: HTMLElement[] = [];
 			let lista: HTMLElement | null = null;
@@ -313,7 +300,6 @@ const etiquetas = {
 			}
 			return piezas;
 		}
-		// Información adicional: una tarjeta por «## Tema», con su ícono.
 		function tarjetasDeInfo(texto: string) {
 			const temas: { titulo: string; lineas: string[] }[] = [];
 			for (const linea of texto.split("\n")) {
@@ -334,7 +320,6 @@ const etiquetas = {
 			});
 		}
 
-		// ---------- Galería ----------
 		let fotos: Foto[] = [];
 		let actual = 0;
 		const img = $<HTMLImageElement>("[data-foto]");
@@ -350,7 +335,6 @@ const etiquetas = {
 			if (!$("[data-visor]").hidden) verVisor();
 		}
 
-		// ---------- Visor a pantalla completa ----------
 		const visor = $("[data-visor]");
 		const visorFoto = $<HTMLImageElement>("[data-visor-foto]");
 		function verVisor() {
@@ -407,7 +391,6 @@ const etiquetas = {
 			mostrar("[data-subtitulo]", Boolean(tour.subtitulo));
 			$("[data-destino-foto]").textContent = tour.destino;
 
-			// Recuadros de datos
 			const datos: [string, string, string][] = [
 				["reloj", nombresDatos.duracion, tour.dias],
 				["pin", nombresDatos.region, tour.destino],
@@ -443,7 +426,6 @@ const etiquetas = {
 			$("[data-horario]").textContent = tour.horario;
 			mostrar("[data-horario-bloque]", Boolean(tour.horario));
 
-			// Itinerario: línea de tiempo con un desplegable por día (el primero abierto).
 			$("[data-itinerario]").replaceChildren(
 				...tour.itinerario.map((dia, i) => {
 					const li = crear("li", "relative pl-12");
@@ -499,7 +481,6 @@ const etiquetas = {
 			document.documentElement.classList.remove("con-ventana");
 			ultimoDisparador?.focus({ preventScroll: true });
 		});
-		// Esc: primero cierra la foto ampliada; después, la ventana.
 		dialogo.addEventListener("cancel", (e) => {
 			if (!visor.hidden) {
 				e.preventDefault();
@@ -529,7 +510,6 @@ const etiquetas = {
 </script>
 
 <style>
-	/* Entrada de la ventana y del fondo. */
 	.tour-detalle[open] {
 		animation: tour-detalle-entra 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
@@ -568,14 +548,12 @@ const etiquetas = {
 	.tour-detalle-visor:not([hidden]) {
 		animation: tour-detalle-fondo 0.25s ease;
 	}
-	/* Descripción corta (3 líneas) con «Leer más». */
 	:global(.tour-detalle-desc--corta) {
 		display: -webkit-box;
 		-webkit-line-clamp: 3;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
-	/* Línea de tiempo del itinerario. */
 	.tour-detalle-linea::before {
 		content: "";
 		position: absolute;
@@ -620,7 +598,6 @@ const etiquetas = {
 	:global(.tour-detalle-punto) {
 		transition: background-color 0.3s;
 	}
-	/* Con la ventana abierta, la página de fondo no se desplaza. */
 	:global(html.con-ventana) {
 		overflow: hidden;
 	}

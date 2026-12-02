@@ -1,9 +1,3 @@
-"""Información adicional del tour: se edita en el CRM y la API la entrega al sitio.
-
-Cubre: borradores (sin precio y ocultos), oferta (precio anterior), itinerario por días,
-incluye / no incluye (una línea por elemento) y galería de fotos.
-"""
-
 import shutil
 import tempfile
 from decimal import Decimal
@@ -25,7 +19,6 @@ def tearDownModule():
 
 
 def formsets(dias=(), fotos=()):
-    """Datos de los formsets del formulario: itinerario («dias») y galería («galeria»)."""
     datos = {
         "dias-TOTAL_FORMS": str(len(dias)), "dias-INITIAL_FORMS": "0",
         "galeria-TOTAL_FORMS": str(len(fotos)), "galeria-INITIAL_FORMS": "0",
@@ -111,7 +104,6 @@ class DetalleEnElCrmTestCase(TestCase):
         self.assertEqual(tour["notas_precio"], "$355 en compartido / $575 en privado")
         self.assertEqual([d["dia"] for d in tour["itinerario"]], [1, 2])
         self.assertEqual(tour["itinerario"][1]["titulo"], "Cumbre")
-        # Viñetas, espacios y líneas vacías se limpian; se conserva el orden.
         self.assertEqual(tour["incluye"], ["Transporte privado", "Guía de alta montaña"])
         self.assertEqual(tour["no_incluye"], ["Seguro de viaje"])
         self.assertEqual(tour["galeria"][0]["foto_alt"], "Cordada en el glaciar")

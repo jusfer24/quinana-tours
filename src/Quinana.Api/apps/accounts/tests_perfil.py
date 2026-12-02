@@ -1,8 +1,3 @@
-"""Pruebas del perfil de preferencias del viajero (registro, consulta y edición).
-
-Ejecutar con:  python manage.py test accounts
-"""
-
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -160,8 +155,6 @@ class RecomendacionesTests(Base):
         self.assertEqual(len(recomendados), 2)
 
     def test_prioriza_el_destino_preferido_cuando_hay_coincidencias(self):
-        # Primero los del destino preferido; después, para completar, los de otros destinos
-        # con los mismos intereses (así se llega a las 3 recomendaciones del sitio).
         otro = self.crear_tour("Aventura en Andes", self.otro_destino, ["aventura"])
         esperado = self.crear_tour("Aventura en Galápagos", self.destino, ["aventura"])
         usuario = get_user_model().objects.create_user(username="c@c.com", password=PASSWORD)

@@ -1,19 +1,16 @@
-/* Estilos del panel interno (CRM).
-   Paleta "Selva y tierra" del sitio público: verde bosque, terracota y crema.
-   Fondo claro con tarjetas blancas, barra lateral verde y títulos con serif.
-   Para cambiar los colores basta con editar :root. */
+/* Para cambiar los colores basta con editar :root. */
 
 :root {
-  --color-page: #f4f1e9; /* fondo crema del panel */
-  --color-sidebar: #15402f; /* barra lateral: verde bosque */
+  --color-page: #f4f1e9;
+  --color-sidebar: #15402f;
   --color-sidebar-deep: #0c2a1f;
-  --color-heading: #1b3a2a; /* títulos */
+  --color-heading: #1b3a2a;
   --color-surface: #ffffff;
-  --color-surface-soft: #faf8f3; /* fondos suaves dentro de tarjetas */
+  --color-surface-soft: #faf8f3;
   --color-primary: #1f3d2b;
   --color-primary-hover: #2e5a3f;
   --color-on-primary: #ffffff;
-  --color-accent: #c2562e; /* terracota: llamados a la acción y avisos */
+  --color-accent: #c2562e;
   --color-accent-hover: #a4461f;
   --color-accent-soft: #f7e6dc;
   --color-text: #1b2420;
@@ -24,7 +21,7 @@
   --color-error: #b42318;
   --color-error-soft: #fdecea;
   --color-success-soft: #e7f3ec;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; /* única fuente del panel */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --shadow-card: 0 1px 2px rgba(27, 36, 32, 0.04), 0 12px 32px rgba(27, 58, 42, 0.07);
   --radius: 0.6rem;
 }
@@ -69,7 +66,6 @@ h1 {
   color: var(--color-text-soft);
 }
 
-/* ---------- Barra superior (páginas sin menú, p. ej. 403) ---------- */
 .topbar {
   display: flex;
   flex-wrap: wrap;
@@ -106,7 +102,6 @@ h1 {
   margin: 0;
 }
 
-/* ---------- Contenido ---------- */
 .container {
   max-width: 1180px;
   margin: 0 auto;
@@ -143,7 +138,6 @@ h1 {
   margin: 0;
 }
 
-/* ---------- Mensajes ---------- */
 .messages {
   margin: 0 0 1rem;
   padding: 0;
@@ -181,7 +175,6 @@ h1 {
   border-color: #f5c2bd;
 }
 
-/* ---------- Avisos flotantes (mensajes de éxito) ---------- */
 .toasts {
   position: fixed;
   right: 1.5rem;
@@ -271,7 +264,6 @@ h1 {
   outline-offset: 1px;
 }
 
-/* Barra que se vacía mientras el aviso sigue abierto; se detiene con el puntero encima. */
 .toast-bar {
   position: absolute;
   left: 0;
@@ -346,7 +338,6 @@ h1 {
   }
 }
 
-/* ---------- Tabla del catálogo ---------- */
 .table-wrapper {
   overflow-x: auto;
   background: var(--color-surface);
@@ -414,7 +405,6 @@ h1 {
   color: var(--color-error);
 }
 
-/* ---------- Formularios ---------- */
 .form {
   display: flex;
   flex-direction: column;
@@ -486,7 +476,6 @@ textarea.form-input {
   justify-content: center;
 }
 
-/* ---------- Botones ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -551,7 +540,6 @@ textarea.form-input {
   border-color: #912018;
 }
 
-/* Botón discreto (barra superior de las páginas sin menú). */
 .btn-ghost {
   padding: 0.5rem 0.9rem;
   color: var(--color-heading);
@@ -563,8 +551,6 @@ textarea.form-input {
   border-color: var(--color-primary);
 }
 
-/* ---------- Panel (CRM): barra lateral + barra superior + contenido ---------- */
-/* Móvil: la barra lateral es una franja verde arriba con el menú desplazable. */
 .crm-sidebar {
   position: sticky;
   top: 0;
@@ -592,7 +578,6 @@ textarea.form-input {
   border-radius: 0.5rem;
 }
 
-/* Inicial que reemplaza al nombre cuando la barra lateral está contraída. */
 .crm-logo-short {
   display: none;
   width: 2.5rem;
@@ -696,7 +681,6 @@ a.crm-nav-link:hover {
   padding: 1rem 1rem 2.5rem;
 }
 
-/* Barra superior: buscador a la izquierda, fecha y usuario a la derecha. */
 .crm-topbar {
   display: flex;
   flex-wrap: wrap;
@@ -812,7 +796,6 @@ a.crm-nav-link:hover {
   outline-offset: 2px;
 }
 
-/* ---------- Encabezado de página y banner del inicio ---------- */
 .page-head {
   display: flex;
   flex-wrap: wrap;
@@ -855,7 +838,6 @@ a.crm-nav-link:hover {
   margin: 0 0 0 0.45rem;
 }
 
-/* ---------- Utilidades del CRM ---------- */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -932,7 +914,6 @@ a.crm-nav-link:hover {
   text-decoration: underline;
 }
 
-/* Etiqueta de estado del embudo, del resultado y de los pagos. */
 .estado {
   display: inline-block;
   padding: 0.2rem 0.6rem;
@@ -956,7 +937,6 @@ a.crm-nav-link:hover {
 .estado--cancelada,
 .estado--pago-reembolsada { color: #4b5550; background: #e9ecea; }
 
-/* ---------- Cotizaciones: cabecera, filtros, paginación ---------- */
 .header-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1043,7 +1023,6 @@ a.crm-nav-link:hover {
   font-size: 0.9rem;
 }
 
-/* ---------- Embudo (kanban): una columna por etapa, desplazable en horizontal ---------- */
 .kanban {
   display: grid;
   grid-auto-columns: minmax(170px, 1fr);
@@ -1164,7 +1143,6 @@ a.crm-nav-link:hover {
   color: var(--color-text-soft);
 }
 
-/* ---------- Ficha de la cotización ---------- */
 .detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* sin esto, una tabla ancha desborda la ficha en móvil */
@@ -1324,7 +1302,6 @@ a.crm-nav-link:hover {
   min-height: 4rem;
 }
 
-/* Etapas del embudo numeradas; la actual resaltada. */
 .steps {
   display: flex;
   flex-direction: column;
@@ -1366,7 +1343,6 @@ a.crm-nav-link:hover {
   background: var(--color-primary);
 }
 
-/* ---------- Barra lateral: cabecera, menú móvil y botón de contraer ---------- */
 .crm-sidebar-head {
   display: flex;
   align-items: center;
@@ -1393,7 +1369,6 @@ a.crm-nav-link:hover {
   outline-offset: 2px;
 }
 
-/* Móvil: el menú se despliega debajo de la franja verde al tocar el botón. */
 .crm-nav {
   display: none;
   padding-bottom: 0.5rem;
@@ -1416,7 +1391,6 @@ a.crm-nav-link:hover {
   display: none;
 }
 
-/* ---------- Inicio: indicadores ---------- */
 .kpis {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1494,7 +1468,6 @@ a.crm-nav-link:hover {
   stroke-width: 2;
 }
 
-/* Medidor de la primera respuesta: la meta (24 h) es la marca del centro. */
 .meter {
   position: relative;
   display: block;
@@ -1532,7 +1505,6 @@ a.crm-nav-link:hover {
 .status--ok { color: #1b7a4a; }
 .status--alerta { color: #a4461f; }
 
-/* ---------- Inicio: rejilla de tarjetas ---------- */
 .dash-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1600,7 +1572,6 @@ a.crm-nav-link:hover {
 .legend-key--dato { background: #1b8552; }
 .legend-key--contexto { background: #d9d3c6; }
 
-/* ---------- Gráfica de columnas (SVG) ---------- */
 .chart {
   display: block;
   width: 100%;
@@ -1608,7 +1579,6 @@ a.crm-nav-link:hover {
   overflow: visible;
 }
 
-/* En pantallas angostas la gráfica conserva un ancho legible y se desplaza de lado. */
 .chart-scroll {
   overflow-x: auto;
 }
@@ -1694,7 +1664,6 @@ tr.is-me td {
   background: var(--color-surface-soft);
 }
 
-/* ---------- Barras horizontales (HTML) ---------- */
 .hbars {
   display: flex;
   flex-direction: column;
@@ -1756,7 +1725,6 @@ a.hbar-row:hover,
   color: var(--color-text);
 }
 
-/* ---------- Requieren atención ---------- */
 .alerts {
   margin: 0;
   padding: 0;
@@ -1799,7 +1767,6 @@ a.hbar-row:hover,
   color: var(--color-text);
 }
 
-/* ---------- Calendario de viajes confirmados ---------- */
 .cal-nav {
   display: flex;
   align-items: center;
@@ -1867,7 +1834,6 @@ a.hbar-row:hover,
   color: var(--color-text-soft);
 }
 
-/* Días en que algún grupo está de viaje (de la salida al último día del tour). */
 .cal-cell--ruta {
   background: #dcebe1;
 }
@@ -1889,7 +1855,6 @@ a.hbar-row:hover,
   box-shadow: inset 0 0 0 2px var(--color-focus-ring);
 }
 
-/* Salidas dentro de la celda (escritorio) o, en pantallas angostas, solo un punto. */
 .cal-dot {
   position: absolute;
   right: 0.35rem;
@@ -1919,7 +1884,6 @@ a.hbar-row:hover,
   box-shadow: inset 0 0 0 2px var(--color-heading);
 }
 
-/* ---------- Tooltip de las gráficas ---------- */
 .chart-tooltip {
   position: fixed;
   z-index: 50;
@@ -1943,7 +1907,6 @@ a.hbar-row:hover,
   color: rgba(255, 255, 255, 0.7);
 }
 
-/* ---------- Tableta (≥ 640px) ---------- */
 @media (min-width: 640px) {
   .topbar,
   .container {
@@ -2022,7 +1985,6 @@ a.hbar-row:hover,
   }
 }
 
-/* ---------- Escritorio (≥ 960px): barra lateral fija a la izquierda ---------- */
 @media (min-width: 960px) {
   .crm-shell {
     display: grid;
@@ -2062,7 +2024,6 @@ a.hbar-row:hover,
     color: rgba(255, 255, 255, 0.4);
   }
 
-  /* Tarjeta al pie de la barra lateral. */
   .crm-sidebar-card {
     display: block;
     margin-top: auto;
@@ -2121,7 +2082,6 @@ a.hbar-row:hover,
     padding-bottom: 0;
   }
 
-  /* Solo ícono: el texto queda para lectores de pantalla y como tooltip (title). */
   .crm-collapse-btn {
     display: grid;
     place-items: center;
@@ -2142,7 +2102,6 @@ a.hbar-row:hover,
     background: rgba(255, 255, 255, 0.07);
   }
 
-  /* Barra contraída: solo íconos; el nombre de cada sección aparece al pasar el mouse (title). */
   .crm-contraido .crm-shell {
     grid-template-columns: 76px minmax(0, 1fr);
   }
@@ -2202,7 +2161,6 @@ a.hbar-row:hover,
   }
 }
 
-/* ---------- Pantallas grandes (≥ 1180px): ficha con columna de acciones ---------- */
 @media (min-width: 1180px) {
   .kpis {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2228,7 +2186,6 @@ a.hbar-row:hover,
   }
 }
 
-/* ---------- Catálogo: tarjetas como las del sitio público y formularios con foto ---------- */
 .muted--tight {
   margin-top: 0.25rem;
   margin-bottom: 0;
@@ -2284,7 +2241,6 @@ a.hbar-row:hover,
   background: rgba(255, 255, 255, 0.92);
 }
 
-/* Categorías del tour, sobre la foto (arriba a la izquierda). */
 .catalog-card-cats {
   position: absolute;
   top: 0.5rem;
@@ -2310,7 +2266,6 @@ a.hbar-row:hover,
   background: rgba(21, 64, 47, 0.88);
 }
 
-/* Ícono de la categoría: en la lista del CRM, en un círculo suave. */
 .cat-name {
   display: inline-flex;
   align-items: center;
@@ -2328,7 +2283,6 @@ a.hbar-row:hover,
   background: var(--color-success-soft);
 }
 
-/* Selector de ícono: cuadrícula de botones; el elegido queda en verde. */
 .icon-picker {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
@@ -2398,7 +2352,6 @@ a.hbar-row:hover,
   outline-offset: 2px;
 }
 
-/* Casillas «Tipo de viaje» del formulario del tour, como botones que se marcan. */
 .field--categorias > div {
   display: flex;
   flex-wrap: wrap;
@@ -2511,8 +2464,6 @@ a.hbar-row:hover,
   color: var(--color-heading);
 }
 
-/* Formularios del catálogo a todo el ancho: en pantallas anchas, contenido a la izquierda y
-   foto a la derecha; en las demás, una sola columna. */
 .form-layout {
   display: grid;
   gap: 0 2.5rem;
@@ -2523,7 +2474,6 @@ a.hbar-row:hover,
   min-width: 0;
 }
 
-/* Destino, duración y precio del tour en una sola fila mientras quepan. */
 .form--trio {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -2587,7 +2537,6 @@ a.hbar-row:hover,
   gap: 0.6rem;
 }
 
-/* Zona para elegir o soltar la foto: ocupa todo el ancho; el input nativo queda oculto. */
 .photo-drop {
   position: relative;
   display: grid;
@@ -2652,7 +2601,6 @@ a.hbar-row:hover,
   color: var(--color-text);
 }
 
-/* Confirmación antes de guardar cambios del catálogo. */
 .confirm-dialog {
   width: min(92vw, 440px);
   padding: 1.5rem;
@@ -2765,7 +2713,6 @@ a.hbar-row:hover,
   }
 }
 
-/* ---------- Información adicional del tour: itinerario, galería y casillas ---------- */
 .form--duo {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -2860,13 +2807,11 @@ a.hbar-row:hover,
   background: #fbe8d3;
 }
 
-/* Galería del tour: sección a todo el ancho bajo el formulario, fotos en cuadrícula. */
 .form-galeria .formset-lista--fotos {
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   align-items: start;
 }
 
-/* ---------- Galería del tour: tarjetas de foto ---------- */
 .form-galeria .formset-lista--fotos {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 1rem;
@@ -2908,7 +2853,6 @@ a.hbar-row:hover,
   object-fit: cover;
 }
 
-/* «Cambiar foto»: aparece sobre la foto al pasar el cursor; en una tarjeta nueva, es la zona punteada. */
 .foto-elegir {
   position: absolute;
   inset: 0;
@@ -3049,7 +2993,6 @@ a.hbar-row:hover,
   margin: 0.5rem 0.8rem 0;
 }
 
-/* «Quitar» de los días del itinerario: botón con borde, rojo al pasar el cursor. */
 .formset-quitar {
   padding: 0.35rem 0.8rem;
   font-size: 0.8rem;
@@ -3070,7 +3013,6 @@ a.hbar-row:hover,
   background: #b42318;
 }
 
-/* Descripción de la foto: varias líneas, crece con el texto. */
 .foto-descripcion textarea.form-input {
   min-height: 4.6rem;
   line-height: 1.45;
@@ -3085,7 +3027,6 @@ a.hbar-row:hover,
   text-align: right;
 }
 
-/* Filtros de la lista de tours: búsqueda a lo ancho y el resto en una fila. */
 @media (min-width: 900px) {
   .filters--tours {
     grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
@@ -3096,9 +3037,6 @@ a.hbar-row:hover,
   }
 }
 
-/* Los filtros envían solos al cambiar (ver tour_list.html); el botón queda para teclado. */
-
-/* Detalle de cotización: cuenta del viajero y regalo aplicado. */
 .lead-regalo {
   margin: 1rem 0 0;
   padding: .75rem 1rem;
@@ -3108,16 +3046,12 @@ a.hbar-row:hover,
   font-size: .92rem;
 }
 
-/* ======================================================================
-   Clientes y Regalos (crm/cliente_*.html, crm/regalo_*.html)
-   ====================================================================== */
 @media (min-width: 1100px) {
   .filters--clientes {
     grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)) auto;
   }
 }
 
-/* Etiquetas pequeñas: intereses y destino preferido del cliente. */
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -3154,7 +3088,6 @@ a.hbar-row:hover,
   background: var(--color-success-soft);
 }
 
-/* Lista de clientes: casillas y barra de selección para enviar un regalo. */
 .table--clientes td,
 .table--regalos td {
   vertical-align: top;
@@ -3206,7 +3139,6 @@ a.hbar-row:hover,
   vertical-align: -3px;
 }
 
-/* Ficha del cliente */
 .section-title .icon,
 .section-title .badge {
   vertical-align: middle;
@@ -3263,7 +3195,6 @@ a.hbar-row:hover,
   font-size: 0.78rem;
 }
 
-/* Lista de regalos */
 .regalo-pct {
   font-size: 1.05rem;
   color: var(--color-accent);
@@ -3275,7 +3206,6 @@ a.hbar-row:hover,
   grid-template-columns: 1fr;
 }
 
-/* Nuevo regalo: a quién y vista previa */
 .para-opciones {
   display: grid;
   gap: 0.6rem;
@@ -3436,17 +3366,14 @@ a.hbar-row:hover,
   color: var(--color-accent);
 }
 
-/* Detalle del regalo: aire entre el mensaje y sus datos. */
 .quote + .facts {
   margin-top: 1rem;
 }
 
-/* Barra de selección de clientes: el texto alineado con la casilla y el botón. */
 .seleccion-barra .muted {
   margin: 0;
 }
 
-/* Menú lateral compacto: con el grupo «Clientes» cabe sin barra de desplazamiento. */
 @media (min-width: 960px) {
   .crm-sidebar {
     gap: 1.1rem;
@@ -3462,7 +3389,6 @@ a.hbar-row:hover,
     margin-top: -0.5rem;
   }
 }
-/* Pantallas bajas: la tarjeta del pie se reduce a su enlace. */
 @media (min-width: 960px) and (max-height: 860px) {
   .crm-sidebar-card {
     padding: 0.75rem 1rem;
@@ -3476,7 +3402,6 @@ a.hbar-row:hover,
   }
 }
 
-/* Descuento de bienvenida (primera cotización de un viajero con cuenta). */
 .badge--bienvenida {
   color: var(--color-accent-hover);
   background: var(--color-accent-soft);
@@ -3493,7 +3418,6 @@ a.hbar-row:hover,
   border-radius: 0.8rem;
 }
 
-/* Estado de un regalo y sus acciones */
 .badge--usado {
   color: #5a3d8a;
   background: #efe9f8;
@@ -3532,9 +3456,6 @@ button.link.link--sm {
 }
 
 
-/* ======================================================================
-   Equipo (crm/equipo_*.html)
-   ====================================================================== */
 .persona {
   display: flex;
   align-items: center;
@@ -3662,7 +3583,6 @@ button.link.link--sm {
   margin-left: auto;
 }
 
-/* ---------- Filas que abren su ficha en la ventana flotante ---------- */
 .fila-ficha {
   cursor: pointer;
 }
@@ -3671,7 +3591,6 @@ button.link.link--sm {
   outline-offset: -2px;
 }
 
-/* Ventana flotante: panel a la derecha con la ficha completa. */
 .ficha-flotante {
   inset: 0 0 0 auto;
   width: min(72rem, 96vw);
@@ -3756,7 +3675,6 @@ button.link.link--sm {
   gap: 0.4rem;
 }
 
-/* Lista de beneficios: la bienvenida (automática) como primera fila. */
 .fila-bienvenida td {
   background: var(--color-accent-soft);
 }

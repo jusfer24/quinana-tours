@@ -1,5 +1,3 @@
-"""Carga del catálogo real de Quinana (cargar_catalogo y tours/datos/tours_quinana.json)."""
-
 import io
 import json
 import pathlib
@@ -29,8 +27,6 @@ def cargar(*args):
 
 
 class DatosDeQuinanaTestCase(TestCase):
-    """El archivo de datos generado de los Word, con las correcciones acordadas."""
-
     @classmethod
     def setUpTestData(cls):
         cls.datos = {t["title"]: t for t in json.loads(DATOS.read_text(encoding="utf-8"))}
@@ -48,9 +44,7 @@ class DatosDeQuinanaTestCase(TestCase):
         otavalo = self.datos["Tour Otavalo, Cuicocha – Quitsato"]
         self.assertFalse(any("Pailón" in i for i in otavalo["incluye"]))
         self.assertIn("Propinas", self.datos["Tour Cotopaxi y Quilotoa"]["no_incluye"])
-        # Papallacta estaba duplicado: una sola vez.
         self.assertEqual(sum(t.startswith("Papallacta") for t in self.datos), 1)
-        # «Turismo Paradise» sale del itinerario y queda en la información adicional.
         classic = self.datos["Galápagos Classic"]
         self.assertFalse(any("Turismo Paradise" in d["descripcion"] for d in classic["itinerario"]))
         self.assertIn("Turismo Paradise", classic["informacion_adicional"])
@@ -65,7 +59,7 @@ class CargarCatalogoTestCase(TestCase):
         self.assertIn("43 tours creados", cargar())
         self.assertEqual(Tour.objects.count(), 43)
         self.assertEqual(Tour.objects.filter(publicado=True).count(), 40)
-        self.assertIn("0 tours creados", cargar())  # se puede repetir
+        self.assertIn("0 tours creados", cargar())
         self.assertEqual(Tour.objects.count(), 43)
 
     def test_tour_con_oferta_itinerario_e_incluye(self):
@@ -99,7 +93,6 @@ class CargarCatalogoTestCase(TestCase):
 
         self.assertFalse(Tour.objects.filter(pk=ejemplo.pk).exists())
         self.assertFalse(LeadCotizacion.objects.filter(email_cliente__endswith="@demo.quinana.test").exists())
-        # Tiene una cotización real: no se borra, queda como borrador.
         con_cliente.refresh_from_db()
         self.assertFalse(con_cliente.publicado)
 
@@ -122,8 +115,7 @@ class FotosTestCase(TestCase):
         self.assertTrue(tour.foto.name.endswith(".webp"))
         self.assertTrue(tour.foto_alt.startswith("Cumbre Pasochoa"))
         with Image.open(tour.foto.path) as img:
-            self.assertEqual(img.width, 1600)  # reducida al ancho máximo
+            self.assertEqual(img.width, 1600)
         self.assertEqual(tour.galeria.count(), len(datos["fotos"]) - 1)
-        # Otra corrida no vuelve a subirlas.
         cargar("--fotos", str(carpeta))
         self.assertEqual(Tour.objects.get(pk=tour.pk).galeria.count(), len(datos["fotos"]) - 1)

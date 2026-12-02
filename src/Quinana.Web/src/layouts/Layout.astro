@@ -1,6 +1,5 @@
 ---
-// Plantilla base de las páginas públicas: encabezado, contenido y pie, en español o inglés
-// según la URL. El acceso (/login) tiene su propio diseño y no usa esta plantilla.
+// El acceso (/login) tiene su propio diseño y no usa esta plantilla.
 import { Font } from "astro:assets";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
@@ -10,7 +9,6 @@ import "../styles/global.css";
 interface Props {
 	title: string;
 	description: string;
-	/** Ruta de esta página en cada idioma (por defecto, la portada). */
 	rutas?: Record<Lang, string>;
 }
 
@@ -29,7 +27,6 @@ const site = Astro.site ?? Astro.url;
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
 		<meta name="description" content={description} />
-		<!-- Versiones en cada idioma, para que Google muestre la correcta -->
 		{
 			(Object.keys(languages) as Lang[]).map((code) => (
 				<link rel="alternate" hreflang={code} href={new URL(rutas[code], site).href} />
@@ -39,7 +36,7 @@ const site = Astro.site ?? Astro.url;
 		<Font cssVariable="--font-bricolage" preload />
 		<Font cssVariable="--font-instrument" preload />
 		<Font cssVariable="--font-instrument-serif" preload />
-		<!-- Activa las microtransiciones antes de pintar (si no hay JS, todo se ve normal). -->
+		<!-- Antes de pintar; sin JS todo se ve normal. -->
 		<script is:inline>
 			if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
 				document.documentElement.classList.add("con-revelar");
@@ -56,8 +53,6 @@ const site = Astro.site ?? Astro.url;
 </html>
 
 <script>
-	// Microtransiciones: [data-revelar] entra al aparecer en pantalla y [data-contar] cuenta
-	// desde 0 hasta su valor (p. ej. «5.897» en «Del mar a 5.897 metros»).
 	const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 	function contar(el: HTMLElement) {

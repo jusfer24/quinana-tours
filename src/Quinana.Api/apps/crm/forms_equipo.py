@@ -1,5 +1,3 @@
-"""Formularios de Equipo: datos de la persona, su rol y su contraseña."""
-
 from django import forms
 from django.contrib.auth import get_user_model, password_validation
 
@@ -10,8 +8,6 @@ User = get_user_model()
 
 
 class MiembroForm(EstiloPanelMixin, forms.ModelForm):
-    """Alta o edición de una persona del equipo. Al crearla también se pide la contraseña inicial."""
-
     rol = forms.ChoiceField(label="Rol", required=False, widget=forms.RadioSelect)
     password1 = forms.CharField(label="Contraseña inicial", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
     password2 = forms.CharField(label="Repite la contraseña", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
@@ -41,7 +37,6 @@ class MiembroForm(EstiloPanelMixin, forms.ModelForm):
         for nombre in ("rol", "is_active"):
             self.fields[nombre].widget.attrs.pop("class", None)
         if self.instance.pk:
-            # Al editar, la contraseña se cambia aparte («Cambiar contraseña»).
             del self.fields["password1"], self.fields["password2"]
             self.initial["rol"] = roles.rol_de(self.instance)
             if self.es_uno_mismo:

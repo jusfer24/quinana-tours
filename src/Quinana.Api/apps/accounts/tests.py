@@ -1,8 +1,3 @@
-"""Pruebas de la API de acceso de viajeros (/api/auth/).
-
-Ejecutar con:  python manage.py test accounts
-"""
-
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
@@ -37,7 +32,6 @@ class AuthApiTestCase(TestCase):
         self.assertTrue(get_user_model().objects.filter(email="bob@test.com").exists())
         self.assertIsNone(self.client.get("/api/auth/me/").json()["user"])
 
-        # Con la cuenta creada, el viajero ya puede iniciar sesión.
         response = self.post("/api/auth/login/", {"email": "bob@test.com", "password": PASSWORD})
         self.assertEqual(response.status_code, 200)
 
@@ -79,8 +73,6 @@ class AuthApiTestCase(TestCase):
 
 
 class StaffLoginApiTestCase(TestCase):
-    """Acceso del equipo del CRM (/api/auth/staff-login/): usuario de Django y solo is_staff."""
-
     def setUp(self):
         User = get_user_model()
         User.objects.create_user(username="operador", password=PASSWORD, is_staff=True)

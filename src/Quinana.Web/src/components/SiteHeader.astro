@@ -1,14 +1,9 @@
 ---
-// Encabezado fijo del sitio público. "Iniciar sesión" lleva al acceso (/login): los
-// viajeros vuelven a la portada y el equipo entra al panel interno (CRM).
-// En móvil el menú se abre con <details>, sin JavaScript.
-// Con sesión iniciada, el script cambia «Iniciar sesión» por «Hola, {nombre}» (ver lib/sesion.ts).
 import { cotizarPath, homePath, t, toursPath, type Lang } from "../i18n/ui";
 import Logo from "./Logo.astro";
 
 interface Props {
 	lang: Lang;
-	/** Ruta de la página actual en cada idioma, para el cambio de idioma. */
 	rutas?: Record<Lang, string>;
 }
 
@@ -49,7 +44,6 @@ const links = [
 			<a href="/login" class="text-sm font-semibold text-selva hover:text-terracota" data-sesion-entrar>
 				{text.login}
 			</a>
-			<!-- Con sesión: «Hola, Ana» y su menú (lo rellena el script de abajo) -->
 			<details class="cuenta relative" data-sesion-usuario hidden>
 				<summary
 					class="flex cursor-pointer list-none items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm font-semibold text-selva transition-colors hover:bg-crema [&::-webkit-details-marker]:hidden"
@@ -78,7 +72,6 @@ const links = [
 			</a>
 		</div>
 
-		<!-- Menú móvil -->
 		<details class="group relative lg:hidden">
 			<summary
 				class="flex cursor-pointer list-none items-center rounded-full border border-borde px-4 py-2 text-sm font-semibold text-selva [&::-webkit-details-marker]:hidden"
@@ -131,13 +124,11 @@ const links = [
 </header>
 
 <script>
-	// Con sesión: cambia «Iniciar sesión» por «Hola, {nombre}» y su menú (favoritos y salir).
 	import { alCambiarSesion, cargarSesion, cerrarSesion, primerNombre, sesionActual } from "../lib/sesion";
 
 	alCambiarSesion(({ user }) => {
 		for (const el of document.querySelectorAll<HTMLElement>("[data-sesion-entrar]")) el.hidden = Boolean(user);
 		for (const el of document.querySelectorAll<HTMLElement>("[data-sesion-usuario]")) el.hidden = !user;
-		// Lo que solo tiene sentido sin cuenta (p. ej. el regalo de bienvenida de la portada).
 		for (const el of document.querySelectorAll<HTMLElement>("[data-solo-sin-sesion]")) el.hidden = Boolean(user);
 		if (!user) return;
 		const nombre = primerNombre(user);
@@ -149,14 +140,12 @@ const links = [
 	for (const boton of document.querySelectorAll("[data-sesion-salir]")) {
 		boton.addEventListener("click", () => cerrarSesion().catch(() => location.reload()));
 	}
-	// El menú de la cuenta se cierra al elegir una opción o al tocar fuera.
 	const cuenta = document.querySelector<HTMLDetailsElement>("details.cuenta");
 	document.addEventListener("click", (e) => {
 		if (cuenta?.open && (!cuenta.contains(e.target as Node) || (e.target as HTMLElement).closest("[data-sesion-cerrar-menu]"))) cuenta.open = false;
 	});
 
-	// Con sesión, «Solicitar cotización» / «Consultar» (enlaces a #cotizar) llevan a la página de
-	// cotizar, personalizada, con el tour elegido. Sin sesión siguen al formulario de la portada.
+	// Con sesión, los enlaces a #cotizar llevan a /cotizar/; sin sesión, al formulario de la portada.
 	const paginaCotizar = document.querySelector<HTMLElement>("[data-pagina-cotizar]")?.dataset.paginaCotizar ?? "/cotizar/";
 	document.addEventListener(
 		"click",

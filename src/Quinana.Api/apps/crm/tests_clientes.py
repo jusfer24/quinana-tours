@@ -1,5 +1,3 @@
-"""Clientes y Regalos del CRM: listas, ficha del cliente, envío de regalos y permisos."""
-
 from datetime import timedelta
 from decimal import Decimal
 
@@ -64,7 +62,7 @@ class ClientesTests(Base):
         self.assertContains(respuesta, "Ana Pérez")
         self.assertContains(respuesta, "Mensual")
         self.assertEqual(respuesta.context["favoritos"], [self.tour])
-        self.assertEqual(len(respuesta.context["cotizaciones"]), 1)  # por su correo, sin importar mayúsculas
+        self.assertEqual(len(respuesta.context["cotizaciones"]), 1)
 
     def test_el_equipo_no_es_cliente(self):
         self.entrar()
@@ -214,7 +212,6 @@ class RegalosUsadosYRetiradosTests(Base):
         self.assertContains(respuesta, "Traslado gratis")
         self.assertNotContains(respuesta, "crm-sidebar")
         self.assertContains(respuesta, f'name="next" value="{lista}"', html=False)
-        # Un «volver» de otro sitio no se usa.
         respuesta = self.client.get(reverse("cliente_detail", args=[self.ana.pk]), {"panel": "1", "volver": "https://otro.sitio/"})
         self.assertNotContains(respuesta, "otro.sitio")
 

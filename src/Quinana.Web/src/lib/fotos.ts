@@ -1,10 +1,4 @@
-// Medidas de las fotos que sirve Django (catálogo del CRM), para <Image/> con width y height.
-//
-// `inferSize` descarga el inicio de la foto en cada <Image/>: la portada y la lista de tours
-// repiten las mismas fotos, y con el servidor de desarrollo de Django alguna petición fallaba y
-// tumbaba la página entera. Aquí cada foto se mide una sola vez, con reintentos, y si aun así
-// falla se usa una medida por defecto (la foto se ve igual: solo cambia la proporción reservada).
-// Solo para el servidor (frontmatter de Astro): importa astro:assets.
+// Cada foto se mide una sola vez y con reintentos: inferSize en cada <Image/> tumbaba la página con el servidor de Django.
 
 import { inferRemoteSize } from "astro:assets";
 
@@ -33,7 +27,6 @@ async function medir(url: string): Promise<Medidas> {
 	return POR_DEFECTO;
 }
 
-/** Ancho y alto de una foto remota, medidos una sola vez por URL. */
 export function medidasDeFoto(url: string): Promise<Medidas> {
 	let pendiente = medidas.get(url);
 	if (!pendiente) {
@@ -47,7 +40,6 @@ export function medidasDeFoto(url: string): Promise<Medidas> {
 	return pendiente;
 }
 
-/** Medidas de varias fotos a la vez, en un Map por URL (las vacías se omiten). */
 export async function medidasDeFotos(urls: (string | null | undefined)[]): Promise<Map<string, Medidas>> {
 	const unicas = [...new Set(urls.filter((url): url is string => Boolean(url)))];
 	const pares = await Promise.all(unicas.map(async (url) => [url, await medidasDeFoto(url)] as const));

@@ -1,10 +1,3 @@
-{% comment %}
-  Mensajes de Django.
-  - Éxito e información: aviso flotante abajo a la derecha (abajo al centro en móvil), que entra
-    con una animación y se cierra solo. Si el texto tiene dos líneas («Actualizado correctamente\n
-    Tour «X»»), la primera es el título y la segunda el detalle.
-  - Errores y advertencias: franja fija arriba del contenido, para que no desaparezcan solos.
-{% endcomment %}
 {% if messages %}
   {% for message in messages %}
     {% if message.level >= 30 %}
@@ -30,7 +23,6 @@
   </div>
 
   <script>
-    // Cierra cada aviso a los 4,5 s (se pausa mientras el puntero o el foco están encima) o con la ×.
     document.querySelectorAll("[data-toast]").forEach(function (toast) {
       let restante = 4500;
       let inicio = 0;

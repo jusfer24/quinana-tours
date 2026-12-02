@@ -1,8 +1,3 @@
-"""Pruebas de la API pública del catálogo (/api/tours/, /api/destinos/) y de su edición en el CRM.
-
-Ejecutar con:  python manage.py test tours
-"""
-
 import io
 import shutil
 import tempfile
@@ -27,7 +22,6 @@ def tearDownModule():
 
 
 def foto(nombre="foto.jpg", formato="JPEG"):
-    """Una imagen real y diminuta, como la que subiría el equipo."""
     contenido = io.BytesIO()
     Image.new("RGB", (8, 6), (27, 133, 82)).save(contenido, formato)
     return SimpleUploadedFile(nombre, contenido.getvalue(), content_type=f"image/{formato.lower()}")
@@ -48,7 +42,7 @@ def crear_tour(destino, **datos):
 class PublicTourApiTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
-        andes, _ = Destination.objects.get_or_create(name="Andes")  # la migración 0002 ya lo crea
+        andes, _ = Destination.objects.get_or_create(name="Andes")
         crear_tour(andes)
 
     def test_lista_tours_sin_sesion(self):
@@ -59,7 +53,7 @@ class PublicTourApiTestCase(TestCase):
         self.assertEqual(tour["destination"], "Andes")
         self.assertEqual(tour["duration_label"], "1 día")
         self.assertEqual(tour["price_usd"], "690.00")
-        self.assertIsNone(tour["foto"])  # sin foto propia: el sitio usa la de su destino
+        self.assertIsNone(tour["foto"])
         self.assertEqual(tour["categorias"], [])
 
     def test_no_permite_modificar_el_catalogo(self):
@@ -68,8 +62,6 @@ class PublicTourApiTestCase(TestCase):
 
 
 class CrmLoginRedirectTestCase(TestCase):
-    """Django no tiene login propio: el CRM envía al "Acceso del equipo" del sitio Astro."""
-
     def test_sin_sesion_redirige_al_acceso_del_equipo(self):
         response = self.client.get(reverse("tour_list"))
         self.assertEqual(response.status_code, 302)
@@ -88,8 +80,6 @@ class CrmLoginRedirectTestCase(TestCase):
 
 
 class PublicDestinationApiTestCase(TestCase):
-    """La migración 0006 pasa a la base de datos los textos que el sitio tenía fijos."""
-
     def test_lista_destinos_en_orden_y_con_sus_textos(self):
         response = self.client.get("/api/destinos/")
         self.assertEqual(response.status_code, 200)
@@ -99,7 +89,7 @@ class PublicDestinationApiTestCase(TestCase):
         self.assertEqual(costa["name_en"], "Coast")
         self.assertEqual(costa["frase"], "Pacífico y ballenas")
         self.assertEqual(costa["credito"]["autor"], "AnitaAD")
-        self.assertIsNone(costa["foto"])  # las fotos se suben con cargar_catalogo o desde el CRM
+        self.assertIsNone(costa["foto"])
 
     def test_destino_sin_credito(self):
         Destination.objects.create(name="Cuenca", orden=9)
@@ -113,8 +103,6 @@ class PublicDestinationApiTestCase(TestCase):
 
 @override_settings(MEDIA_ROOT=MEDIA_DE_PRUEBA)
 class CatalogoEnElCrmTestCase(TestCase):
-    """Lo que se edita en el CRM es lo que entrega la API al sitio público."""
-
     @classmethod
     def setUpTestData(cls):
         cls.andes = Destination.objects.get(name="Andes")
@@ -148,7 +136,7 @@ class CatalogoEnElCrmTestCase(TestCase):
         response = self.client.get(reverse("tour_list"))
         self.assertContains(response, "Quilotoa Adventure")
         self.assertContains(response, "Foto del destino")
-        self.assertContains(response, reverse("destino_list"))  # «Destinos» activo en el menú
+        self.assertContains(response, reverse("destino_list"))
 
     def test_subir_foto_del_tour_llega_a_la_api(self):
         response = self.editar_tour(foto=foto(), foto_alt="Laguna turquesa en el cráter")
@@ -205,11 +193,11 @@ class CatalogoEnElCrmTestCase(TestCase):
 
     def test_cambiar_la_foto_del_destino_borra_el_credito_de_la_anterior(self):
         costa = Destination.objects.get(name="Costa")
-        self.assertEqual(costa.credito_autor, "AnitaAD")  # foto inicial de Wikimedia (migración 0006)
+        self.assertEqual(costa.credito_autor, "AnitaAD")
         datos = {"name": "Costa", "name_en": "Coast", "frase": "Pacífico", "frase_en": "Pacific",
                  "foto_alt": "Playa", "foto_alt_en": "Beach", "orden": 2}
 
-        self.client.post(reverse("destino_update", args=[costa.pk]), datos)  # sin tocar la foto
+        self.client.post(reverse("destino_update", args=[costa.pk]), datos)
         costa.refresh_from_db()
         self.assertEqual(costa.credito_autor, "AnitaAD")
 
@@ -253,15 +241,13 @@ class CatalogoEnElCrmTestCase(TestCase):
 
         self.andes.refresh_from_db()
         self.assertEqual(self.andes.frase, "Editada en el CRM")
-        self.assertTrue(self.andes.foto)  # la foto vacía sí se completa
+        self.assertTrue(self.andes.foto)
         self.assertEqual(Tour.objects.get(title="Cumbre Cotopaxi").price_usd, Decimal("123.00"))
         self.assertEqual(Tour.objects.get(pk=self.tour.pk).price_usd, Decimal("999.00"))
 
 
 @override_settings(MEDIA_ROOT=MEDIA_DE_PRUEBA)
 class CategoriasTestCase(TestCase):
-    """Tipos de viaje: varios por tour, editables en el CRM y con slug estable para el filtro."""
-
     @classmethod
     def setUpTestData(cls):
         cls.andes = Destination.objects.get(name="Andes")

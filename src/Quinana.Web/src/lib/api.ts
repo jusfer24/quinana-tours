@@ -1,17 +1,7 @@
-// Cliente de la API de Django. Usa la cookie de sesión (credentials: "include") y el
-// token CSRF que Django exige en toda petición que cambia estado.
-//
-// La URL se configura con PUBLIC_API_URL en src/Quinana.Web/.env. En local debe usar
-// "localhost" (no 127.0.0.1), igual que el sitio Astro, para que el navegador envíe
-// la cookie de sesión. En Cloudflare Pages va vacío: el navegador llama a /api/ del mismo
-// sitio y functions/ lo reenvía a Django (ver cloudflare/django-proxy.js).
+// En local usar «localhost», no 127.0.0.1, o el navegador no envía la cookie de sesión.
 
 export const API_URL = import.meta.env.PUBLIC_API_URL ?? "http://localhost:8000";
 
-/**
- * Error de la API. `fields` trae los errores por campo que devuelve Django ({ email: ["..."] })
- * y `status` el código HTTP (p. ej. 429 si se superó el límite de envíos); 0 = sin conexión.
- */
 export class ApiError extends Error {
 	constructor(
 		message: string,
@@ -57,7 +47,6 @@ export async function post<T = unknown>(path: string, body: unknown): Promise<T>
 	throw new ApiError(GENERIC_ERROR, {}, response.status);
 }
 
-/** GET con la sesión (sin CSRF: no cambia estado). Devuelve null si falla. */
 export async function get<T = unknown>(path: string): Promise<T | null> {
 	try {
 		const response = await request(path);
@@ -67,7 +56,6 @@ export async function get<T = unknown>(path: string): Promise<T | null> {
 	}
 }
 
-/** DELETE con la sesión y el token CSRF. */
 export async function del<T = unknown>(path: string): Promise<T> {
 	const response = await request(path, { method: "DELETE", headers: { "X-CSRFToken": await csrfToken() } });
 	const data = response.status === 204 ? null : await response.json().catch(() => null);

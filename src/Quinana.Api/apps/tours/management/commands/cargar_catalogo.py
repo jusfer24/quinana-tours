@@ -1,26 +1,4 @@
-"""Carga los destinos y los tours de Quinana que muestra el sitio público.
-
-Ejecutar con:
-    python manage.py cargar_catalogo
-    python manage.py cargar_catalogo --fotos "C:/ruta/src_QuinanaTours/Fotos"
-    python manage.py cargar_catalogo --reemplazar-ejemplos --fotos "…/Fotos"
-
-Los tours salen de tours/datos/tours_quinana.json, generado a partir de los documentos Word de
-Quinana (circuitos, cumbres, Galápagos, Amazonía y Sierra) con las correcciones acordadas con el
-equipo. Cada tour trae su itinerario por días, incluye / no incluye, información adicional,
-precio (y precio anterior si hay oferta) y la lista de fotos elegidas de la carpeta de Quinana.
-
-Se puede correr varias veces sin duplicar: solo crea los tours que faltan (se buscan por título)
-y no toca los que ya existen, porque el catálogo se edita en el CRM. A los destinos solo les
-completa los textos y la foto vacíos.
-
---fotos        Carpeta «Fotos» de Quinana: sube la portada y la galería (comprimidas a WebP) a
-               los tours que todavía no tienen fotos. Sin ella, los tours usan la foto del destino.
---reemplazar-ejemplos
-               Borra los 9 tours de ejemplo del inicio del proyecto y sus cotizaciones de
-               demostración (correos @demo.quinana.test). No borra cotizaciones reales: si un tour
-               de ejemplo tiene alguna, se deja como borrador y se avisa.
-"""
+"""Se puede repetir sin duplicar: solo crea los tours que faltan (por título)."""
 
 import io
 import json
@@ -37,7 +15,6 @@ from tours.models import Categoria, DiaItinerario, Destination, FotoTour, Inclus
 
 DATOS = pathlib.Path(__file__).resolve().parents[2] / "datos" / "tours_quinana.json"
 
-# Tours inventados al inicio del proyecto (antes del catálogo real de Quinana).
 TOURS_DE_EJEMPLO = [
     "Galápagos: crucero por las islas centrales",
     "Galápagos island hopping",
@@ -59,7 +36,6 @@ def cargar_tours():
 
 
 def webp(ruta):
-    """La foto, girada según su EXIF, de hasta 1600 px de ancho y comprimida a WebP."""
     with Image.open(ruta) as original:
         img = ImageOps.exif_transpose(original).convert("RGB")
     if img.width > ANCHO_MAXIMO:
@@ -151,7 +127,6 @@ class Command(BaseCommand):
         return tour
 
     def subir_fotos(self, datos, carpeta):
-        """Portada y galería para los tours que todavía no tienen ninguna foto propia."""
         con_fotos = 0
         for data in datos:
             tour = Tour.objects.filter(title=data["title"]).first()

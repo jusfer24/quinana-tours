@@ -1,12 +1,4 @@
-"""API de autenticación para los viajeros del sitio público (Astro).
-
-Usa la sesión de Django (cookie `sessionid`, inaccesible para JavaScript) en vez de
-tokens. Toda petición que cambia estado exige el token CSRF que entrega CsrfView,
-enviado en la cabecera X-CSRFToken.
-
-Los viajeros no son personal (is_staff), así que aunque inicien sesión
-no pueden entrar al panel interno (/crm/ responde 403).
-"""
+"""Sesión de Django (cookie httpOnly) en vez de tokens; todo POST exige X-CSRFToken."""
 
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.middleware.csrf import get_token
@@ -37,7 +29,6 @@ def user_data(user):
 
 
 def perfil_de(user):
-    """Perfil del viajero, o None si todavía no respondió las preferencias."""
     return getattr(user, "perfil_viajero", None)
 
 
@@ -45,17 +36,11 @@ RECOMENDADOS = 3
 
 
 def favoritos_de(user):
-    """Ids de los tours publicados que el viajero guardó, los últimos primero."""
     return list(user.favoritos.filter(tour__publicado=True).values_list("tour_id", flat=True))
 
 
 def recomendados_para(user, favoritos=()):
-    """Ids de 3 tours recomendados (sin los que ya tiene en favoritos).
-
-    Se basan en sus preferencias y en sus favoritos: los tipos de viaje de lo que guardó se
-    suman a sus intereses y, si no eligió destino, cuenta el destino que más guardó. Así las
-    recomendaciones aparecen (y cambian) desde el primer «me gusta».
-    """
+    """Los tipos de viaje de sus favoritos suman a sus intereses; sin destino elegido, cuenta el que más guardó."""
     perfil = perfil_de(user)
     intereses = set(perfil.intereses.values_list("pk", flat=True)) if perfil else set()
     destino = perfil.destino_preferido_id if perfil else None
@@ -73,7 +58,6 @@ def recomendados_para(user, favoritos=()):
 
 
 def regalos_de(user):
-    """Regalos que el viajero todavía puede usar (vigentes, sin usar ni retirar), los más nuevos primero."""
     entregas = RegaloEntregado.objects.activos().filter(usuario=user).select_related("regalo", "regalo__tour")
     return [
         {
@@ -92,8 +76,6 @@ def regalos_de(user):
 
 
 class CsrfView(APIView):
-    """Entrega el token CSRF (y deja la cookie `csrftoken`) antes de cualquier POST."""
-
     permission_classes = [AllowAny]
 
     def get(self, request):
@@ -114,7 +96,7 @@ class LoginView(APIView):
             request, username=account.username, password=data["password"]
         )
         if not user:
-            # Mismo mensaje si el correo no existe o la contraseña falla: no revela qué cuentas hay.
+            # Mismo mensaje en ambos casos: no revela qué cuentas existen.
             return Response(
                 {"detail": "Correo o contraseña incorrectos."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -128,8 +110,6 @@ class LoginView(APIView):
 
 @method_decorator(csrf_protect, name="dispatch")
 class StaffLoginView(APIView):
-    """Acceso del equipo que maneja el CRM: usuario de Django y solo cuentas de personal (is_staff)."""
-
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -139,20 +119,20 @@ class StaffLoginView(APIView):
 
         user = authenticate(request, username=data["username"], password=data["password"])
         if not user or not user.is_staff:
-            # Un viajero con contraseña correcta recibe el mismo mensaje: no revela qué cuentas hay.
+            # Mismo mensaje: no revela qué cuentas existen.
             return Response(
                 {"detail": "Usuario o contraseña incorrectos, o la cuenta no es del equipo."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         login(request, user)
-        request.session.set_expiry(0)  # por seguridad, la sesión del equipo termina al cerrar el navegador
+        request.session.set_expiry(0)  # expira al cerrar el navegador
         return Response(user_data(user))
 
 
 @method_decorator(csrf_protect, name="dispatch")
 class RegisterView(APIView):
-    """Crea la cuenta sin iniciar sesión: el sitio lleva al viajero a "Iniciar sesión"."""
+    """No inicia sesión: el sitio lleva al viajero a «Iniciar sesión»."""
 
     permission_classes = [AllowAny]
 
@@ -173,8 +153,6 @@ class LogoutView(APIView):
 
 
 class MeView(APIView):
-    """Usuario de la sesión actual, o null si no hay sesión."""
-
     permission_classes = [AllowAny]
 
     def get(self, request):
@@ -188,19 +166,12 @@ class MeView(APIView):
             "favoritos": favoritos,
             "recomendados": recomendados_para(user, favoritos),
             "regalos": regalos_de(user),
-            # % de bienvenida si todavía no cotizó (se aplica solo en su primera cotización).
             "bienvenida": bienvenida_pendiente(user),
         })
 
 
 @method_decorator(csrf_protect, name="dispatch")
 class PerfilViajeroView(APIView):
-    """Preferencias de viaje del viajero con sesión: cómo le gusta viajar.
-
-    Alimenta las recomendaciones del catálogo y, más adelante, el perfil del contacto en
-    HubSpot. Solo el dueño de la sesión ve y cambia su propio perfil.
-    """
-
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -215,11 +186,6 @@ class PerfilViajeroView(APIView):
 
 @method_decorator(csrf_protect, name="dispatch")
 class FavoritosView(APIView):
-    """Favoritos del viajero con sesión: GET la lista; POST {"tour": id} guarda uno.
-
-    Responde siempre con los ids de sus favoritos y las 3 recomendaciones actualizadas.
-    """
-
     permission_classes = [IsAuthenticated]
 
     def respuesta(self, request, codigo=status.HTTP_200_OK):
@@ -239,8 +205,6 @@ class FavoritosView(APIView):
 
 @method_decorator(csrf_protect, name="dispatch")
 class FavoritoView(APIView):
-    """DELETE /api/auth/favoritos/<tour_id>/: quita un tour de los favoritos."""
-
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, tour_id):
@@ -250,11 +214,6 @@ class FavoritoView(APIView):
 
 @method_decorator(csrf_protect, name="dispatch")
 class RegalosLeidosView(APIView):
-    """POST /api/auth/regalos/leidos/ {"ids": [..]}: marca como leídos regalos del viajero.
-
-    Sin "ids", marca todos. Responde con la lista de regalos actualizada.
-    """
-
     permission_classes = [IsAuthenticated]
 
     def post(self, request):

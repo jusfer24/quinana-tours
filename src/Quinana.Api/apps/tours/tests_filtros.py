@@ -1,5 +1,3 @@
-"""Filtros, orden y paginación de la lista de tours del CRM (/crm/catalogo/tours/)."""
-
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model

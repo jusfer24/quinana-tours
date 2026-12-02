@@ -1,7 +1,4 @@
 ---
-// Corazones de favoritos de toda la página ([data-favorito], ver CorazonFavorito.astro): un solo
-// manejador de clics para las tarjetas, sus copias y la ventana del tour. Sin sesión, un aviso
-// invita a iniciar sesión.
 import { t, type Lang } from "../i18n/ui";
 
 interface Props {
@@ -12,7 +9,6 @@ const { lang } = Astro.props;
 const text = t(lang).tours;
 ---
 
-<!-- Aviso para quien toca un corazón sin sesión (o si falla el guardado) -->
 <div
 	class="aviso-favorito fixed bottom-5 left-1/2 z-[60] flex w-[min(100%-2rem,28rem)] -translate-x-1/2 items-center gap-4 rounded-2xl bg-selva px-5 py-4 text-sm text-white shadow-2xl"
 	role="status"

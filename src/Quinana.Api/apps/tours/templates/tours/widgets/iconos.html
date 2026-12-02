@@ -1,4 +1,3 @@
-{# Selector de ícono de la categoría: un botón por ícono (radio oculto, el dibujo es la etiqueta). #}
 <div class="icon-picker" role="radiogroup"{% if widget.attrs.id %} id="{{ widget.attrs.id }}"{% endif %}>
   {% for group, options, index in widget.optgroups %}
     {% for option in options %}

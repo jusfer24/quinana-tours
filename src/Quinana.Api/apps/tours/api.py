@@ -1,18 +1,4 @@
-"""API pública de solo lectura del catálogo, para el sitio Astro.
-
-Astro la consulta al generar la página (SSG), así que no necesita sesión ni CSRF.
-Solo expone lo que se publica en el sitio; la edición sigue siendo exclusiva del CRM.
-
-- /api/destinos/    Regiones del sitio: nombre y frase (es/en), foto y su crédito.
-- /api/categorias/  Tipos de viaje (es/en) con su slug, que es la clave del filtro del sitio,
-                    y su ícono (el trazo SVG, para que el sitio dibuje el mismo que el CRM).
-- /api/tours/       Tours publicados con su foto (vacía si el tour usa la de su destino), los
-                    slugs de sus categorías y la información adicional que se ve al abrir el
-                    tour: subtítulo, horario, oferta, itinerario por días, incluye / no incluye,
-                    información adicional y galería. Los borradores (publicado=False) no salen.
-
-Las fotos van con URL absoluta (Astro las descarga y optimiza al compilar).
-"""
+"""Solo lectura y sin sesión: Astro la consulta al compilar. Los borradores no salen."""
 
 from rest_framework import serializers
 from rest_framework.generics import ListAPIView

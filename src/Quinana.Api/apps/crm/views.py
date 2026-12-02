@@ -1,5 +1,3 @@
-"""Controladores del panel interno (CRM)."""
-
 import re
 
 from django.contrib import messages
@@ -22,8 +20,6 @@ Estado = LeadCotizacion.EstadoEmbudo
 
 
 class InicioView(StaffRequiredMixin, TemplateView):
-    """Inicio del panel: indicadores, gráficas y pendientes del periodo elegido (ver metricas.py)."""
-
     template_name = "crm/inicio.html"
     seccion = "inicio"
 
@@ -37,11 +33,7 @@ class InicioView(StaffRequiredMixin, TemplateView):
         return context
 
 
-# ---------- Cotizaciones ----------
-
 class LeadFiltradoMixin:
-    """Lista y embudo comparten los mismos filtros (formulario GET)."""
-
     def get_filtro(self):
         if not hasattr(self, "_filtro"):
             self._filtro = LeadFiltroForm(self.request.GET or None)
@@ -54,7 +46,6 @@ class LeadFiltradoMixin:
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["filtro"] = self.get_filtro()
-        # Filtros actuales sin la página, para los enlaces de paginación y de cambio de vista.
         params = self.request.GET.copy()
         params.pop("page", None)
         context["querystring"] = params.urlencode()
@@ -72,8 +63,6 @@ class LeadListView(StaffRequiredMixin, LeadFiltradoMixin, ListView):
 
 
 class LeadEmbudoView(StaffRequiredMixin, LeadFiltradoMixin, TemplateView):
-    """Embudo: una columna por etapa. Las cerradas solo de los últimos 30 días."""
-
     template_name = "crm/lead_embudo.html"
     seccion = "cotizaciones"
     DIAS_CERRADAS = 30
@@ -104,8 +93,6 @@ class LeadEmbudoView(StaffRequiredMixin, LeadFiltradoMixin, TemplateView):
 
 
 class LeadCreateView(StaffRequiredMixin, PermissionRequiredMixin, CreateView):
-    """Registrar a mano una cotización que llegó por teléfono, WhatsApp, una feria…"""
-
     permission_required = "tours.add_leadcotizacion"
     template_name = "crm/lead_form.html"
     seccion = "cotizaciones"
@@ -127,13 +114,10 @@ class LeadCreateView(StaffRequiredMixin, PermissionRequiredMixin, CreateView):
 
 
 class LeadDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
-    """Ficha de la cotización. Las acciones llegan por POST con un campo "accion"."""
-
     template_name = "crm/lead_detail.html"
     seccion = "cotizaciones"
     context_object_name = "lead"
 
-    # accion → (formulario, permiso necesario)
     ACCIONES = {
         "estado": (EstadoForm, "tours.change_leadcotizacion"),
         "asignar": (AsignarForm, "tours.change_leadcotizacion"),
@@ -164,7 +148,6 @@ class LeadDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
             "siguiente": services.siguiente_estado(lead),
             "viaje_pasado": lead.fecha_estimada < timezone.localdate(),
         })
-        # Formularios vacíos (o el que volvió con errores, que llega en kwargs).
         context.setdefault("form_estado", EstadoForm(initial={"estado": lead.estado_embudo}))
         context.setdefault("form_asignar", AsignarForm(initial={"responsable": lead.responsable_id}))
         context.setdefault("form_cerrar", CerrarForm())
@@ -194,13 +177,10 @@ class LeadDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
         else:
             messages.success(request, mensaje)
 
-        # El botón "Avanzar" del embudo vuelve al embudo; lo demás, a la ficha.
         if request.POST.get("volver") == "embudo":
             return redirect(reverse("lead_embudo") + "?" + request.POST.get("filtros", ""))
-        # Desde la ventana flotante, se vuelve a la lista desde la que se abrió.
         return redirect(destino_seguro(request, reverse("lead_detail", args=[lead.pk])))
 
-    # Cada acción aplica el cambio (services) y devuelve el mensaje de confirmación.
     def _estado(self, lead, form, user):
         services.cambiar_estado(lead, form.cleaned_data["estado"], user)
         return f"{lead.nombre_cliente}: ahora «{lead.get_estado_embudo_display()}»."

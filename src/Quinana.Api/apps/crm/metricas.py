@@ -1,15 +1,3 @@
-"""Indicadores y gráficas del inicio del CRM.
-
-Todo se calcula aquí (consultas + geometría de las gráficas SVG) para que la plantilla
-solo dibuje. Las gráficas siguen la guía de visualización del proyecto:
-- un solo tono de dato (verde #1b8552, validado) y gris cálido para el contexto;
-- barras finas (<= 24 px) con el extremo redondeado y la base recta;
-- un solo eje; cada gráfica tiene además su tabla de datos (se abre con "Ver datos").
-
-El periodo (30, 90 o 365 días) acota todo lo que depende de fechas; la lista de
-"Requieren atención" muestra el estado de ahora.
-"""
-
 import calendar
 import math
 from datetime import date, datetime, time, timedelta
@@ -38,10 +26,7 @@ VALOR = ExpressionWrapper(
 )
 
 
-# ---------------------------------------------------------------- utilidades
-
 def variacion(actual, anterior):
-    """Cambio porcentual frente al periodo anterior, o None si no hay base para compararlo."""
     if not anterior:
         return None
     return round((float(actual) - float(anterior)) / float(anterior) * 100)
@@ -68,7 +53,6 @@ def usd(valor):
 
 
 def columna_redondeada(x, y, ancho, alto, radio=4):
-    """Trazo de una columna con el extremo superior redondeado y la base recta."""
     if alto <= 0:
         return ""
     r = min(radio, alto, ancho / 2)
@@ -84,10 +68,7 @@ def columna_recta(x, y, ancho, alto):
     return f"M{x:.1f},{y + alto:.1f} V{y:.1f} H{x + ancho:.1f} V{y + alto:.1f} Z"
 
 
-# ---------------------------------------------------------------- tramos de tiempo
-
 def tramos(desde, hasta, dias):
-    """Semanas (periodos de hasta 90 días) o meses (12 meses) que cubren el periodo."""
     resultado = []
     if dias <= 90:
         local = timezone.localtime(desde).date()
@@ -111,11 +92,8 @@ def tramos(desde, hasta, dias):
     return resultado
 
 
-# ---------------------------------------------------------------- gráficas
-
 def grafica_solicitudes(leads, rangos):
-    """Columnas apiladas por tramo: ganadas (verde, base) + resto (gris, arriba)."""
-    ancho, alto = 1040, 240  # ancho pensado para la tarjeta a todo el ancho del inicio
+    ancho, alto = 1040, 240
     izq, abajo, arriba = 34, 26, 12
     alto_plot = alto - abajo - arriba
     datos = []
@@ -130,15 +108,14 @@ def grafica_solicitudes(leads, rangos):
     grosor = min(24, banda * 0.6)
     escala = alto_plot / tope
     base = arriba + alto_plot
-    cada = max(1, math.ceil(len(datos) / 8))  # no más de ~8 etiquetas en el eje X
+    cada = max(1, math.ceil(len(datos) / 8))
     for i, d in enumerate(datos):
         x = izq + banda * i + (banda - grosor) / 2
         alto_g = d["ganadas"] * escala
         alto_r = d["resto"] * escala
-        hueco = 2 if alto_g and alto_r else 0  # separación de 2 px entre segmentos
+        hueco = 2 if alto_g and alto_r else 0
         y_g = base - alto_g
         y_r = y_g - hueco - alto_r
-        # El extremo redondeado va en el segmento de arriba de la pila.
         d["trazo_ganadas"] = (columna_recta if alto_r else columna_redondeada)(x, y_g, grosor, alto_g)
         d["trazo_resto"] = columna_redondeada(x, y_r, grosor, alto_r)
         d["x_etiqueta"] = x + grosor / 2
@@ -157,7 +134,6 @@ def grafica_solicitudes(leads, rangos):
 
 
 def barras(filas, clave_valor="cantidad"):
-    """Barras horizontales (HTML): agrega el ancho relativo de cada fila (0-100 %)."""
     maximo = max((float(f[clave_valor]) for f in filas), default=0) or 1
     for fila in filas:
         fila["pct"] = round(float(fila[clave_valor]) / maximo * 100, 1)
@@ -165,7 +141,6 @@ def barras(filas, clave_valor="cantidad"):
 
 
 def sparkline(valores, ancho=120, alto=34):
-    """Tendencia mínima: línea gris con el último punto destacado."""
     if len(valores) < 2:
         return None
     maximo = max(valores) or 1
@@ -178,13 +153,10 @@ def sparkline(valores, ancho=120, alto=34):
     }
 
 
-# ---------------------------------------------------------------- calendario de viajes
-
 DIAS_SEMANA = ["L", "M", "M", "J", "V", "S", "D"]
 
 
 def mes_de(texto, hoy):
-    """Primer día del mes pedido en la URL (?mes=2026-11); si no es válido, el mes actual."""
     try:
         anio, mes = (int(x) for x in (texto or "").split("-"))
         return date(anio, mes, 1)
@@ -193,16 +165,13 @@ def mes_de(texto, hoy):
 
 
 def calendario_viajes(mes_texto, hoy):
-    """Mes con las salidas de los viajes ganados y los días que cada grupo está de viaje.
-
-    Un viaje ocupa desde su fecha de salida hasta salida + duración del tour - 1.
-    """
+    """Un viaje ocupa de la salida a salida + duración - 1."""
     inicio = mes_de(mes_texto, hoy)
     ultimo = date(inicio.year, inicio.month, calendar.monthrange(inicio.year, inicio.month)[1])
     semanas = calendar.Calendar(firstweekday=0).monthdatescalendar(inicio.year, inicio.month)
     primero_vista, ultimo_vista = semanas[0][0], semanas[-1][-1]
 
-    # Viajes que se cruzan con la vista (los que salieron antes pueden seguir en ruta).
+    # Incluye los que salieron antes y siguen en ruta.
     ganadas = (
         LeadCotizacion.objects.filter(
             resultado_cierre=Resultado.GANADA,
@@ -237,7 +206,6 @@ def calendario_viajes(mes_texto, hoy):
                 "pasado": dia < hoy,
                 "salidas": len(del_dia),
                 "en_ruta": len(en_ruta.get(dia, ())),
-                # Hasta 2 nombres dentro de la celda; el resto se cuenta ("+1 más").
                 "chips": [
                     {"pk": lead.pk, "texto": f"{lead.nombre_cliente.split()[0]} · {lead.numero_pasajeros} pax"}
                     for lead in del_dia[:2]
@@ -266,8 +234,6 @@ def calendario_viajes(mes_texto, hoy):
     }
 
 
-# ---------------------------------------------------------------- panel completo
-
 def panel(user, clave_periodo, mes=None):
     etiqueta_periodo, dias = PERIODOS.get(clave_periodo, PERIODOS[PERIODO_INICIAL])
     ahora = timezone.now()
@@ -276,7 +242,6 @@ def panel(user, clave_periodo, mes=None):
     antes = desde - timedelta(days=dias)
     leads = LeadCotizacion.objects.annotate(valor=VALOR)
 
-    # --- Indicadores (periodo actual vs anterior)
     recibidas = leads.filter(created_at__gte=desde).count()
     recibidas_antes = leads.filter(created_at__gte=antes, created_at__lt=desde).count()
 
@@ -307,7 +272,6 @@ def panel(user, clave_periodo, mes=None):
     a_tiempo = sum(1 for h in horas if h <= META_RESPUESTA_HORAS)
     pct_a_tiempo = round(a_tiempo / len(primeras) * 100) if primeras else None
 
-    # --- Serie temporal (y las tendencias de los indicadores)
     rangos = tramos(desde, ahora, dias)
     serie = list(
         leads.filter(created_at__gte=rangos[0][0]).values("created_at", "resultado_cierre")
@@ -320,7 +284,6 @@ def panel(user, clave_periodo, mes=None):
             .aggregate(t=Sum("valor"))["t"] or 0
         )
 
-    # --- Demanda por destino y origen (periodo)
     del_periodo = leads.filter(created_at__gte=desde)
     destinos = barras([
         {"etiqueta": f["tour__destination__name"], "cantidad": f["cantidad"], "total": f["total"] or 0}
@@ -334,7 +297,6 @@ def panel(user, clave_periodo, mes=None):
         for f in del_periodo.values("origen_lead").annotate(cantidad=Count("id")).order_by("-cantidad")
     ][:6])
 
-    # --- Requieren atención (estado de ahora)
     abiertas = leads.exclude(estado_embudo=Estado.CERRADA).select_related("tour", "responsable").annotate(
         ultima=Max("actividades__fecha")
     )
@@ -359,10 +321,8 @@ def panel(user, clave_periodo, mes=None):
     for lead in quietas.order_by("ultima"):
         avisar(lead, f"Sin movimiento hace {(ahora - lead.ultima).days} días", "atencion")
 
-    # --- Calendario de viajes confirmados
     viajes = calendario_viajes(mes, hoy)
 
-    # --- Equipo
     equipo = []
     for persona in get_user_model().objects.filter(is_staff=True, is_active=True):
         propias = leads.filter(responsable=persona)

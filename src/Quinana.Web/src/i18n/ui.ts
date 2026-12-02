@@ -1,14 +1,10 @@
-// Textos del sitio público en español (raíz /) e inglés (/en/).
-// Los tours vienen del CRUD de Django y solo existen en español: en /en/ se muestran tal cual.
+// Los tours solo existen en español: en /en/ se muestran tal cual.
 
 export const languages = { es: "Español", en: "English" } as const;
 export type Lang = keyof typeof languages;
 
-/** Ruta de inicio de cada idioma. */
 export const homePath: Record<Lang, string> = { es: "/", en: "/en/" };
-/** Página con todos los tours y sus filtros. */
 export const toursPath: Record<Lang, string> = { es: "/tours/", en: "/en/tours/" };
-/** Página para solicitar una cotización (la usan los viajeros con sesión). */
 export const cotizarPath: Record<Lang, string> = { es: "/cotizar/", en: "/en/cotizar/" };
 
 export const ui = {
@@ -34,8 +30,6 @@ export const ui = {
 		},
 		hero: {
 			imageAlt: "Laguna del Quilotoa, un lago de cráter turquesa rodeado de montañas en los Andes de Ecuador",
-			// Portada (HeroOferta.astro): cada tarjeta de destino cambia el fondo. El descuento solo
-			// aparece si el viajero pulsa el círculo del regalo.
 			h1: "Tours a tu medida por Ecuador",
 			eyebrow: "Explora. Sueña. Descubre.",
 			seeTours: "Ver sus tours",
@@ -201,7 +195,6 @@ export const ui = {
 					text: "Ropa en capas para los Andes, manga larga ligera y repelente para la Amazonía, y protector solar para Galápagos y la Costa.",
 				},
 			],
-			// Gráficos de las tarjetas (AntesDeViajar.astro).
 			intro: "Tres cosas que conviene saber para disfrutar el viaje desde el primer día.",
 			meses: ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"],
 			temporadas: [
@@ -230,7 +223,6 @@ export const ui = {
 			register: "Crear una cuenta",
 			login: "Ya tengo cuenta",
 		},
-		// Formulario "Solicitar cotización" (isla React). {name} y {email} se reemplazan al enviar.
 		quotePage: {
 			metaTitle: "Solicita tu cotización | Quinana Tours",
 			metaDescription: "Cuéntanos tu viaje y un experto local te responde en menos de 24 horas con una propuesta a tu medida.",
@@ -586,7 +578,6 @@ export function t(lang: Lang) {
 	return ui[lang];
 }
 
-/** Idioma de la página actual según la URL (Astro.currentLocale). */
 export function langFrom(locale: string | undefined): Lang {
 	return locale === "en" ? "en" : "es";
 }

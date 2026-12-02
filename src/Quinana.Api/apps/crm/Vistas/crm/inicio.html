@@ -9,7 +9,6 @@
       <h1 class="page-title">Tu centro de cotizaciones</h1>
     </div>
     <div class="header-actions">
-      {# Filtro de periodo: acota todo lo que depende de fechas en esta página. #}
       <nav class="segmented" aria-label="Periodo">
         {% for clave, opcion in periodo.opciones.items %}
           <a href="?periodo={{ clave }}{% if request.GET.mes %}&amp;mes={{ request.GET.mes|urlencode }}{% endif %}"{% if clave == periodo.clave %} aria-current="page"{% endif %}>{{ opcion.0 }}</a>
@@ -21,7 +20,6 @@
     </div>
   </header>
 
-  {# ---------------------------------------------------------------- Indicadores #}
   <ul class="kpis" aria-label="Indicadores de los últimos {{ periodo.etiqueta }}">
     <li class="kpi">
       <span class="kpi-label">Solicitudes recibidas</span>
@@ -61,7 +59,6 @@
   </ul>
 
   <div class="dash-grid">
-    {# ---------------------------------------------------------------- Solicitudes en el tiempo #}
     <section class="card dash-card dash-card--full" aria-labelledby="g-solicitudes">
       <header class="dash-card-head">
         <div>
@@ -108,7 +105,6 @@
       {% endwith %}
     </section>
 
-    {# ---------------------------------------------------------------- Requieren atención #}
     <section class="card dash-card" aria-labelledby="g-atencion">
       <header class="dash-card-head">
         <div>
@@ -134,7 +130,6 @@
       {% endif %}
     </section>
 
-    {# ---------------------------------------------------------------- Calendario de viajes confirmados #}
     <section class="card dash-card dash-card--wide" id="viajes" aria-labelledby="g-viajes">
       <header class="dash-card-head">
         <div>
@@ -186,7 +181,6 @@
 
     </section>
 
-    {# ---------------------------------------------------------------- Destinos #}
     <section class="card dash-card" aria-labelledby="g-destinos">
       <header class="dash-card-head">
         <div>
@@ -207,7 +201,6 @@
       </ul>
     </section>
 
-    {# ---------------------------------------------------------------- Origen #}
     <section class="card dash-card" aria-labelledby="g-origen">
       <header class="dash-card-head">
         <div>
@@ -228,7 +221,6 @@
       </ul>
     </section>
 
-    {# ---------------------------------------------------------------- Equipo #}
     <section class="card dash-card" aria-labelledby="g-equipo">
       <header class="dash-card-head">
         <div>
@@ -255,8 +247,7 @@
 
   <div class="chart-tooltip" role="tooltip" hidden></div>
   <script>
-    // Tooltip de las gráficas: muestra el periodo y los valores del elemento bajo el puntero
-    // o con foco. Los textos se insertan con textContent (nunca innerHTML).
+    // Textos con textContent, nunca innerHTML.
     (function () {
       const tip = document.querySelector(".chart-tooltip");
       function mostrar(el, x, y) {

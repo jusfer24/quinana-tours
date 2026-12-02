@@ -1,4 +1,3 @@
-{# Una fila del itinerario por días (formset «dias»). Recibe `f`. #}
 <li class="formset-fila" data-fila{% if f.DELETE.value %} hidden{% endif %}>
   {% for campo in f.hidden_fields %}{{ campo }}{% endfor %}
   {% for error in f.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}

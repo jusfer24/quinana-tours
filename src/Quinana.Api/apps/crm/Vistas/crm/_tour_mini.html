@@ -1,4 +1,3 @@
-{# Un tour en pocas líneas: foto, título, destino y precio. Recibe `tour`. #}
 <li class="tour-mini">
   {% with foto=tour.foto_visible %}
     {% if foto %}<img src="{{ foto.url }}" alt="" loading="lazy" width="96" height="64">{% else %}<span class="tour-mini-sin-foto" aria-hidden="true"></span>{% endif %}

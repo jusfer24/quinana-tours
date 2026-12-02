@@ -1,7 +1,4 @@
 ---
-// Tarjeta de un tour: foto (la del tour o la de su destino), tipos de viaje, corazón de
-// favoritos, datos y botón para cotizar. La usan la portada (destacados y las copias de
-// «Para ti») y la página de todos los tours. Tocar el título abre la ventana del tour.
 import { Image } from "astro:assets";
 import { t, type Lang } from "../i18n/ui";
 import type { Medidas } from "../lib/fotos";
@@ -16,9 +13,7 @@ interface Props {
 	medida?: Medidas;
 	categoriaPorSlug: Map<string, Categoria>;
 	posicion?: number;
-	/** Animación de entrada al aparecer (no en las copias). */
 	revelar?: boolean;
-	/** Página con el formulario de cotización; sin ella, el formulario está en la misma página. */
 	cotizarEn?: string;
 }
 

@@ -1,5 +1,3 @@
-"""Validación de los datos que envían los formularios de acceso del sitio Astro."""
-
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -23,11 +21,7 @@ class StaffLoginSerializer(serializers.Serializer):
 
 
 class PerfilViajeroSerializer(serializers.Serializer):
-    """Preferencias de viaje. Todo opcional: se puede responder nada, algo o todo.
-
-    `intereses` y `destino_preferido` viajan como slug y nombre (no como IDs), para que el
-    sitio público no dependa de las claves internas de la base de datos.
-    """
+    """Por slug y nombre, no por id: el sitio no depende de las claves de la base de datos."""
 
     destino_preferido = serializers.SlugRelatedField(
         slug_field="name",
@@ -51,11 +45,7 @@ class PerfilViajeroSerializer(serializers.Serializer):
 
 @transaction.atomic
 def guardar_preferencias(usuario, datos):
-    """Crea o actualiza el perfil del viajero con los datos ya validados.
-
-    Solo escribe los campos que llegaron: una respuesta parcial no borra lo demás. Al final
-    deja al viajero en la cola de HubSpot (solo marca la fila; no llama a la API aquí).
-    """
+    """Solo escribe los campos recibidos: una respuesta parcial no borra el resto."""
     datos = dict(datos)
     intereses = datos.pop("intereses", None)
     perfil, _ = PerfilViajero.objects.get_or_create(usuario=usuario)
@@ -70,7 +60,6 @@ def guardar_preferencias(usuario, datos):
 
 
 def datos_perfil(perfil):
-    """Perfil en el formato que consume el sitio Astro."""
     if perfil is None:
         return None
     return {
@@ -85,7 +74,6 @@ class RegisterSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=150)
     email = serializers.EmailField(max_length=150)
     password = serializers.CharField(trim_whitespace=False)
-    # Preferencias del paso "cómo te gusta viajar": opcionales, el registro no depende de ellas.
     preferencias = PerfilViajeroSerializer(required=False)
 
     def validate_email(self, value):
@@ -95,7 +83,6 @@ class RegisterSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
-        # Las mismas reglas de contraseña que el resto de Django (AUTH_PASSWORD_VALIDATORS).
         user = User(username=attrs["email"], email=attrs["email"], first_name=attrs["full_name"])
         try:
             validate_password(attrs["password"], user)
@@ -105,7 +92,7 @@ class RegisterSerializer(serializers.Serializer):
 
     @transaction.atomic
     def create(self, validated_data):
-        # El correo hace de nombre de usuario: los viajeros inician sesión con su correo.
+        # El correo hace de nombre de usuario.
         user = User.objects.create_user(
             username=validated_data["email"],
             email=validated_data["email"],
@@ -115,6 +102,5 @@ class RegisterSerializer(serializers.Serializer):
         if validated_data.get("preferencias"):
             guardar_preferencias(user, validated_data["preferencias"])
         else:
-            # Sin preferencias igual es un cliente: entra a la cola de HubSpot con nombre y email.
             marcar_contacto_pendiente(user)
         return user

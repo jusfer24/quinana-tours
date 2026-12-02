@@ -1,5 +1,3 @@
-"""Cotización pedida con la cuenta del sitio: queda ligada al viajero y al regalo que aplicó."""
-
 from datetime import timedelta
 from decimal import Decimal
 
@@ -80,8 +78,6 @@ class CotizarConCuentaTests(TestCase):
 
 
 class DescuentoDeBienvenidaTests(CotizarConCuentaTests):
-    """El 10% de temporada se aplica solo en la primera cotización de un viajero con cuenta."""
-
     def test_me_avisa_la_bienvenida_hasta_que_cotiza(self):
         self.client.force_login(self.ana)
         self.assertEqual(self.client.get("/api/auth/me/").json()["bienvenida"], 10)
@@ -107,7 +103,7 @@ class DescuentoDeBienvenidaTests(CotizarConCuentaTests):
         self.assertIsNone(LeadCotizacion.objects.get().descuento_bienvenida)
 
     def test_si_ya_cotizo_con_su_correo_sin_cuenta_no_hay_bienvenida(self):
-        self.post()  # antes de crear la cuenta (mismo correo)
+        self.post()
         self.client.force_login(self.ana)
         self.assertIsNone(self.client.get("/api/auth/me/").json()["bienvenida"])
         self.post()
@@ -125,7 +121,7 @@ class DescuentoDeBienvenidaTests(CotizarConCuentaTests):
 
     def test_la_lista_de_beneficios_muestra_la_bienvenida_para_todos(self):
         self.client.force_login(self.ana)
-        self.post()  # Ana usa su bienvenida; Luis la tiene pendiente.
+        self.post()
         staff = get_user_model().objects.create_superuser(username="jefa", email="jefa@quinana.test", password="x")
         self.client.force_login(staff)
         respuesta = self.client.get(reverse("regalo_list"))

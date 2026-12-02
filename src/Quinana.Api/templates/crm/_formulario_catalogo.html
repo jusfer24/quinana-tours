@@ -1,10 +1,4 @@
-{% comment %}
-  Comportamiento de los formularios del catálogo (tour y destino). Se incluye dentro del
-  <form data-catalogo>.
-  - Foto: la zona acepta clic o arrastrar; muestra el nombre del archivo y una vista previa.
-  - Al editar (hay `object`), pide confirmar antes de guardar y lista lo que cambió, porque
-    lo guardado es lo que ve el viajero. Si no cambió nada, guarda sin preguntar.
-{% endcomment %}
+{# Al editar pide confirmar y lista lo que cambió: lo guardado es lo que ve el viajero. #}
 {% if object %}
   <dialog class="confirm-dialog" id="confirmar-cambios" aria-labelledby="confirmar-titulo">
     <h2 id="confirmar-titulo">¿Guardar los cambios?</h2>
@@ -22,7 +16,6 @@
   (function () {
     const form = document.currentScript.closest("form");
 
-    // ---------- Foto: nombre del archivo, vista previa y arrastrar y soltar ----------
     const figura = form.querySelector(".photo-current");
     const figuraInicial = figura ? figura.innerHTML : "";
 
@@ -76,7 +69,6 @@
       });
     });
 
-    // ---------- Confirmar antes de guardar los cambios ----------
     const dialogo = document.getElementById("confirmar-cambios");
     if (!dialogo) return;
 

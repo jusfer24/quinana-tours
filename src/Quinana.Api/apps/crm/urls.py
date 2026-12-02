@@ -1,5 +1,3 @@
-"""Rutas del panel interno (/crm/)."""
-
 from django.urls import include, path
 
 from tours.urls import categoria_urlpatterns, destino_urlpatterns
@@ -24,7 +22,7 @@ urlpatterns = [
     path("cotizaciones/<int:pk>/", LeadDetailView.as_view(), name="lead_detail"),
     path("clientes/", ClienteListView.as_view(), name="cliente_list"),
     path("clientes/<int:pk>/", ClienteDetailView.as_view(), name="cliente_detail"),
-    # Beneficios (en el código se llaman Regalo / regalo_*).
+    # Beneficios (en el código, Regalo).
     path("beneficios/", RegaloListView.as_view(), name="regalo_list"),
     path("beneficios/nuevo/", RegaloCreateView.as_view(), name="regalo_create"),
     path("beneficios/<int:pk>/", RegaloDetailView.as_view(), name="regalo_detail"),

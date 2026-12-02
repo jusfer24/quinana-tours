@@ -1,10 +1,4 @@
 ---
-// «Antes de viajar»: tres consejos con su gráfico.
-//   1. La mejor época: calendario de 12 meses con las temporadas (Galápagos y ballenas en la Costa).
-//   2. La altura: altímetro del nivel del mar a 6.000 m con la Costa, Quito y el Cotopaxi.
-//   3. Qué llevar: etiquetas con ícono y la región donde hace falta.
-// A la izquierda, una foto de los Andes (del CRM) con la altura de Quito.
-// Las barras crecen al aparecer en pantalla (data-revelar → data-visto, ver Layout).
 import { Image } from "astro:assets";
 import { t, type Lang } from "../i18n/ui";
 import { medidasDeFotos } from "../lib/fotos";
@@ -58,7 +52,6 @@ const enTemporada = (mes: number, desde: number, hasta: number) => (desde <= has
 	</div>
 
 	<div class="grid min-w-0 gap-6 sm:grid-cols-2">
-		<!-- 1. La mejor época -->
 		<article class="antes-tarjeta min-w-0 rounded-3xl border border-borde bg-white p-6 sm:col-span-2" data-revelar>
 			<div class="flex items-center gap-3">
 				<span class="antes-icono grid h-11 w-11 place-items-center rounded-full bg-terracota text-white"><Icon name="calendar" class="h-5 w-5" /></span>
@@ -86,7 +79,6 @@ const enTemporada = (mes: number, desde: number, hasta: number) => (desde <= has
 			</div>
 		</article>
 
-		<!-- 2. La altura -->
 		<article class="antes-tarjeta min-w-0 rounded-3xl border border-borde bg-white p-6" data-revelar style="--i:1">
 			<div class="flex items-center gap-3">
 				<span class="antes-icono grid h-11 w-11 place-items-center rounded-full bg-laguna text-white"><Icon name="mountain" class="h-5 w-5" /></span>
@@ -116,7 +108,6 @@ const enTemporada = (mes: number, desde: number, hasta: number) => (desde <= has
 			</div>
 		</article>
 
-		<!-- 3. Qué llevar -->
 		<article class="antes-tarjeta min-w-0 rounded-3xl border border-borde bg-white p-6" data-revelar style="--i:2">
 			<div class="flex items-center gap-3">
 				<span class="antes-icono grid h-11 w-11 place-items-center rounded-full bg-selva text-white"><Icon name="backpack" class="h-5 w-5" /></span>
@@ -143,7 +134,6 @@ const enTemporada = (mes: number, desde: number, hasta: number) => (desde <= has
 </section>
 
 <style>
-	/* Tarjetas: se elevan al pasar el cursor y el ícono gira un poco. */
 	.antes-tarjeta {
 		transition:
 			opacity 0.7s ease,
@@ -170,7 +160,6 @@ const enTemporada = (mes: number, desde: number, hasta: number) => (desde <= has
 		}
 	}
 
-	/* Gráficos: crecen cuando la tarjeta aparece en pantalla. */
 	.antes-mes {
 		transition: scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
 		transition-delay: calc(var(--j, 0) * 0.035s + 0.25s);

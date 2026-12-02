@@ -1,8 +1,4 @@
 {% extends "crm/base_crm.html" %}
-{% comment %}
-  Catálogo de tours: cada tarjeta muestra lo mismo que la tarjeta del sitio público (foto, destino,
-  duración, título, descripción y precio), en el mismo orden que la portada.
-{% endcomment %}
 
 {% block title %}Tours · CRM Quinana Tours{% endblock %}
 
@@ -84,7 +80,6 @@
     {% endif %}
   </div>
   <script>
-    // Las listas desplegables filtran al cambiar; la búsqueda, al pulsar Enter o «Filtrar».
     (function () {
       const form = document.querySelector(".filters--tours");
       if (!form) return;

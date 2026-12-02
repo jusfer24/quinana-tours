@@ -1,8 +1,3 @@
-{% comment %}
-  Campo de foto del catálogo: una zona para hacer clic o soltar la foto (el input nativo queda oculto
-  y la zona es su etiqueta) y, si ya hay una foto, la casilla para quitarla. El nombre del archivo
-  y la vista previa los pone el script de crm/_formulario_catalogo.html.
-{% endcomment %}
 <div class="photo-input">
   <label class="photo-drop" data-foto-zona>
     <input type="{{ widget.type }}" name="{{ widget.name }}" class="photo-drop-input"{% for name, value in widget.attrs.items %}{% if name != "class" and value is not False %} {{ name }}{% if value is not True %}="{{ value|stringformat:'s' }}"{% endif %}{% endif %}{% endfor %}>

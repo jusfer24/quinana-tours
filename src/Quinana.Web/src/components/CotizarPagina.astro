@@ -1,8 +1,4 @@
 ---
-// Página para solicitar una cotización (/cotizar/ y /en/cotizar/). Con sesión es personal:
-// saluda por el nombre, el formulario trae nombre y correo de la cuenta, sus favoritos se eligen
-// con un toque y puede aplicar uno de sus regalos. Llega con ?tour=ID y/o ?regalo=ID (desde una
-// tarjeta, la ventana de un tour o el panel de regalos). Sin sesión es el formulario de siempre.
 import { Image } from "astro:assets";
 import banner from "../assets/destinos/cotopaxi-banner.jpg";
 import { cotizarPath, t, toursPath, type Lang } from "../i18n/ui";
@@ -22,7 +18,6 @@ const destinoLabel = (name: string) => {
 	const destino = destinos.find((d) => d.name === name);
 	return destino ? destinoText(destino, lang).label : name;
 };
-// Datos mínimos de cada tour para las fichas de favoritos (se arman en el navegador).
 const fichas = Object.fromEntries(
 	tours.map((tour) => [tour.id, { titulo: tour.title, destino: destinoLabel(tour.destination), dias: text.tours.days(tour.duration_days) }]),
 );
@@ -50,7 +45,6 @@ const fichas = Object.fromEntries(
 					}
 				</ul>
 
-				<!-- Solo con sesión: favoritos y regalos -->
 				<div class="mt-10 space-y-8" data-personal hidden>
 					<section aria-labelledby="cotizar-favoritos">
 						<h2 id="cotizar-favoritos" class="flex items-center gap-2 text-sm font-bold tracking-wide text-white/80 uppercase">
@@ -110,7 +104,6 @@ const fichas = Object.fromEntries(
 		return el;
 	};
 
-	// Favoritos: un toque elige el tour en el formulario (QuoteForm escucha [data-cotizar-tour]).
 	function fichaFavorito(id: number) {
 		const ficha = fichas[id];
 		if (!ficha) return null;
@@ -128,7 +121,6 @@ const fichas = Object.fromEntries(
 		return li;
 	}
 
-	// Regalos: «Aplicar» lo deja en el formulario (y elige su tour, si es para uno).
 	function fichaRegalo(regalo: Regalo) {
 		const li = crear("li", "cotizar-regalo flex items-center gap-3 rounded-2xl bg-white/95 p-3 text-tinta shadow-lg");
 		li.dataset.regalo = String(regalo.id);
@@ -183,7 +175,6 @@ const fichas = Object.fromEntries(
 			pintarFavoritoElegido();
 		}
 	});
-	// Si el viajero cambia el tour en el formulario, la ficha elegida se actualiza.
 	document.addEventListener("change", (event) => {
 		const select = event.target as HTMLElement;
 		if (select.id === "quote-tour") {
@@ -204,7 +195,6 @@ const fichas = Object.fromEntries(
 		const regalos = sesion.regalos ?? [];
 		listaRegalos.replaceChildren(...regalos.map(fichaRegalo));
 		document.querySelector<HTMLElement>("[data-bloque-regalos]")!.hidden = regalos.length === 0;
-		// ?regalo=ID (desde «Usar en mi cotización»): se aplica al llegar.
 		if (primeraVez) {
 			primeraVez = false;
 			const pedido = regalos.find((r) => String(r.id) === params.get("regalo"));

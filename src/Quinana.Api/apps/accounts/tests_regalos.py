@@ -1,5 +1,3 @@
-"""Regalos del viajero: los ve en /api/auth/me/ y los marca como leídos."""
-
 from datetime import timedelta
 from decimal import Decimal
 
@@ -47,7 +45,6 @@ class RegalosTests(TestCase):
         self.assertEqual(regalo["tour"], self.tour.pk)
         self.assertEqual(regalo["tour_titulo"], "Quilotoa")
         self.assertFalse(regalo["leido"])
-        # Un tour en borrador no se ofrece.
         self.assertIsNone(next(r for r in self.regalos() if r["titulo"] == "Sin tour visible")["tour"])
 
     def test_marcar_leidos(self):
@@ -56,7 +53,6 @@ class RegalosTests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual({r["id"]: r["leido"] for r in respuesta.json()["regalos"]}[uno], True)
         self.assertEqual(sum(not r["leido"] for r in respuesta.json()["regalos"]), 1)
-        # Sin ids: todos.
         self.client.post("/api/auth/regalos/leidos/", {}, format="json")
         self.assertTrue(all(r["leido"] for r in self.regalos()))
 

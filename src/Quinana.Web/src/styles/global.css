@@ -1,20 +1,18 @@
 @import "tailwindcss";
 
-/* Paleta "Selva y tierra": la misma del acceso (login.astro) y del panel de Django.
-   Genera clases como bg-selva, text-terracota, border-borde… */
+/* Genera clases como bg-selva o text-terracota; la misma paleta que login.astro y el panel de Django. */
 @theme {
-	--color-selva: #1f3d2b; /* verde bosque: títulos y botones principales */
+	--color-selva: #1f3d2b;
 	--color-selva-claro: #2e5a3f;
-	--color-laguna: #134e4a; /* verde azulado: el mar del perfil de altitud */
+	--color-laguna: #134e4a;
 	--color-laguna-profundo: #0b3533;
-	--color-terracota: #c2562e; /* acento: llamados a la acción */
+	--color-terracota: #c2562e;
 	--color-terracota-oscuro: #a4461f;
-	--color-crema: #faf6ee; /* fondo claro de secciones */
-	--color-tinta: #1b2420; /* texto */
-	--color-musgo: #5d6b63; /* texto secundario */
+	--color-crema: #faf6ee;
+	--color-tinta: #1b2420;
+	--color-musgo: #5d6b63;
 	--color-borde: #cddbd1;
 
-	/* Fuentes servidas por Astro (ver `fonts` en astro.config.mjs y <Font/> en Layout). */
 	--font-sans: var(--font-instrument), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--font-display: var(--font-bricolage), system-ui, sans-serif;
 	--font-serif: var(--font-instrument-serif), Georgia, serif;
@@ -40,16 +38,11 @@
 	}
 }
 
-/* Transición suave al navegar entre páginas (/ <-> /login, /es <-> /en). Sin JavaScript;
-   los navegadores que no la soportan simplemente cambian de página. */
 @view-transition {
 	navigation: auto;
 }
 
-/* ---------- Microtransiciones: aparición al hacer scroll ----------
-   Lo marcado con data-revelar entra deslizándose al aparecer en pantalla (script en Layout).
-   --i escalona los elementos de una misma fila. Solo se oculta cuando el script está activo
-   (clase .con-revelar en <html>): sin JavaScript todo se ve normal. */
+/* Solo se oculta con .con-revelar en <html> (lo pone el script): sin JavaScript todo se ve. */
 .con-revelar [data-revelar] {
 	transition:
 		opacity 0.7s ease,
@@ -60,7 +53,6 @@
 	opacity: 0;
 	translate: 0 28px;
 }
-/* Tarjetas de tours: se elevan al pasar el cursor. */
 .con-revelar .tarjeta-tour[data-visto] {
 	transition-delay: 0s;
 }
@@ -73,13 +65,11 @@
 	}
 }
 
-/* Reacomodo animado de las tarjetas al filtrar (View Transitions API). */
 ::view-transition-group(*) {
 	animation-duration: 0.4s;
 	animation-timing-function: var(--ease-suave);
 }
 
-/* Respeta "reducir movimiento": sin animaciones ni scroll suave. */
 @media (prefers-reduced-motion: reduce) {
 	html {
 		scroll-behavior: auto;
