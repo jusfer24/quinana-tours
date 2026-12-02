@@ -1,5 +1,5 @@
 {% comment %}
-  Estado de un regalo en la bandeja de un cliente. Recibe `entrega` (RegaloEntregado).
+  Estado de un beneficio en la bandeja de un cliente. Recibe `entrega` (RegaloEntregado).
   Usado o retirado: ya no lo ve en el sitio.
 {% endcomment %}{% if entrega.estado == "usado" %}<span class="badge badge--usado">Usado</span>{% if entrega.cotizacion %} <a class="link link--sm" href="{% url 'lead_detail' entrega.cotizacion_id %}">en {{ entrega.cotizacion.tour }}</a>{% endif %}
 {% elif entrega.estado == "retirado" %}<span class="badge">Retirado</span>

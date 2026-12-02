@@ -1,12 +1,12 @@
 {% extends "crm/base_crm.html" %}
 
-{% block title %}Retirar regalo · CRM Quinana Tours{% endblock %}
+{% block title %}Retirar beneficio · CRM Quinana Tours{% endblock %}
 
 {% block content %}
   <div class="card card--narrow card--center">
-    <h1>Retirar regalo</h1>
+    <h1>Retirar beneficio</h1>
     <p class="muted">
-      ¿Seguro que deseas retirar <strong>«{{ regalo.titulo }}»</strong>? Desaparecerá del círculo de regalos de
+      ¿Seguro que deseas retirar <strong>«{{ regalo.titulo }}»</strong>? Desaparecerá del círculo de beneficios de
       {{ regalo.entregas.count }} cliente{{ regalo.entregas.count|pluralize }}. Las cotizaciones que ya lo usaron no cambian.
     </p>
 

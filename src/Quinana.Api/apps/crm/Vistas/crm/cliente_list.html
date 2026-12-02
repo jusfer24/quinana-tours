@@ -1,8 +1,8 @@
 {% extends "crm/base_crm.html" %}
 {% comment %}
   Clientes: viajeros con cuenta en el sitio. Tocar una fila abre su ficha en la ventana flotante
-  (base_crm.html). Se eligen con las casillas para enviarles un regalo (el formulario lleva a
-  «Nuevo regalo» con ?c=… ya elegidos).
+  (base_crm.html). Se eligen con las casillas para enviarles un beneficio (el formulario lleva a
+  «Nuevo beneficio» con ?c=… ya elegidos).
 {% endcomment %}
 
 {% block title %}Clientes · CRM Quinana Tours{% endblock %}
@@ -15,8 +15,8 @@
         <p class="muted muted--tight">{{ total_clientes }} viajero{{ total_clientes|pluralize }} con cuenta en el sitio.</p>
       </div>
       <div class="header-actions">
-        <a class="btn btn-secondary" href="{% url 'regalo_list' %}">{% include "crm/_icono.html" with nombre="regalo" %} Regalos enviados</a>
-        {% if perms.tours.add_regalo and total_clientes %}<a class="btn btn-primary" href="{% url 'regalo_create' %}?todos=1">{% include "crm/_icono.html" with nombre="regalo" %} Regalo para todos</a>{% endif %}
+        <a class="btn btn-secondary" href="{% url 'regalo_list' %}">{% include "crm/_icono.html" with nombre="regalo" %} Beneficios enviados</a>
+        {% if perms.tours.add_regalo and total_clientes %}<a class="btn btn-primary" href="{% url 'regalo_create' %}?todos=1">{% include "crm/_icono.html" with nombre="regalo" %} Beneficio para todos</a>{% endif %}
       </div>
     </div>
 
@@ -42,7 +42,7 @@
         <div class="seleccion-barra" data-seleccion-barra>
           <label class="check-todos"><input type="checkbox" data-elegir-todos> Elegir los de esta página</label>
           <span class="muted" data-seleccion-cuenta aria-live="polite"></span>
-          <button type="submit" class="btn btn-primary btn-sm" data-seleccion-enviar disabled>{% include "crm/_icono.html" with nombre="regalo" %} Enviar regalo</button>
+          <button type="submit" class="btn btn-primary btn-sm" data-seleccion-enviar disabled>{% include "crm/_icono.html" with nombre="regalo" %} Enviar beneficio</button>
         </div>
       {% endif %}
 
@@ -55,7 +55,7 @@
               <th scope="col">Cómo le gusta viajar</th>
               <th scope="col" class="num">Favoritos</th>
               <th scope="col" class="num">Cotizaciones</th>
-              <th scope="col" class="num">Regalos</th>
+              <th scope="col" class="num">Beneficios</th>
               <th scope="col">Registro</th>
             </tr>
           </thead>

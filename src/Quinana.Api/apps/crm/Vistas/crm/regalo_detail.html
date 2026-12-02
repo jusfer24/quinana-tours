@@ -1,12 +1,12 @@
 {% extends "crm/base_crm.html" %}
 {% comment %}
-  Un regalo enviado: qué es y, por cliente, si ya lo leyó y si lo usó en una cotización.
+  Un beneficio enviado: qué es y, por cliente, si ya lo leyó y si lo usó en una cotización.
 {% endcomment %}
 
-{% block title %}{{ regalo.titulo }} · Regalos · CRM Quinana Tours{% endblock %}
+{% block title %}{{ regalo.titulo }} · Beneficios · CRM Quinana Tours{% endblock %}
 
 {% block content %}
-  <a class="back-link back-link--light" href="{% url 'regalo_list' %}">← Regalos</a>
+  <a class="back-link back-link--light" href="{% url 'regalo_list' %}">← Beneficios</a>
 
   <div class="detail">
     <div class="detail-main">
@@ -60,8 +60,8 @@
       {% if perms.tours.delete_regalo %}
         <section class="card">
           <h2 class="section-title">Retirar</h2>
-          <p class="muted">Desaparece del círculo de regalos de todos sus clientes. Las cotizaciones que ya lo usaron no cambian.</p>
-          <a class="btn btn-danger btn-sm btn-full" href="{% url 'regalo_delete' regalo.pk %}">Retirar regalo</a>
+          <p class="muted">Desaparece del círculo de beneficios de todos sus clientes. Las cotizaciones que ya lo usaron no cambian.</p>
+          <a class="btn btn-danger btn-sm btn-full" href="{% url 'regalo_delete' regalo.pk %}">Retirar beneficio</a>
         </section>
       {% endif %}
     </aside>

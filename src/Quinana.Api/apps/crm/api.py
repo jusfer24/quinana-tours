@@ -81,7 +81,7 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
         if usuario is not None and usuario.is_authenticated:
             entrega = RegaloEntregado.objects.activos().filter(pk=value, usuario=usuario).select_related("regalo").first()
         if entrega is None:
-            raise serializers.ValidationError("Ese regalo ya no está disponible.")
+            raise serializers.ValidationError("Ese beneficio ya no está disponible.")
         return entrega
 
     def validate_telefono(self, value):

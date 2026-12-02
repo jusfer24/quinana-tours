@@ -442,7 +442,7 @@ class LeadCotizacion(models.Model):
     )
     regalo = models.ForeignKey(
         "Regalo", on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="cotizaciones", verbose_name="regalo aplicado",
+        related_name="cotizaciones", verbose_name="beneficio aplicado",
     )
     # Descuento de bienvenida (%) de la primera cotización de un viajero con cuenta. Se guarda el
     # % de ese momento: si cambia la política, las cotizaciones anteriores no cambian.
@@ -794,8 +794,8 @@ class Regalo(models.Model):
 
     class Meta:
         ordering = ["-creado"]
-        verbose_name = "regalo"
-        verbose_name_plural = "regalos"
+        verbose_name = "beneficio"
+        verbose_name_plural = "beneficios"
 
     def __str__(self):
         return self.titulo
@@ -832,7 +832,7 @@ class RegaloEntregado(models.Model):
     """Un regalo en la bandeja de un viajero: cuándo lo leyó, si lo usó (y en qué cotización) o si
     el equipo se lo retiró. Usado o retirado, deja de verse en el sitio."""
 
-    regalo = models.ForeignKey(Regalo, on_delete=models.CASCADE, related_name="entregas", verbose_name="regalo")
+    regalo = models.ForeignKey(Regalo, on_delete=models.CASCADE, related_name="entregas", verbose_name="beneficio")
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="regalos", verbose_name="viajero",
     )
@@ -849,8 +849,8 @@ class RegaloEntregado(models.Model):
 
     class Meta:
         ordering = ["-entregado"]
-        verbose_name = "regalo entregado"
-        verbose_name_plural = "regalos entregados"
+        verbose_name = "beneficio entregado"
+        verbose_name_plural = "beneficios entregados"
         constraints = [models.UniqueConstraint(fields=["regalo", "usuario"], name="regalo_unico_por_viajero")]
 
     def __str__(self):

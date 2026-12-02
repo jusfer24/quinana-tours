@@ -136,7 +136,7 @@ class RegaloCreateView(StaffRequiredMixin, PermissionRequiredMixin, CreateView):
             [RegaloEntregado(regalo=self.object, usuario=u) for u in destinatarios], ignore_conflicts=True
         )
         n = len(destinatarios)
-        messages.success(self.request, f"Regalo «{self.object.titulo}» enviado a {n} cliente{'s' if n != 1 else ''}.")
+        messages.success(self.request, f"Beneficio «{self.object.titulo}» enviado a {n} cliente{'s' if n != 1 else ''}.")
         return redirect("regalo_detail", self.object.pk)
 
 
@@ -170,7 +170,7 @@ class RegaloDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
     seccion = "regalos"
 
     def get_success_url(self):
-        messages.success(self.request, f"Regalo «{self.object.titulo}» retirado.")
+        messages.success(self.request, f"Beneficio «{self.object.titulo}» retirado.")
         return reverse("regalo_list")
 
 
@@ -188,7 +188,7 @@ class RegaloEntregaAccionView(StaffRequiredMixin, PermissionRequiredMixin, View)
         accion = request.POST.get("accion")
         nombre = entrega.usuario.first_name or entrega.usuario.email
         if entrega.usado:
-            messages.error(request, "Ese regalo ya se usó en una cotización: no se puede cambiar.")
+            messages.error(request, "Ese beneficio ya se usó en una cotización: no se puede cambiar.")
         elif accion == "retirar":
             entrega.retirado = timezone.now()
             entrega.save(update_fields=["retirado"])

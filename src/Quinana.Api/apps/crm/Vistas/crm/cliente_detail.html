@@ -1,7 +1,7 @@
 {% extends base_ficha %}
 {% comment %}
   Ficha de un cliente: cómo le gusta viajar, sus favoritos y recomendaciones (lo mismo que ve en
-  «Para ti»), sus cotizaciones y los regalos que recibió.
+  «Para ti»), sus cotizaciones y los beneficios que recibió.
 {% endcomment %}
 
 {% block title %}{{ cliente.first_name|default:cliente.email }} · Clientes · CRM Quinana Tours{% endblock %}
@@ -19,7 +19,7 @@
             <p class="muted muted--tight">{{ cliente.email }} · cliente desde el {{ cliente.date_joined|date:"d M Y" }}{% if cliente.last_login %} · última visita hace {{ cliente.last_login|timesince }}{% endif %}</p>
           </div>
           {% if perms.tours.add_regalo %}
-            <a class="btn btn-primary" href="{% url 'regalo_create' %}?para={{ cliente.pk }}">{% include "crm/_icono.html" with nombre="regalo" %} Enviar regalo</a>
+            <a class="btn btn-primary" href="{% url 'regalo_create' %}?para={{ cliente.pk }}">{% include "crm/_icono.html" with nombre="regalo" %} Enviar beneficio</a>
           {% endif %}
         </div>
 
@@ -91,7 +91,7 @@
     {# ---------- Columna lateral: regalos ---------- #}
     <aside class="detail-side">
       <section class="card">
-        <h2 class="section-title">{% include "crm/_icono.html" with nombre="regalo" %} Regalos <span class="badge">{{ regalos|length }}</span></h2>
+        <h2 class="section-title">{% include "crm/_icono.html" with nombre="regalo" %} Beneficios <span class="badge">{{ regalos|length }}</span></h2>
         {% if bienvenida %}
           <p class="bienvenida-pendiente">
             <strong>{{ bienvenida }}% de bienvenida pendiente</strong>
@@ -115,10 +115,10 @@
             {% endfor %}
           </ul>
         {% else %}
-          <p class="muted">Todavía no le enviaron regalos.</p>
+          <p class="muted">Todavía no le enviaron beneficios.</p>
         {% endif %}
         {% if perms.tours.add_regalo %}
-          <a class="btn btn-secondary btn-sm btn-full" href="{% url 'regalo_create' %}?para={{ cliente.pk }}">+ Enviarle un regalo</a>
+          <a class="btn btn-secondary btn-sm btn-full" href="{% url 'regalo_create' %}?para={{ cliente.pk }}">+ Enviarle un beneficio</a>
         {% endif %}
       </section>
     </aside>

@@ -1,21 +1,21 @@
 {% extends "crm/base_crm.html" %}
 {% comment %}
-  Nuevo regalo: qué se regala (título, mensaje, % de descuento, tour, vencimiento) y a quién
+  Nuevo beneficio: qué se regala (título, mensaje, % de descuento, tour, vencimiento) y a quién
   (clientes elegidos o todos). A la derecha, cómo lo verá el cliente en el sitio.
 {% endcomment %}
 
-{% block title %}Nuevo regalo · CRM Quinana Tours{% endblock %}
+{% block title %}Nuevo beneficio · CRM Quinana Tours{% endblock %}
 
 {% block content %}
-  <a class="back-link back-link--light" href="{% url 'regalo_list' %}">← Regalos</a>
+  <a class="back-link back-link--light" href="{% url 'regalo_list' %}">← Beneficios</a>
 
   <form method="post" class="regalo-editor" novalidate data-regalo-form>
     {% csrf_token %}
     <div class="detail">
       <div class="detail-main">
         <section class="card">
-          <h1>Nuevo regalo</h1>
-          <p class="muted">El cliente lo verá en el círculo de regalos del sitio, como una notificación, y podrá aplicarlo al pedir su cotización.</p>
+          <h1>Nuevo beneficio</h1>
+          <p class="muted">El cliente lo verá en el círculo de beneficios del sitio, como una notificación, y podrá aplicarlo al pedir su cotización.</p>
           {% for error in form.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
 
           <div class="form form--grid">
@@ -58,7 +58,7 @@
         </section>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary">{% include "crm/_icono.html" with nombre="regalo" %} Enviar regalo</button>
+          <button type="submit" class="btn btn-primary">{% include "crm/_icono.html" with nombre="regalo" %} Enviar beneficio</button>
           <a href="{% url 'regalo_list' %}" class="btn btn-secondary">Cancelar</a>
         </div>
       </div>
@@ -68,11 +68,11 @@
         <section class="card regalo-vista">
           <h2 class="section-title">Así lo verá el cliente</h2>
           <div class="regalo-previa">
-            <div class="regalo-previa-cabecera">Tus regalos</div>
+            <div class="regalo-previa-cabecera">Tus beneficios</div>
             <div class="regalo-previa-tarjeta">
               <span class="regalo-previa-sello" data-previa-sello hidden><strong data-previa-pct></strong><small>de descuento</small></span>
               <span>
-                <strong data-previa-titulo>Título del regalo</strong>
+                <strong data-previa-titulo>Título del beneficio</strong>
                 <span class="regalo-previa-mensaje" data-previa-mensaje>El mensaje que leerá el cliente.</span>
                 <span class="regalo-previa-chips"><span data-previa-tour>En cualquier tour</span><span data-previa-vence hidden></span></span>
                 <span class="regalo-previa-usar">Usar en mi cotización →</span>
@@ -117,7 +117,7 @@
       const campo = (n) => form.elements.namedItem(n);
       const pct = campo("descuento_pct"), titulo = campo("titulo"), mensaje = campo("mensaje"), tour = campo("tour"), vence = campo("vence");
       function pintarPrevia() {
-        $("[data-previa-titulo]").textContent = titulo.value.trim() || "Título del regalo";
+        $("[data-previa-titulo]").textContent = titulo.value.trim() || "Título del beneficio";
         $("[data-previa-mensaje]").textContent = mensaje.value.trim() || "El mensaje que leerá el cliente.";
         $("[data-previa-sello]").hidden = !pct.value;
         $("[data-previa-pct]").textContent = pct.value ? pct.value + "%" : "";

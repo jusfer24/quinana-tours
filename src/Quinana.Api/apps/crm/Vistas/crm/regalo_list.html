@@ -1,21 +1,21 @@
 {% extends "crm/base_crm.html" %}
 {% comment %}
-  Regalos enviados: qué beneficio es, a cuántos clientes llegó, cuántos lo leyeron y cuántos lo
+  Beneficios enviados: qué beneficio es, a cuántos clientes llegó, cuántos lo leyeron y cuántos lo
   usaron al pedir una cotización.
 {% endcomment %}
 
-{% block title %}Regalos · CRM Quinana Tours{% endblock %}
+{% block title %}Beneficios · CRM Quinana Tours{% endblock %}
 
 {% block content %}
   <div class="card">
     <div class="card-header">
       <div>
-        <h1>Regalos</h1>
-        <p class="muted muted--tight">Beneficios que el cliente ve en el círculo de regalos del sitio, como una notificación.</p>
+        <h1>Beneficios</h1>
+        <p class="muted muted--tight">Beneficios que el cliente ve en el círculo de beneficios del sitio, como una notificación.</p>
       </div>
       <div class="header-actions">
         <a class="btn btn-secondary" href="{% url 'cliente_list' %}">{% include "crm/_icono.html" with nombre="clientes" %} Clientes</a>
-        {% if perms.tours.add_regalo %}<a class="btn btn-primary" href="{% url 'regalo_create' %}">+ Nuevo regalo</a>{% endif %}
+        {% if perms.tours.add_regalo %}<a class="btn btn-primary" href="{% url 'regalo_create' %}">+ Nuevo beneficio</a>{% endif %}
       </div>
     </div>
 
@@ -23,7 +23,7 @@
       <table class="table table--regalos">
         <thead>
           <tr>
-            <th scope="col">Regalo</th>
+            <th scope="col">Beneficio</th>
             <th scope="col">Beneficio</th>
             <th scope="col">Vence</th>
             <th scope="col" class="num">Enviado a</th>
@@ -54,7 +54,7 @@
           {% empty %}
             <tr>
               <td colspan="7" class="empty">
-                Todavía no se envió ningún regalo.
+                Todavía no se envió ningún beneficio.
                 {% if perms.tours.add_regalo %}<a class="link" href="{% url 'regalo_create' %}">Crear el primero</a>{% endif %}
               </td>
             </tr>

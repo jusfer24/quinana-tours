@@ -75,7 +75,7 @@ class CotizarConCuentaTests(TestCase):
         staff = get_user_model().objects.create_user(username="staff", password="x", is_staff=True)
         self.client.force_login(staff)
         respuesta = self.client.get(reverse("lead_detail", args=[LeadCotizacion.objects.get().pk]))
-        self.assertContains(respuesta, "Regalo aplicado:")
+        self.assertContains(respuesta, "Beneficio aplicado:")
         self.assertContains(respuesta, "10% de bienvenida")
 
 

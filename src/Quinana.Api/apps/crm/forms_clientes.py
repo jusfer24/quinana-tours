@@ -79,7 +79,7 @@ class ClienteChoiceField(forms.ModelMultipleChoiceField):
 
 
 class RegaloForm(EstiloPanelMixin, forms.ModelForm):
-    """Nuevo regalo y a quién se envía: a los clientes elegidos o a todos."""
+    """Nuevo beneficio (modelo Regalo) y a quién se envía: a los clientes elegidos o a todos."""
 
     PARA_ELEGIDOS = "elegidos"
     PARA_TODOS = "todos"

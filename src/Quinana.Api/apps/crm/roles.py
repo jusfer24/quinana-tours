@@ -32,7 +32,7 @@ ROLES = {
     ),
     "ventas": (
         "Ventas",
-        "Cotizaciones, clientes y regalos: registra, mueve y cierra cotizaciones, anota pagos y envía regalos.",
+        "Cotizaciones, clientes y beneficios: registra, mueve y cierra cotizaciones, anota pagos y envía beneficios.",
         VENTAS,
     ),
     "catalogo": (
