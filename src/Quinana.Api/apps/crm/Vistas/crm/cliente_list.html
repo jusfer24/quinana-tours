@@ -1,0 +1,141 @@
+{% extends "crm/base_crm.html" %}
+{% comment %}
+  Clientes: viajeros con cuenta en el sitio. Se eligen con las casillas para enviarles un regalo
+  (el formulario lleva a «Nuevo regalo» con ?c=… ya elegidos).
+{% endcomment %}
+
+{% block title %}Clientes · CRM Quinana Tours{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h1>Clientes</h1>
+        <p class="muted muted--tight">{{ total_clientes }} viajero{{ total_clientes|pluralize }} con cuenta en el sitio.</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn-secondary" href="{% url 'regalo_list' %}">{% include "crm/_icono.html" with nombre="regalo" %} Regalos enviados</a>
+        {% if perms.tours.add_regalo and total_clientes %}<a class="btn btn-primary" href="{% url 'regalo_create' %}?todos=1">{% include "crm/_icono.html" with nombre="regalo" %} Regalo para todos</a>{% endif %}
+      </div>
+    </div>
+
+    <form method="get" class="filters filters--clientes" role="search" aria-label="Filtrar clientes">
+      {% for field in filtro %}
+        <div class="field field--compact field--{{ field.name }}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+        </div>
+      {% endfor %}
+      <div class="filters-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
+        {% if filtro.activo %}<a class="link" href="?">Quitar filtros</a>{% endif %}
+      </div>
+    </form>
+
+    <p class="muted muted--tight result-count">
+      {% if filtro.activo %}{{ paginator.count }} de {{ total_clientes }} clientes coinciden{% else %}{{ paginator.count }} cliente{{ paginator.count|pluralize }}{% endif %}{% if is_paginated %} · página {{ page_obj.number }} de {{ paginator.num_pages }}{% endif %}
+    </p>
+
+    <form method="get" action="{% url 'regalo_create' %}" class="clientes-form" data-clientes-form>
+      {% if perms.tours.add_regalo %}
+        <div class="seleccion-barra" data-seleccion-barra>
+          <label class="check-todos"><input type="checkbox" data-elegir-todos> Elegir los de esta página</label>
+          <span class="muted" data-seleccion-cuenta aria-live="polite"></span>
+          <button type="submit" class="btn btn-primary btn-sm" data-seleccion-enviar disabled>{% include "crm/_icono.html" with nombre="regalo" %} Enviar regalo</button>
+        </div>
+      {% endif %}
+
+      <div class="table-wrapper">
+        <table class="table table--clientes">
+          <thead>
+            <tr>
+              {% if perms.tours.add_regalo %}<th scope="col" class="col-check"><span class="visually-hidden">Elegir</span></th>{% endif %}
+              <th scope="col">Cliente</th>
+              <th scope="col">Cómo le gusta viajar</th>
+              <th scope="col" class="num">Favoritos</th>
+              <th scope="col" class="num">Cotizaciones</th>
+              <th scope="col" class="num">Regalos</th>
+              <th scope="col">Registro</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for cliente in clientes %}
+              <tr>
+                {% if perms.tours.add_regalo %}
+                  <td class="col-check"><input type="checkbox" name="c" value="{{ cliente.pk }}" aria-label="Elegir a {{ cliente.first_name|default:cliente.email }}"></td>
+                {% endif %}
+                <td>
+                  <a class="link" href="{% url 'cliente_detail' cliente.pk %}">{{ cliente.first_name|default:"(sin nombre)" }}</a>
+                  <span class="cell-sub">{{ cliente.email }}</span>
+                </td>
+                <td>
+                  {% with perfil=cliente.perfil_viajero %}
+                    {% if perfil and perfil.tiene_preferencias %}
+                      <ul class="chips">
+                        {% if perfil.destino_preferido %}<li class="chip chip--destino">{% include "crm/_icono.html" with nombre="destinos" %}{{ perfil.destino_preferido }}</li>{% endif %}
+                        {% for interes in perfil.intereses.all %}<li class="chip">{{ interes.nombre }}</li>{% endfor %}
+                      </ul>
+                      {% if perfil.frecuencia_viaje %}<span class="cell-sub">Viaja {{ perfil.get_frecuencia_viaje_display|lower }}</span>{% endif %}
+                    {% else %}
+                      <span class="muted">Sin preferencias</span>
+                    {% endif %}
+                  {% endwith %}
+                </td>
+                <td class="num">{{ cliente.n_favoritos|default:"—" }}</td>
+                <td class="num">{{ cliente.n_cotizaciones|default:"—" }}</td>
+                <td class="num">{{ cliente.n_regalos|default:"—" }}</td>
+                <td class="nowrap"><span title="{{ cliente.date_joined|date:'d/m/Y H:i' }}">{{ cliente.date_joined|date:"d M Y" }}</span></td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="7" class="empty">{% if filtro.activo %}Ningún cliente coincide con los filtros. <a class="link" href="?">Quitar filtros</a>{% else %}Todavía no hay viajeros registrados en el sitio.{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </form>
+
+    {% if is_paginated %}
+      <nav class="pagination" aria-label="Páginas">
+        {% if page_obj.has_previous %}<a class="btn btn-secondary btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">← Anterior</a>{% endif %}
+        <span>Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a class="btn btn-secondary btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}">Siguiente →</a>{% endif %}
+      </nav>
+    {% endif %}
+  </div>
+
+  <script>
+    (function () {
+      // Las listas desplegables filtran al cambiar.
+      const filtros = document.querySelector(".filters--clientes");
+      filtros?.querySelectorAll("select").forEach((select) => select.addEventListener("change", () => filtros.requestSubmit()));
+
+      // Selección para enviar un regalo: cuenta los elegidos y activa el botón.
+      const form = document.querySelector("[data-clientes-form]");
+      if (!form) return;
+      const casillas = [...form.querySelectorAll('input[name="c"]')];
+      const todos = form.querySelector("[data-elegir-todos]");
+      const cuenta = form.querySelector("[data-seleccion-cuenta]");
+      const enviar = form.querySelector("[data-seleccion-enviar]");
+      const barra = form.querySelector("[data-seleccion-barra]");
+      function pintar() {
+        const n = casillas.filter((c) => c.checked).length;
+        if (cuenta) cuenta.textContent = n ? n + (n === 1 ? " cliente elegido" : " clientes elegidos") : "";
+        if (enviar) enviar.disabled = n === 0;
+        if (todos) {
+          todos.checked = n > 0 && n === casillas.length;
+          todos.indeterminate = n > 0 && n < casillas.length;
+        }
+        barra?.classList.toggle("seleccion-barra--activa", n > 0);
+        casillas.forEach((c) => c.closest("tr").classList.toggle("fila-elegida", c.checked));
+      }
+      casillas.forEach((c) => c.addEventListener("change", pintar));
+      todos?.addEventListener("change", () => {
+        casillas.forEach((c) => (c.checked = todos.checked));
+        pintar();
+      });
+      pintar();
+    })();
+  </script>
+{% endblock %}

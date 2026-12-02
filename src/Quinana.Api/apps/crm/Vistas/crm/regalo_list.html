@@ -1,0 +1,74 @@
+{% extends "crm/base_crm.html" %}
+{% comment %}
+  Regalos enviados: qué beneficio es, a cuántos clientes llegó, cuántos lo leyeron y cuántos lo
+  usaron al pedir una cotización.
+{% endcomment %}
+
+{% block title %}Regalos · CRM Quinana Tours{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h1>Regalos</h1>
+        <p class="muted muted--tight">Beneficios que el cliente ve en el círculo de regalos del sitio, como una notificación.</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn-secondary" href="{% url 'cliente_list' %}">{% include "crm/_icono.html" with nombre="clientes" %} Clientes</a>
+        {% if perms.tours.add_regalo %}<a class="btn btn-primary" href="{% url 'regalo_create' %}">+ Nuevo regalo</a>{% endif %}
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="table table--regalos">
+        <thead>
+          <tr>
+            <th scope="col">Regalo</th>
+            <th scope="col">Beneficio</th>
+            <th scope="col">Vence</th>
+            <th scope="col" class="num">Enviado a</th>
+            <th scope="col" class="num">Leído</th>
+            <th scope="col" class="num">Usado</th>
+            <th scope="col">Creado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for regalo in regalos %}
+            <tr>
+              <td>
+                <a class="link" href="{% url 'regalo_detail' regalo.pk %}">{{ regalo.titulo }}</a>
+                <span class="cell-sub cell-sub--corta">{{ regalo.mensaje|truncatechars:80 }}</span>
+              </td>
+              <td>
+                {% if regalo.descuento_pct %}<strong class="regalo-pct">{{ regalo.descuento_pct }}%</strong>{% endif %}
+                <span class="cell-sub">{{ regalo.tour|default:"Cualquier tour" }}</span>
+              </td>
+              <td class="nowrap">
+                {% if regalo.vence %}{{ regalo.vence|date:"d M Y" }}{% if not regalo.vigente %} <span class="badge">Vencido</span>{% endif %}{% else %}<span class="muted">Sin fecha</span>{% endif %}
+              </td>
+              <td class="num">{{ regalo.n_entregas }}</td>
+              <td class="num">{{ regalo.n_leidos }}</td>
+              <td class="num">{{ regalo.n_usados }}</td>
+              <td class="nowrap">{{ regalo.creado|date:"d M Y" }}{% if regalo.creado_por %}<span class="cell-sub">{{ regalo.creado_por.get_full_name|default:regalo.creado_por.get_username }}</span>{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="empty">
+                Todavía no se envió ningún regalo.
+                {% if perms.tours.add_regalo %}<a class="link" href="{% url 'regalo_create' %}">Crear el primero</a>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if is_paginated %}
+      <nav class="pagination" aria-label="Páginas">
+        {% if page_obj.has_previous %}<a class="btn btn-secondary btn-sm" href="?page={{ page_obj.previous_page_number }}">← Anterior</a>{% endif %}
+        <span>Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a class="btn btn-secondary btn-sm" href="?page={{ page_obj.next_page_number }}">Siguiente →</a>{% endif %}
+      </nav>
+    {% endif %}
+  </div>
+{% endblock %}

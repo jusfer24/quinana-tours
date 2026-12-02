@@ -1,0 +1,118 @@
+{% extends "crm/base_crm.html" %}
+{% comment %}
+  Ficha de un cliente: cómo le gusta viajar, sus favoritos y recomendaciones (lo mismo que ve en
+  «Para ti»), sus cotizaciones y los regalos que recibió.
+{% endcomment %}
+
+{% block title %}{{ cliente.first_name|default:cliente.email }} · Clientes · CRM Quinana Tours{% endblock %}
+
+{% block content %}
+  <a class="back-link back-link--light" href="{% url 'cliente_list' %}">← Clientes</a>
+
+  <div class="detail">
+    {# ---------- Columna principal ---------- #}
+    <div class="detail-main">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h1>{{ cliente.first_name|default:"(sin nombre)" }}</h1>
+            <p class="muted muted--tight">{{ cliente.email }} · cliente desde el {{ cliente.date_joined|date:"d M Y" }}{% if cliente.last_login %} · última visita hace {{ cliente.last_login|timesince }}{% endif %}</p>
+          </div>
+          {% if perms.tours.add_regalo %}
+            <a class="btn btn-primary" href="{% url 'regalo_create' %}?para={{ cliente.pk }}">{% include "crm/_icono.html" with nombre="regalo" %} Enviar regalo</a>
+          {% endif %}
+        </div>
+
+        <h2 class="section-title">Cómo le gusta viajar</h2>
+        {% if perfil and perfil.tiene_preferencias %}
+          <dl class="facts">
+            <div><dt>Destino preferido</dt><dd>{{ perfil.destino_preferido|default:"—" }}</dd></div>
+            <div><dt>Frecuencia</dt><dd>{{ perfil.get_frecuencia_viaje_display|default:"—" }}</dd></div>
+            <div><dt>Prefiere que le escriban por</dt><dd>{{ perfil.get_canal_preferido_display|default:"—" }}</dd></div>
+          </dl>
+          {% with intereses=perfil.intereses.all %}
+            {% if intereses %}
+              <ul class="chips chips--espacio">{% for interes in intereses %}<li class="chip">{{ interes.nombre }}</li>{% endfor %}</ul>
+            {% endif %}
+          {% endwith %}
+        {% else %}
+          <p class="muted">No respondió las preguntas al registrarse. Sus recomendaciones salen de los tours que guarda en favoritos.</p>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2 class="section-title">{% include "crm/_icono.html" with nombre="corazon" %} Favoritos <span class="badge">{{ favoritos|length }}</span></h2>
+        {% if favoritos %}
+          <ul class="tour-mini-lista">
+            {% for tour in favoritos %}{% include "crm/_tour_mini.html" %}{% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted">Todavía no guarda tours en favoritos.</p>
+        {% endif %}
+
+        <h2 class="section-title section-title--espacio">Recomendados para este cliente</h2>
+        {% if recomendados %}
+          <ul class="tour-mini-lista">
+            {% for tour in recomendados %}{% include "crm/_tour_mini.html" %}{% endfor %}
+          </ul>
+          <p class="muted muted--tight">Son los 3 que ve en «Para ti» del sitio: según sus preferencias y sus favoritos.</p>
+        {% else %}
+          <p class="muted">Sin datos para recomendar todavía.</p>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2 class="section-title">{% include "crm/_icono.html" with nombre="cotizaciones" %} Cotizaciones <span class="badge">{{ cotizaciones|length }}</span></h2>
+        {% if cotizaciones %}
+          <div class="table-wrapper">
+            <table class="table">
+              <thead><tr><th scope="col">Tour</th><th scope="col">Estado</th><th scope="col">Regalo</th><th scope="col">Recibida</th></tr></thead>
+              <tbody>
+                {% for lead in cotizaciones %}
+                  <tr>
+                    <td><a class="link" href="{% url 'lead_detail' lead.pk %}">{{ lead.tour }}</a><span class="cell-sub">{{ lead.numero_pasajeros }} pax · {{ lead.fecha_estimada|date:"d M Y" }}</span></td>
+                    <td>{% include "crm/_estado.html" %}</td>
+                    <td>{% if lead.regalo %}{{ lead.regalo.titulo }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                    <td class="nowrap">{{ lead.created_at|date:"d M Y" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="muted">Todavía no pidió cotizaciones.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    {# ---------- Columna lateral: regalos ---------- #}
+    <aside class="detail-side">
+      <section class="card">
+        <h2 class="section-title">{% include "crm/_icono.html" with nombre="regalo" %} Regalos <span class="badge">{{ regalos|length }}</span></h2>
+        {% if regalos %}
+          <ul class="regalos-cliente">
+            {% for entrega in regalos %}
+              <li>
+                <a class="link" href="{% url 'regalo_detail' entrega.regalo_id %}">{{ entrega.regalo.titulo }}</a>
+                <span class="cell-sub">
+                  {% if entrega.regalo.descuento_pct %}{{ entrega.regalo.descuento_pct }}% · {% endif %}{{ entrega.regalo.tour|default:"Cualquier tour" }}
+                </span>
+                <span class="regalo-estado">
+                  {% if not entrega.regalo.vigente %}<span class="badge">Vencido</span>
+                  {% elif entrega.leido %}<span class="badge badge--ok">Leído</span>
+                  {% else %}<span class="badge badge--alert">Sin leer</span>{% endif %}
+                  <span class="muted">Enviado el {{ entrega.entregado|date:"d M Y" }}</span>
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted">Todavía no le enviaron regalos.</p>
+        {% endif %}
+        {% if perms.tours.add_regalo %}
+          <a class="btn btn-secondary btn-sm btn-full" href="{% url 'regalo_create' %}?para={{ cliente.pk }}">+ Enviarle un regalo</a>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+{% endblock %}

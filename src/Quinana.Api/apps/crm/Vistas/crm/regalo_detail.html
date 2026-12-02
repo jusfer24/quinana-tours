@@ -1,0 +1,68 @@
+{% extends "crm/base_crm.html" %}
+{% comment %}
+  Un regalo enviado: qué es y, por cliente, si ya lo leyó y si lo usó en una cotización.
+{% endcomment %}
+
+{% block title %}{{ regalo.titulo }} · Regalos · CRM Quinana Tours{% endblock %}
+
+{% block content %}
+  <a class="back-link back-link--light" href="{% url 'regalo_list' %}">← Regalos</a>
+
+  <div class="detail">
+    <div class="detail-main">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h1>{{ regalo.titulo }}</h1>
+            <p class="muted muted--tight">Creado el {{ regalo.creado|date:"d M Y, H:i" }}{% if regalo.creado_por %} por {{ regalo.creado_por.get_full_name|default:regalo.creado_por.get_username }}{% endif %}</p>
+          </div>
+          {% if regalo.vigente %}<span class="badge badge--ok">Vigente</span>{% else %}<span class="badge">Vencido</span>{% endif %}
+        </div>
+        <blockquote class="quote">{{ regalo.mensaje|linebreaksbr }}</blockquote>
+        <dl class="facts">
+          <div><dt>Descuento</dt><dd>{% if regalo.descuento_pct %}{{ regalo.descuento_pct }}%{% else %}—{% endif %}</dd></div>
+          <div><dt>Tour</dt><dd>{{ regalo.tour|default:"Cualquier tour" }}</dd></div>
+          <div><dt>Vence</dt><dd>{{ regalo.vence|date:"d M Y"|default:"Sin fecha" }}</dd></div>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2 class="section-title">{% include "crm/_icono.html" with nombre="clientes" %} Clientes <span class="badge">{{ entregas|length }}</span></h2>
+        <div class="table-wrapper">
+          <table class="table">
+            <thead><tr><th scope="col">Cliente</th><th scope="col">Leído</th><th scope="col">Usado en</th></tr></thead>
+            <tbody>
+              {% for entrega in entregas %}
+                <tr>
+                  <td><a class="link" href="{% url 'cliente_detail' entrega.usuario_id %}">{{ entrega.usuario.first_name|default:entrega.usuario.email }}</a><span class="cell-sub">{{ entrega.usuario.email }}</span></td>
+                  <td class="nowrap">{% if entrega.leido %}<span class="badge badge--ok">Leído</span> <span class="cell-sub">{{ entrega.leido|date:"d M Y" }}</span>{% else %}<span class="badge badge--alert">Sin leer</span>{% endif %}</td>
+                  <td>{% if entrega.cotizacion %}<a class="link" href="{% url 'lead_detail' entrega.cotizacion.pk %}">{{ entrega.cotizacion.tour }}</a><span class="cell-sub">{{ entrega.cotizacion.created_at|date:"d M Y" }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="3" class="empty">No se envió a ningún cliente.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <aside class="detail-side">
+      <section class="card">
+        <h2 class="section-title">Resultado</h2>
+        <dl class="facts facts--columna">
+          <div><dt>Enviado a</dt><dd>{{ entregas|length }} cliente{{ entregas|length|pluralize }}</dd></div>
+          <div><dt>Lo leyeron</dt><dd>{{ n_leidos }}</dd></div>
+          <div><dt>Lo usaron al cotizar</dt><dd>{{ n_usados }}</dd></div>
+        </dl>
+      </section>
+      {% if perms.tours.delete_regalo %}
+        <section class="card">
+          <h2 class="section-title">Retirar</h2>
+          <p class="muted">Desaparece del círculo de regalos de todos sus clientes. Las cotizaciones que ya lo usaron no cambian.</p>
+          <a class="btn btn-danger btn-sm btn-full" href="{% url 'regalo_delete' regalo.pk %}">Retirar regalo</a>
+        </section>
+      {% endif %}
+    </aside>
+  </div>
+{% endblock %}

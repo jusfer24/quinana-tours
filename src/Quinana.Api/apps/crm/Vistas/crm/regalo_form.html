@@ -1,0 +1,134 @@
+{% extends "crm/base_crm.html" %}
+{% comment %}
+  Nuevo regalo: qué se regala (título, mensaje, % de descuento, tour, vencimiento) y a quién
+  (clientes elegidos o todos). A la derecha, cómo lo verá el cliente en el sitio.
+{% endcomment %}
+
+{% block title %}Nuevo regalo · CRM Quinana Tours{% endblock %}
+
+{% block content %}
+  <a class="back-link back-link--light" href="{% url 'regalo_list' %}">← Regalos</a>
+
+  <form method="post" class="regalo-editor" novalidate data-regalo-form>
+    {% csrf_token %}
+    <div class="detail">
+      <div class="detail-main">
+        <section class="card">
+          <h1>Nuevo regalo</h1>
+          <p class="muted">El cliente lo verá en el círculo de regalos del sitio, como una notificación, y podrá aplicarlo al pedir su cotización.</p>
+          {% for error in form.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+
+          <div class="form form--grid">
+            {% include "crm/_campo.html" with field=form.titulo %}
+            {% include "crm/_campo.html" with field=form.mensaje %}
+            {% include "crm/_campo.html" with field=form.descuento_pct %}
+            {% include "crm/_campo.html" with field=form.tour %}
+            {% include "crm/_campo.html" with field=form.vence %}
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="section-title">{% include "crm/_icono.html" with nombre="clientes" %} ¿A quién se lo envías?</h2>
+          <div class="para-opciones" role="radiogroup" aria-label="Enviar a">
+            {% for opcion in form.para %}
+              <label class="para-opcion">
+                {{ opcion.tag }}
+                <span>
+                  <strong>{{ opcion.choice_label }}</strong>
+                  <span class="muted">{% if opcion.data.value == "todos" %}Los {{ total_clientes }} cliente{{ total_clientes|pluralize }} con cuenta (p. ej. una promoción de temporada).{% else %}Uno o varios clientes de la lista.{% endif %}</span>
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+
+          <div class="destinatarios" data-destinatarios>
+            <div class="destinatarios-barra">
+              <input type="search" class="form-input" placeholder="Buscar cliente por nombre o email" aria-label="Buscar cliente" data-buscar-cliente>
+              <span class="muted" data-cuenta-elegidos></span>
+            </div>
+            {% for error in form.destinatarios.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            <ul class="destinatarios-lista">
+              {% for casilla in form.destinatarios %}
+                <li data-texto="{{ casilla.choice_label|lower }}"><label>{{ casilla.tag }} {{ casilla.choice_label }}</label></li>
+              {% empty %}
+                <li class="muted">Todavía no hay clientes registrados.</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </section>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">{% include "crm/_icono.html" with nombre="regalo" %} Enviar regalo</button>
+          <a href="{% url 'regalo_list' %}" class="btn btn-secondary">Cancelar</a>
+        </div>
+      </div>
+
+      {# ---------- Vista previa: así lo verá el cliente ---------- #}
+      <aside class="detail-side">
+        <section class="card regalo-vista">
+          <h2 class="section-title">Así lo verá el cliente</h2>
+          <div class="regalo-previa">
+            <div class="regalo-previa-cabecera">Tus regalos</div>
+            <div class="regalo-previa-tarjeta">
+              <span class="regalo-previa-sello" data-previa-sello hidden><strong data-previa-pct></strong><small>de descuento</small></span>
+              <span>
+                <strong data-previa-titulo>Título del regalo</strong>
+                <span class="regalo-previa-mensaje" data-previa-mensaje>El mensaje que leerá el cliente.</span>
+                <span class="regalo-previa-chips"><span data-previa-tour>En cualquier tour</span><span data-previa-vence hidden></span></span>
+                <span class="regalo-previa-usar">Usar en mi cotización →</span>
+              </span>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </form>
+
+  <script>
+    (function () {
+      const form = document.querySelector("[data-regalo-form]");
+      if (!form) return;
+      const $ = (sel) => form.querySelector(sel);
+
+      // A quién: con «Todos» se oculta la lista de clientes.
+      const bloque = $("[data-destinatarios]");
+      const radios = [...form.querySelectorAll('input[name="para"]')];
+      const casillas = [...form.querySelectorAll('input[name="destinatarios"]')];
+      const cuenta = $("[data-cuenta-elegidos]");
+      function pintarPara() {
+        const todos = radios.find((r) => r.checked)?.value === "todos";
+        bloque.hidden = todos;
+        const n = casillas.filter((c) => c.checked).length;
+        cuenta.textContent = n ? n + (n === 1 ? " elegido" : " elegidos") : "";
+      }
+      radios.forEach((r) => r.addEventListener("change", pintarPara));
+      casillas.forEach((c) => c.addEventListener("change", () => {
+        if (c.checked) radios.find((r) => r.value === "elegidos").checked = true;
+        pintarPara();
+      }));
+      // Buscador de clientes (filtra la lista sin recargar).
+      $("[data-buscar-cliente]").addEventListener("input", (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        form.querySelectorAll(".destinatarios-lista li[data-texto]").forEach((li) => (li.hidden = q && !li.dataset.texto.includes(q)));
+      });
+      pintarPara();
+
+      // Vista previa en vivo.
+      const campo = (n) => form.elements.namedItem(n);
+      const pct = campo("descuento_pct"), titulo = campo("titulo"), mensaje = campo("mensaje"), tour = campo("tour"), vence = campo("vence");
+      function pintarPrevia() {
+        $("[data-previa-titulo]").textContent = titulo.value.trim() || "Título del regalo";
+        $("[data-previa-mensaje]").textContent = mensaje.value.trim() || "El mensaje que leerá el cliente.";
+        $("[data-previa-sello]").hidden = !pct.value;
+        $("[data-previa-pct]").textContent = pct.value ? pct.value + "%" : "";
+        $("[data-previa-tour]").textContent = tour.value ? "En " + tour.options[tour.selectedIndex].text : "En cualquier tour";
+        const fecha = vence.value ? new Date(vence.value + "T12:00:00").toLocaleDateString("es-EC", { day: "numeric", month: "long", year: "numeric" }) : "";
+        $("[data-previa-vence]").hidden = !fecha;
+        $("[data-previa-vence]").textContent = fecha ? "Válido hasta el " + fecha : "";
+      }
+      [pct, titulo, mensaje, tour, vence].forEach((c) => c.addEventListener("input", pintarPrevia));
+      tour.addEventListener("change", pintarPrevia);
+      pintarPrevia();
+    })();
+  </script>
+{% endblock %}
