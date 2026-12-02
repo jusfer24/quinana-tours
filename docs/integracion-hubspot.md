@@ -4,9 +4,11 @@
 
 - **Django/CDP es la fuente de verdad.** HubSpot solo recibe copias; nada vuelve de HubSpot a Django.
 - **Alcance:** Contact (por email), Deal (por `quinana_lead_id`) y la asociación Deal↔Contact.
-- **Asíncrona y desacoplada:** el formulario público (`POST /api/cotizaciones/`) solo guarda el lead con
-  `estado_sincronizacion = PENDIENTE`. Nunca llama a HubSpot. El comando `sincronizar_hubspot` procesa después
-  los pendientes, así una caída de HubSpot no afecta la captación.
+- **Inmediata pero desacoplada:** el formulario público (`POST /api/cotizaciones/`) guarda el lead con
+  `estado_sincronizacion = PENDIENTE` y responde sin esperar a HubSpot. Al confirmarse la transacción, un hilo
+  en segundo plano envía ese lead (`inmediato.py`), así aparece en HubSpot en segundos. Si el envío falla o la
+  instancia se apaga antes de terminar, el lead queda en PENDIENTE o ERROR y el comando `sincronizar_hubspot`
+  lo recupera. Una caída de HubSpot nunca afecta la captación.
 
 Código en `src/Quinana.Api/apps/integrations/hubspot/` (app Django `integrations.hubspot`, sin modelos propios):
 
@@ -15,6 +17,7 @@ Código en `src/Quinana.Api/apps/integrations/hubspot/` (app Django `integration
 | `client.py` | HTTP (requests), token Bearer, timeout de 10 s, rutas de la API y traducción de errores |
 | `mapper.py` | `LeadCotizacion`/`Contacto` → propiedades de HubSpot; normaliza y valida el email |
 | `services.py` | Sincronización de Contact, Deal, asociación y persistencia del estado; procesamiento por lotes |
+| `inmediato.py` / `signals.py` | Envío en un hilo tras el commit al crear una cotización, cambiar su etapa en el panel o registrarse/cambiar el perfil |
 | `exceptions.py` | `HubSpotError` y subclases (config, HTTP, timeout, conexión, datos inválidos) |
 | `management/commands/sincronizar_hubspot.py` | Comando de ejecución manual o por cron |
 | `tests.py` | Pruebas con HubSpot simulado (sin red ni token) |
@@ -94,10 +97,11 @@ datos libres del cliente y no existe propiedad estándar para ellos. No se modif
 | `HUBSPOT_PIPELINE_ID` | No (`default`) | ID interno del pipeline de Deals |
 | `HUBSPOT_DEAL_STAGE_ID` | Sí (para crear Deals) | ID interno de la etapa inicial. En este portal es `appointmentscheduled` (etiqueta "Nuevo") |
 | `HUBSPOT_PROP_CANAL_ORIGEN` | No (vacío) | Nombre interno de una propiedad de Deal donde guardar el origen (WhatsApp, Instagram…). Vacío = no se envía |
+| `HUBSPOT_ENVIO_INMEDIATO` | No (`True`) | `False` desactiva el envío al guardar; entonces solo envía el comando |
 
 Si faltan estas variables, el CDP, el CRM interno y los formularios funcionan igual. El comando termina con un error
 claro y no cambia ningún lead. Si falta la etapa, los leads que intenten crear un Deal quedan en `ERROR`.
-En Render las tres variables están declaradas con `sync: false` en `render.yaml` y se escriben en el panel.
+En Render las variables están declaradas con `sync: false` en `render.yaml` y se escriben en el panel.
 Nunca deben versionarse.
 
 ## 3. Configuración en HubSpot
@@ -267,6 +271,8 @@ las 12 opciones de `origenes.ORIGENES`, con el valor interno igual a la etiqueta
 ## 8. Limitaciones del MVP
 
 - Solo outbound. No hay webhooks, sincronización bidireccional ni reintentos automáticos con espera.
+- El envío inmediato no reintenta: lo que quede en PENDIENTE o ERROR espera al comando, que hoy se corre a mano.
+- Las cotizaciones de `cargar_leads_demo` (correos `@demo.quinana.test`) nunca se envían, ni al guardar ni con el comando.
   Si alguien mueve un Deal en HubSpot, el CRM interno no se entera y la siguiente sincronización
   del lead devuelve la etapa al estado que manda el panel.
 - Las conversaciones de WhatsApp no entran solas: el equipo registra el contacto en el panel. La

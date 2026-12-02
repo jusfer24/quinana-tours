@@ -676,3 +676,100 @@ class FormularioPublicoSinHubSpotTests(Base):
         lead = LeadCotizacion.objects.get()
         self.assertEqual(lead.estado_sincronizacion, Sync.PENDIENTE)
         self.assertEqual(lead.hubspot_id, "")
+
+
+@override_settings(**HUBSPOT)
+class EnvioInmediatoTests(Base):
+    """El hilo se sustituye por una llamada directa para comprobar qué se envía."""
+
+    def setUp(self):
+        cache.clear()
+        self.hs = FakeHubSpot()
+        patcher = mock.patch(
+            "integrations.hubspot.inmediato.en_segundo_plano",
+            side_effect=lambda sincronizar, modelo, pk: sincronizar(self.hs, pk),
+        )
+        self.en_segundo_plano = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_el_formulario_publico_envia_la_cotizacion_al_confirmar(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(reverse("api_cotizaciones"), {
+                "nombre": "John Smith", "email": "john@example.com", "tour": self.tour.pk,
+                "pasajeros": 2, "fecha": (timezone.localdate() + timedelta(days=20)).isoformat(),
+                "telefono": "+1 415 555 0134",
+            })
+        self.assertEqual(resp.status_code, 201)
+        lead = LeadCotizacion.objects.get()
+        self.assertEqual(lead.estado_sincronizacion, Sync.COMPLETADO)
+        self.assertEqual(len(self.hs.deals), 1)
+        self.assertEqual(list(self.hs.contactos.values())[0]["phone"], "+1 415 555 0134")
+
+    def test_sin_commit_no_se_envia(self):
+        self.crear_lead()
+        self.en_segundo_plano.assert_not_called()
+
+    def test_cambiar_la_etapa_en_el_panel_reenvia_el_deal(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            lead = self.crear_lead()
+        with self.captureOnCommitCallbacks(execute=True):
+            crm_services.cambiar_estado(lead, LeadCotizacion.EstadoEmbudo.SEGUIMIENTO, None)
+        self.assertEqual(len(self.hs.deals), 1)
+        self.assertEqual(list(self.hs.deals.values())[0]["dealstage"], "qualifiedtobuy")
+
+    def test_registrarse_envia_el_contacto(self):
+        csrf = self.client.get(reverse("api_csrf")).data["csrfToken"]
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse("api_register"),
+                {"full_name": "John Smith", "email": "john@example.com", "password": "Quinana-2026!",
+                 "preferencias": {"intereses": ["playa"]}},
+                content_type="application/json", HTTP_X_CSRFTOKEN=csrf,
+            )
+        contacto = list(self.hs.contactos.values())[0]
+        self.assertEqual(contacto["email"], "john@example.com")
+        self.assertEqual(contacto["intereses_de_viaje"], "playa")
+        self.assertEqual(SincronizacionContacto.objects.get().estado_sincronizacion, Sync.COMPLETADO)
+
+    def test_las_cotizaciones_de_demo_no_se_envian(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            lead = self.crear_lead(email="emily.carter@demo.quinana.test")
+        self.en_segundo_plano.assert_not_called()
+        self.assertIsNone(services.sincronizar_lead(self.hs, lead.pk))
+        self.assertEqual(self.hs.contactos, {})
+
+    def _ejecutar_hilo(self, lead):
+        from . import inmediato
+        with mock.patch.object(inmediato, "HubSpotClient", return_value=self.hs),                 mock.patch.object(inmediato.time, "sleep"),                 mock.patch.object(inmediato, "connection"):
+            inmediato._ejecutar(services.sincronizar_lead, LeadCotizacion, lead.pk)
+        lead.refresh_from_db()
+
+    def test_un_fallo_pasajero_se_reintenta_una_vez(self):
+        lead = self.crear_lead()
+        self.hs.fallar_en["crear_deal"] = HubSpotTimeoutError("timeout")
+        original = self.hs._quizas_fallar
+        def fallar_solo_la_primera(metodo):
+            original(metodo)
+            self.hs.fallar_en.clear()
+        self.hs._quizas_fallar = fallar_solo_la_primera
+        self._ejecutar_hilo(lead)
+        self.assertEqual(lead.estado_sincronizacion, Sync.COMPLETADO)
+        self.assertEqual(len(self.hs.deals), 1)
+
+    def test_si_falla_dos_veces_queda_en_error(self):
+        lead = self.crear_lead()
+        self.hs.fallar_en["crear_deal"] = HubSpotTimeoutError("timeout")
+        self._ejecutar_hilo(lead)
+        self.assertEqual(lead.estado_sincronizacion, Sync.ERROR)
+
+    @override_settings(HUBSPOT_ENVIO_INMEDIATO=False)
+    def test_se_puede_desactivar(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.crear_lead()
+        self.en_segundo_plano.assert_not_called()
+
+    @override_settings(HUBSPOT_ACCESS_TOKEN="")
+    def test_sin_token_no_se_envia(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.crear_lead()
+        self.en_segundo_plano.assert_not_called()
