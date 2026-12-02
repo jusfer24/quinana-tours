@@ -1,7 +1,8 @@
 {% extends "crm/base_crm.html" %}
 {% comment %}
-  Clientes: viajeros con cuenta en el sitio. Se eligen con las casillas para enviarles un regalo
-  (el formulario lleva a «Nuevo regalo» con ?c=… ya elegidos).
+  Clientes: viajeros con cuenta en el sitio. Tocar una fila abre su ficha en la ventana flotante
+  (base_crm.html). Se eligen con las casillas para enviarles un regalo (el formulario lleva a
+  «Nuevo regalo» con ?c=… ya elegidos).
 {% endcomment %}
 
 {% block title %}Clientes · CRM Quinana Tours{% endblock %}
@@ -60,12 +61,12 @@
           </thead>
           <tbody>
             {% for cliente in clientes %}
-              <tr>
+              <tr class="fila-ficha" data-ficha-url="{% url 'cliente_detail' cliente.pk %}" tabindex="0" aria-label="Ver la ficha de {{ cliente.first_name|default:cliente.email }}">
                 {% if perms.tours.add_regalo %}
                   <td class="col-check"><input type="checkbox" name="c" value="{{ cliente.pk }}" aria-label="Elegir a {{ cliente.first_name|default:cliente.email }}"></td>
                 {% endif %}
                 <td>
-                  <a class="link" href="{% url 'cliente_detail' cliente.pk %}">{{ cliente.first_name|default:"(sin nombre)" }}</a>
+                  <a class="link" href="{% url 'cliente_detail' cliente.pk %}" data-abrir-ficha>{{ cliente.first_name|default:"(sin nombre)" }}</a>
                   <span class="cell-sub">{{ cliente.email }}</span>
                 </td>
                 <td>
@@ -82,47 +83,14 @@
                   {% endwith %}
                 </td>
                 <td class="num">
-                  {% if cliente.n_favoritos %}
-                    <details class="celda-detalle">
-                      <summary title="Ver sus favoritos">{{ cliente.n_favoritos }}</summary>
-                      <div class="celda-pop">
-                        <p class="celda-pop-titulo">Favoritos de {{ cliente.first_name|default:cliente.email }}</p>
-                        <ul>{% for favorito in cliente.favoritos.all %}<li>{{ favorito.tour.title }}<span class="cell-sub">{{ favorito.tour.destination }} · guardado el {{ favorito.creado|date:"d M Y" }}</span></li>{% endfor %}</ul>
-                      </div>
-                    </details>
-                  {% else %}—{% endif %}
+                  {{ cliente.n_favoritos|default:"—" }}
                 </td>
                 <td class="num">
-                  {% if cliente.n_cotizaciones %}
-                    <details class="celda-detalle">
-                      <summary title="Ver sus cotizaciones">{{ cliente.n_cotizaciones }}</summary>
-                      <div class="celda-pop">
-                        <p class="celda-pop-titulo">Cotizaciones de {{ cliente.first_name|default:cliente.email }}</p>
-                        <ul>{% for lead in cliente.cotizaciones.all %}<li><a class="link" href="{% url 'lead_detail' lead.pk %}">{{ lead.tour }}</a><span class="cell-sub">{{ lead.get_estado_embudo_display }} · {{ lead.created_at|date:"d M Y" }}{% if lead.descuento_bienvenida %} · {{ lead.descuento_bienvenida }}% bienvenida{% endif %}{% if lead.regalo %} · {{ lead.regalo.titulo }}{% endif %}</span></li>{% endfor %}</ul>
-                      </div>
-                    </details>
-                  {% else %}—{% endif %}
+                  {{ cliente.n_cotizaciones|default:"—" }}
                   {% if not cliente.ya_cotizo %}<span class="cell-sub"><span class="badge badge--bienvenida" title="Se aplica solo en su primera cotización">{{ descuento_bienvenida }}% bienvenida</span></span>{% endif %}
                 </td>
                 <td class="num">
-                  {% if cliente.n_regalos %}
-                    <details class="celda-detalle">
-                      <summary title="Ver sus regalos">{{ cliente.n_regalos }}</summary>
-                      <div class="celda-pop">
-                        <p class="celda-pop-titulo">Regalos de {{ cliente.first_name|default:cliente.email }}</p>
-                        <ul>
-                          {% for entrega in cliente.regalos.all %}
-                            <li>
-                              <a class="link" href="{% url 'regalo_detail' entrega.regalo_id %}">{{ entrega.regalo.titulo }}</a>
-                              <span class="regalo-estado">{% include "crm/_estado_regalo.html" %}</span>
-                              {% include "crm/_accion_regalo.html" with volver=request.get_full_path externo=True %}
-                            </li>
-                          {% endfor %}
-                        </ul>
-                        <a class="link link--sm" href="{% url 'cliente_detail' cliente.pk %}">Ver su ficha →</a>
-                      </div>
-                    </details>
-                  {% else %}—{% endif %}
+                  {{ cliente.n_regalos|default:"—" }}
                 </td>
                 <td class="nowrap"><span title="{{ cliente.date_joined|date:'d/m/Y H:i' }}">{{ cliente.date_joined|date:"d M Y" }}</span></td>
               </tr>
@@ -136,12 +104,6 @@
       </div>
     </form>
 
-    {# Formularios de «Quitar de sus notificaciones» / «Volver a activar» (fuera de la tabla). #}
-    {% if perms.tours.add_regalo %}
-      {% for cliente in clientes %}{% for entrega in cliente.regalos.all %}{% if not entrega.usado %}
-        <form id="accion-regalo-{{ entrega.pk }}" method="post" action="{% url 'regalo_entrega_accion' entrega.pk %}" hidden>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"></form>
-      {% endif %}{% endfor %}{% endfor %}
-    {% endif %}
 
     {% if is_paginated %}
       <nav class="pagination" aria-label="Páginas">
@@ -157,49 +119,6 @@
       // Las listas desplegables filtran al cambiar.
       const filtros = document.querySelector(".filters--clientes");
       filtros?.querySelectorAll("select").forEach((select) => select.addEventListener("change", () => filtros.requestSubmit()));
-
-      // Un detalle abierto a la vez; se cierra al tocar fuera o con Escape.
-      const detalles = [...document.querySelectorAll(".celda-detalle")];
-      // La tabla recorta lo que sobresale (se desliza de lado en el celular): el recuadro se
-      // coloca fijo sobre la página, bajo el número o encima si no cabe.
-      function colocar(d) {
-        const pop = d.querySelector(".celda-pop");
-        const r = d.querySelector("summary").getBoundingClientRect();
-        pop.style.position = "fixed";
-        pop.style.right = "auto";
-        // Alineado a la derecha del número, sin salirse de la pantalla por ningún lado.
-        const ancho = pop.getBoundingClientRect().width;
-        pop.style.left = Math.min(Math.max(8, r.right - ancho), innerWidth - ancho - 8) + "px";
-        pop.style.top = r.bottom + 6 + "px";
-        pop.style.bottom = "auto";
-        const alto = pop.getBoundingClientRect().height;
-        if (r.bottom + 6 + alto > innerHeight - 8 && r.top - 6 - alto > 8) {
-          pop.style.top = "auto";
-          pop.style.bottom = innerHeight - r.top + 6 + "px";
-        }
-      }
-      detalles.forEach((d) => d.addEventListener("toggle", () => {
-        if (!d.open) return;
-        detalles.forEach((otro) => otro !== d && (otro.open = false));
-        colocar(d);
-      }));
-      // Al desplazar la página o la tabla, el recuadro acompaña a su número; si el número sale de
-      // la pantalla, se cierra.
-      addEventListener("scroll", (e) => {
-        if (e.target instanceof Element && e.target.closest(".celda-pop")) return;
-        detalles.filter((d) => d.open).forEach((d) => {
-          const r = d.querySelector("summary").getBoundingClientRect();
-          if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) d.open = false;
-          else colocar(d);
-        });
-      }, true);
-      addEventListener("resize", () => detalles.forEach((d) => (d.open = false)));
-      document.addEventListener("click", (e) => {
-        if (!e.target.closest(".celda-detalle")) detalles.forEach((d) => (d.open = false));
-      });
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") detalles.forEach((d) => (d.open = false));
-      });
 
       // Selección para enviar un regalo: cuenta los elegidos y activa el botón.
       const form = document.querySelector("[data-clientes-form]");

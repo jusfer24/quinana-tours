@@ -3493,73 +3493,6 @@ a.hbar-row:hover,
   border-radius: 0.8rem;
 }
 
-/* ---------- Detalle al tocar los números de la lista de clientes ---------- */
-.celda-detalle {
-  position: relative;
-  display: inline-block;
-}
-.celda-detalle summary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 2rem;
-  padding: 0.15rem 0.6rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  list-style: none;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
-}
-.celda-detalle summary::-webkit-details-marker {
-  display: none;
-}
-.celda-detalle summary:hover,
-.celda-detalle[open] summary {
-  border-color: var(--color-primary);
-  background: var(--color-success-soft);
-}
-.celda-pop {
-  position: absolute;
-  top: calc(100% + 0.4rem);
-  right: 0;
-  z-index: 20;
-  width: min(22rem, 80vw);
-  max-height: 20rem;
-  overflow-y: auto;
-  padding: 0.85rem 1rem;
-  text-align: left;
-  font-weight: 400;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 0.9rem;
-  box-shadow: 0 16px 40px rgba(27, 58, 42, 0.16);
-}
-.celda-pop-titulo {
-  margin: 0 0 0.5rem;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-soft);
-}
-.celda-pop ul {
-  display: grid;
-  gap: 0.6rem;
-  margin: 0 0 0.6rem;
-  padding: 0;
-  list-style: none;
-}
-.celda-pop li {
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid var(--color-border);
-}
-.celda-pop li:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
 /* Estado de un regalo y sus acciones */
 .badge--usado {
   color: #5a3d8a;
@@ -3583,8 +3516,7 @@ button.link.link--sm {
   display: inline;
   margin: 0;
 }
-.regalos-cliente .form-inline,
-.celda-pop .link--danger {
+.regalos-cliente .form-inline {
   display: inline-block;
   margin-top: 0.3rem;
 }
@@ -3728,4 +3660,98 @@ button.link.link--sm {
 }
 .equipo-form-clave {
   margin-left: auto;
+}
+
+/* ---------- Filas que abren su ficha en la ventana flotante ---------- */
+.fila-ficha {
+  cursor: pointer;
+}
+.fila-ficha:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+/* Ventana flotante: panel a la derecha con la ficha completa. */
+.ficha-flotante {
+  inset: 0 0 0 auto;
+  width: min(72rem, 96vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-page);
+  border: 0;
+  border-radius: 1.25rem 0 0 1.25rem;
+  box-shadow: -20px 0 60px rgba(12, 42, 31, 0.25);
+}
+.ficha-flotante[open] {
+  display: flex;
+  flex-direction: column;
+  animation: ficha-entra 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.ficha-flotante::backdrop {
+  background: rgba(12, 42, 31, 0.45);
+  backdrop-filter: blur(2px);
+}
+@keyframes ficha-entra {
+  from {
+    opacity: 0.4;
+    transform: translateX(3rem);
+  }
+}
+.ficha-flotante-barra {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.ficha-flotante-cerrar {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  color: var(--color-text);
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.ficha-flotante-cerrar:hover {
+  background: var(--color-border);
+}
+.ficha-flotante-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.25rem;
+}
+@media (min-width: 900px) {
+  .ficha-flotante-cuerpo {
+    padding: 1.5rem 2rem 2.5rem;
+  }
+}
+.ficha-flotante-cargando {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--color-text-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ficha-flotante[open] {
+    animation: none;
+  }
+}
+
+
+.ficha-flotante-barra .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }

@@ -1,9 +1,9 @@
-{% extends "crm/base_crm.html" %}
+{% extends base_ficha %}
 
 {% block title %}{{ lead.nombre_cliente }} · Cotizaciones · CRM Quinana Tours{% endblock %}
 
 {% block content %}
-  <a class="back-link back-link--light" href="{% url 'lead_list' %}">← Cotizaciones</a>
+  {% if not en_panel %}<a class="back-link back-link--light" href="{% url 'lead_list' %}">← Cotizaciones</a>{% endif %}
 
   <div class="detail">
     {# ---------- Columna principal ---------- #}

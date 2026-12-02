@@ -16,7 +16,7 @@ from tours.models import LeadCotizacion, PagoHito
 
 from . import metricas, services
 from .forms import AsignarForm, CerrarForm, EstadoForm, LeadFiltroForm, LeadForm, NotaForm, PagoForm
-from .mixins import StaffRequiredMixin
+from .mixins import FichaFlotanteMixin, StaffRequiredMixin, destino_seguro
 
 Estado = LeadCotizacion.EstadoEmbudo
 
@@ -126,7 +126,7 @@ class LeadCreateView(StaffRequiredMixin, PermissionRequiredMixin, CreateView):
         return reverse("lead_detail", args=[self.object.pk])
 
 
-class LeadDetailView(StaffRequiredMixin, DetailView):
+class LeadDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
     """Ficha de la cotización. Las acciones llegan por POST con un campo "accion"."""
 
     template_name = "crm/lead_detail.html"
@@ -197,7 +197,8 @@ class LeadDetailView(StaffRequiredMixin, DetailView):
         # El botón "Avanzar" del embudo vuelve al embudo; lo demás, a la ficha.
         if request.POST.get("volver") == "embudo":
             return redirect(reverse("lead_embudo") + "?" + request.POST.get("filtros", ""))
-        return redirect("lead_detail", pk=lead.pk)
+        # Desde la ventana flotante, se vuelve a la lista desde la que se abrió.
+        return redirect(destino_seguro(request, reverse("lead_detail", args=[lead.pk])))
 
     # Cada acción aplica el cambio (services) y devuelve el mensaje de confirmación.
     def _estado(self, lead, form, user):

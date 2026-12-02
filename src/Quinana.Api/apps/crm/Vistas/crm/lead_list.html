@@ -23,9 +23,9 @@
         </thead>
         <tbody>
           {% for lead in leads %}
-            <tr>
+            <tr class="fila-ficha" data-ficha-url="{% url 'lead_detail' lead.pk %}" tabindex="0" aria-label="Ver la cotización de {{ lead.nombre_cliente }}">
               <td>
-                <a class="link" href="{% url 'lead_detail' lead.pk %}">{{ lead.nombre_cliente }}</a>
+                <a class="link" href="{% url 'lead_detail' lead.pk %}" data-abrir-ficha>{{ lead.nombre_cliente }}</a>
                 <span class="cell-sub">{{ lead.email_cliente }}</span>
               </td>
               <td>

@@ -1,4 +1,4 @@
-{% extends "crm/base_crm.html" %}
+{% extends base_ficha %}
 {% comment %}
   Ficha de un cliente: cómo le gusta viajar, sus favoritos y recomendaciones (lo mismo que ve en
   «Para ti»), sus cotizaciones y los regalos que recibió.
@@ -7,7 +7,7 @@
 {% block title %}{{ cliente.first_name|default:cliente.email }} · Clientes · CRM Quinana Tours{% endblock %}
 
 {% block content %}
-  <a class="back-link back-link--light" href="{% url 'cliente_list' %}">← Clientes</a>
+  {% if not en_panel %}<a class="back-link back-link--light" href="{% url 'cliente_list' %}">← Clientes</a>{% endif %}
 
   <div class="detail">
     {# ---------- Columna principal ---------- #}
@@ -110,7 +110,7 @@
                   {% include "crm/_estado_regalo.html" %}
                   <span class="muted">Enviado el {{ entrega.entregado|date:"d M Y" }}</span>
                 </span>
-                {% include "crm/_accion_regalo.html" with volver=request.get_full_path %}
+                {% include "crm/_accion_regalo.html" with volver=volver_url %}
               </li>
             {% endfor %}
           </ul>

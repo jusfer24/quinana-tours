@@ -360,3 +360,37 @@ class InicioMetricasTests(LeadTestCase):
     def test_mes_invalido_muestra_el_mes_actual(self):
         response = self.client.get(reverse("crm_inicio"), {"mes": "no-es-fecha"})
         self.assertEqual(response.context["viajes"]["mes"], timezone.localdate().replace(day=1))
+
+
+class FichaFlotanteDeCotizacionTests(TestCase):
+    """La ficha de la cotización también se abre en la ventana flotante de la lista."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = get_user_model().objects.create_superuser("jefa", "jefa@quinana.test", "Quinana-2026!")
+        andes, _ = Destination.objects.get_or_create(name="Andes")
+        tour = Tour.objects.create(title="Quilotoa", destination=andes, duration_days=1, description="Laguna.", price_usd=Decimal("55"))
+        cls.lead = LeadCotizacion.objects.create(
+            nombre_cliente="Emily Carter", email_cliente="emily@test.com", tour=tour, numero_pasajeros=2,
+            fecha_estimada=timezone.localdate() + timedelta(days=30),
+        )
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_la_lista_abre_cada_cotizacion(self):
+        respuesta = self.client.get(reverse("lead_list"))
+        self.assertContains(respuesta, f'data-ficha-url="{reverse("lead_detail", args=[self.lead.pk])}"')
+
+    def test_la_ficha_en_panel_va_sin_menu(self):
+        respuesta = self.client.get(reverse("lead_detail", args=[self.lead.pk]), {"panel": "1"})
+        self.assertContains(respuesta, "Emily Carter")
+        self.assertNotContains(respuesta, "crm-sidebar")
+
+    def test_una_accion_desde_la_ventana_vuelve_a_la_lista(self):
+        lista = reverse("lead_list") + "?estado=abiertas"
+        respuesta = self.client.post(reverse("lead_detail", args=[self.lead.pk]), {"accion": "nota", "texto": "Llamar el lunes.", "next": lista})
+        self.assertRedirects(respuesta, lista, fetch_redirect_response=False)
+        respuesta = self.client.post(reverse("lead_detail", args=[self.lead.pk]), {"accion": "nota", "texto": "Otra.", "next": "https://otro.sitio/"})
+        self.assertRedirects(respuesta, reverse("lead_detail", args=[self.lead.pk]), fetch_redirect_response=False)
+

@@ -200,11 +200,21 @@ class RegalosUsadosYRetiradosTests(Base):
         self.assertEqual(self.accion("retirar").status_code, 403)
         self.assertEqual(self.client.get(reverse("regalo_entrega_accion", args=[self.entrega.pk])).status_code, 403)
 
-    def test_la_lista_muestra_el_detalle_de_cada_numero(self):
+    def test_cada_fila_abre_la_ficha_en_la_ventana_flotante(self):
         self.entrar()
         respuesta = self.client.get(reverse("cliente_list"))
-        self.assertContains(respuesta, "Favoritos de Ana Pérez")
-        self.assertContains(respuesta, "Regalos de Ana Pérez")
+        self.assertContains(respuesta, f'data-ficha-url="{reverse("cliente_detail", args=[self.ana.pk])}"')
+        self.assertContains(respuesta, "data-ficha-flotante")
+
+    def test_la_ficha_en_panel_va_sin_menu_y_sus_acciones_vuelven_a_la_lista(self):
+        self.entrar()
+        lista = reverse("cliente_list") + "?q=ana"
+        respuesta = self.client.get(reverse("cliente_detail", args=[self.ana.pk]), {"panel": "1", "volver": lista})
+        self.assertContains(respuesta, "Ana Pérez")
         self.assertContains(respuesta, "Traslado gratis")
-        self.assertContains(respuesta, f'id="accion-regalo-{self.entrega.pk}"')
+        self.assertNotContains(respuesta, "crm-sidebar")
+        self.assertContains(respuesta, f'name="next" value="{lista}"', html=False)
+        # Un «volver» de otro sitio no se usa.
+        respuesta = self.client.get(reverse("cliente_detail", args=[self.ana.pk]), {"panel": "1", "volver": "https://otro.sitio/"})
+        self.assertNotContains(respuesta, "otro.sitio")
 

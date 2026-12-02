@@ -23,7 +23,7 @@ from accounts.views import favoritos_de, recomendados_para
 from tours.models import DESCUENTO_BIENVENIDA, Favorito, LeadCotizacion, Regalo, RegaloEntregado, Tour, bienvenida_pendiente
 
 from .forms_clientes import ClienteFiltroForm, RegaloForm, clientes
-from .mixins import StaffRequiredMixin
+from .mixins import FichaFlotanteMixin, StaffRequiredMixin
 
 
 class ClienteListView(StaffRequiredMixin, ListView):
@@ -59,7 +59,7 @@ class ClienteListView(StaffRequiredMixin, ListView):
         return context
 
 
-class ClienteDetailView(StaffRequiredMixin, DetailView):
+class ClienteDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
     template_name = "crm/cliente_detail.html"
     context_object_name = "cliente"
     seccion = "clientes"
