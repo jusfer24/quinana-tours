@@ -6,4 +6,6 @@ class HubspotConfig(AppConfig):
     name = "integrations.hubspot"
     label = "hubspot"
     verbose_name = "Integración HubSpot"
-        
+
+    def ready(self):
+        from . import signals  # noqa: F401

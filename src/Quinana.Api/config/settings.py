@@ -17,13 +17,15 @@ sys.path.insert(0, os.path.join(BASE_DIR, 'apps'))
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
 
-# Sin token todo funciona igual; solo el comando sincronizar_hubspot se niega a correr.
+# Sin token todo funciona igual: no se envía nada y el comando sincronizar_hubspot se niega a correr.
 HUBSPOT_ACCESS_TOKEN = os.getenv("HUBSPOT_ACCESS_TOKEN") or os.getenv("HUBSPOT_API_KEY", "")
 HUBSPOT_ENABLED = bool(HUBSPOT_ACCESS_TOKEN)
 HUBSPOT_PIPELINE_ID = os.getenv("HUBSPOT_PIPELINE_ID", "default")
 HUBSPOT_DEAL_STAGE_ID = os.getenv("HUBSPOT_DEAL_STAGE_ID", "")
 # Vacío = no se envía; la propiedad debe existir antes en HubSpot.
 HUBSPOT_PROP_CANAL_ORIGEN = os.getenv("HUBSPOT_PROP_CANAL_ORIGEN", "")
+# Con "False" solo envía el comando sincronizar_hubspot.
+HUBSPOT_ENVIO_INMEDIATO = os.getenv("HUBSPOT_ENVIO_INMEDIATO", "True").lower() != "false"
 
 # En producción render.yaml pone DJANGO_DEBUG=False.
 DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() == 'true'

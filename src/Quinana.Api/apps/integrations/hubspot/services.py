@@ -79,9 +79,9 @@ def sincronizar_lead(client, lead_id):
     """SELECT … FOR UPDATE SKIP LOCKED: dos ejecuciones nunca procesan el mismo lead."""
     with transaction.atomic():
         lead = (
-            LeadCotizacion.objects.select_for_update(skip_locked=True, of=("self",))
+            leads_pendientes().select_for_update(skip_locked=True, of=("self",))
             .select_related("tour")
-            .filter(pk=lead_id, estado_sincronizacion=Sync.PENDIENTE)
+            .filter(pk=lead_id)
             .first()
         )
         if lead is None:

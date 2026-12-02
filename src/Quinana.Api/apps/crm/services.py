@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from integrations.hubspot import inmediato as hubspot
 from tours.models import ActividadLead, LeadCotizacion
 
 Estado = LeadCotizacion.EstadoEmbudo
@@ -28,10 +29,11 @@ def _registrar(lead, autor, tipo, texto):
 
 
 def _reencolar_para_hubspot(lead):
-    """Solo marca en la base: el panel nunca llama a HubSpot. update() para no pisar update_fields ni una sincronización en curso."""
+    """El envío va en un hilo tras el commit: el panel no espera a HubSpot. update() para no pisar update_fields ni una sincronización en curso."""
     LeadCotizacion.objects.filter(pk=lead.pk).update(
         estado_sincronizacion=LeadCotizacion.EstadoSincronizacion.PENDIENTE
     )
+    hubspot.enviar_lead(lead)
 
 
 @transaction.atomic
