@@ -3084,3 +3084,16 @@ a.hbar-row:hover,
   color: var(--color-text-soft);
   text-align: right;
 }
+
+/* Filtros de la lista de tours: búsqueda a lo ancho y el resto en una fila. */
+@media (min-width: 900px) {
+  .filters--tours {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  }
+
+  .filters--tours .field--q {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Los filtros envían solos al cambiar (ver tour_list.html); el botón queda para teclado. */

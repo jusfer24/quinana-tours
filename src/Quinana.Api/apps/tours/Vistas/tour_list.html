@@ -12,7 +12,7 @@
       <div>
         <h1>Tours</h1>
         <p class="muted muted--tight">
-          {{ tours|length }} tour{{ tours|length|pluralize }}{% if borradores %} · {{ borradores }} en borrador (no aparece{{ borradores|pluralize:"n" }} en el sitio){% endif %}, en el mismo orden que la portada.
+          {{ total_tours }} tour{{ total_tours|pluralize }} en el catálogo{% if borradores %} · {{ borradores }} en borrador (no aparece{{ borradores|pluralize:"n" }} en el sitio){% endif %}.
         </p>
       </div>
       <div class="header-actions">
@@ -22,6 +22,23 @@
         {% if perms.tours.add_tour %}<a href="{% url 'tour_create' %}" class="btn btn-primary">+ Nuevo tour</a>{% endif %}
       </div>
     </div>
+
+    <form method="get" class="filters filters--tours" role="search" aria-label="Filtrar tours">
+      {% for field in filtro %}
+        <div class="field field--compact field--{{ field.name }}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+        </div>
+      {% endfor %}
+      <div class="filters-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
+        {% if filtro.activo %}<a class="link" href="?{% if filtro.cleaned_data.orden %}orden={{ filtro.cleaned_data.orden }}{% endif %}">Quitar filtros</a>{% endif %}
+      </div>
+    </form>
+
+    <p class="muted muted--tight result-count">
+      {% if filtro.activo %}{{ paginator.count }} de {{ total_tours }} tours coinciden{% else %}{{ paginator.count }} tour{{ paginator.count|pluralize }}{% endif %}{% if is_paginated %} · página {{ page_obj.number }} de {{ paginator.num_pages }}{% endif %}
+    </p>
 
     {% if tours %}
       <ul class="catalog-grid">
@@ -55,8 +72,27 @@
           </li>
         {% endfor %}
       </ul>
+      {% if is_paginated %}
+        <nav class="pagination" aria-label="Páginas">
+          {% if page_obj.has_previous %}<a class="btn btn-secondary btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">← Anterior</a>{% endif %}
+          <span>Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
+          {% if page_obj.has_next %}<a class="btn btn-secondary btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}">Siguiente →</a>{% endif %}
+        </nav>
+      {% endif %}
     {% else %}
-      <p class="empty">No hay tours registrados.</p>
+      <p class="empty">{% if filtro.activo %}Ningún tour coincide con los filtros. <a class="link" href="?">Quitar filtros</a>{% else %}No hay tours registrados.{% endif %}</p>
     {% endif %}
   </div>
+  <script>
+    // Las listas desplegables filtran al cambiar; la búsqueda, al pulsar Enter o «Filtrar».
+    (function () {
+      const form = document.querySelector(".filters--tours");
+      if (!form) return;
+      form.querySelectorAll("select").forEach(function (select) {
+        select.addEventListener("change", function () {
+          form.requestSubmit();
+        });
+      });
+    })();
+  </script>
 {% endblock %}

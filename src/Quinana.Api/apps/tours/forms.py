@@ -1,5 +1,6 @@
 from django import forms
 from django.core.validators import FileExtensionValidator
+from django.db.models import Q
 from django.utils.text import slugify
 
 from . import iconos
@@ -355,3 +356,71 @@ class FotoTourForm(forms.ModelForm):
 
 
 GaleriaFormSet = forms.inlineformset_factory(Tour, FotoTour, form=FotoTourForm, extra=0, can_delete=True)
+
+
+# ---------------------------------------------------------------- Filtros de la lista de tours (CRM)
+
+class TourFiltroForm(forms.Form):
+    """Buscar, filtrar y ordenar la lista de tours del CRM (formulario GET)."""
+
+    DURACIONES = {"1": (1, 1), "2-3": (2, 3), "4-7": (4, 7), "8+": (8, 99)}
+    ORDENES = {
+        "recientes": ("-created_at",),
+        "nombre": ("title",),
+        "precio": ("price_usd", "title"),
+        "-precio": ("-price_usd", "title"),
+        "duracion": ("duration_days", "title"),
+    }
+
+    q = forms.CharField(label="Buscar", required=False, widget=forms.SearchInput(attrs={"placeholder": "Nombre o descripción del tour"}))
+    destino = forms.ModelChoiceField(label="Destino", required=False, queryset=Destination.objects.all(), empty_label="Todos")
+    categoria = forms.ModelChoiceField(label="Tipo de viaje", required=False, queryset=Categoria.objects.all(), empty_label="Todos")
+    estado = forms.ChoiceField(
+        label="Estado",
+        required=False,
+        choices=[("", "Todos"), ("publicados", "Publicados"), ("borradores", "Borradores"), ("sin-precio", "Sin precio"), ("oferta", "Con oferta")],
+    )
+    duracion = forms.ChoiceField(
+        label="Duración",
+        required=False,
+        choices=[("", "Cualquiera"), ("1", "1 día"), ("2-3", "2 a 3 días"), ("4-7", "4 a 7 días"), ("8+", "8 días o más")],
+    )
+    orden = forms.ChoiceField(
+        label="Ordenar por",
+        required=False,
+        choices=[("recientes", "Más recientes"), ("nombre", "Nombre (A–Z)"), ("precio", "Precio: menor a mayor"), ("-precio", "Precio: mayor a menor"), ("duracion", "Duración")],
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "form-input")
+
+    def filtrar(self, queryset):
+        if not self.is_valid():
+            return queryset.order_by("-created_at")
+        data = self.cleaned_data
+        if data["q"]:
+            queryset = queryset.filter(Q(title__icontains=data["q"]) | Q(description__icontains=data["q"]) | Q(subtitulo__icontains=data["q"]))
+        if data["destino"]:
+            queryset = queryset.filter(destination=data["destino"])
+        if data["categoria"]:
+            queryset = queryset.filter(categorias=data["categoria"])
+        estado = data["estado"]
+        if estado == "publicados":
+            queryset = queryset.filter(publicado=True)
+        elif estado == "borradores":
+            queryset = queryset.filter(publicado=False)
+        elif estado == "sin-precio":
+            queryset = queryset.filter(price_usd__isnull=True)
+        elif estado == "oferta":
+            queryset = queryset.filter(precio_anterior__isnull=False)
+        if data["duracion"] in self.DURACIONES:
+            minimo, maximo = self.DURACIONES[data["duracion"]]
+            queryset = queryset.filter(duration_days__gte=minimo, duration_days__lte=maximo)
+        return queryset.order_by(*self.ORDENES.get(data["orden"] or "recientes"))
+
+    @property
+    def activo(self):
+        """True si hay algún filtro aplicado (el orden no cuenta), para mostrar «Quitar filtros»."""
+        return self.is_valid() and any(v for k, v in self.cleaned_data.items() if k != "orden")

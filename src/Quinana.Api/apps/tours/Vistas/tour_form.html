@@ -11,7 +11,7 @@
 
 {% block content %}
   <div class="card">
-    <a class="link back-link" href="{% url 'tour_list' %}">← Tours</a>
+    <a class="link back-link" href="{{ volver_url }}">← Tours</a>
     <h1>{% if object %}Editar tour{% else %}Nuevo tour{% endif %}</h1>
     <p class="muted">Lo que guardes aquí es lo que ve el viajero: la tarjeta del tour en la portada y, al abrirla, toda la información adicional.</p>
 
@@ -108,7 +108,7 @@
 
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Guardar</button>
-        <a href="{% url 'tour_list' %}" class="btn btn-secondary">Cancelar</a>
+        <a href="{{ volver_url }}" class="btn btn-secondary">Cancelar</a>
       </div>
 
       {% include "crm/_formulario_catalogo.html" %}

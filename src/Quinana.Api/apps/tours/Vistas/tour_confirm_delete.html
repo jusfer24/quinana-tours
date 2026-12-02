@@ -12,7 +12,7 @@
     <form method="post" class="form-actions form-actions--center">
       {% csrf_token %}
       <button type="submit" class="btn btn-danger">Sí, eliminar</button>
-      <a href="{% url 'tour_list' %}" class="btn btn-secondary">Cancelar</a>
+      <a href="{{ volver_url }}" class="btn btn-secondary">Cancelar</a>
     </form>
   </div>
 {% endblock %}

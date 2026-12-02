@@ -14,14 +14,14 @@ from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db.models import Count
 from django.shortcuts import redirect
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from crm.mixins import StaffRequiredMixin
 
 from django.db import transaction
 
-from .forms import CategoriaForm, DestinationForm, GaleriaFormSet, ItinerarioFormSet, TourForm
+from .forms import CategoriaForm, DestinationForm, GaleriaFormSet, ItinerarioFormSet, TourFiltroForm, TourForm
 from .models import Categoria, Destination, Tour
 
 
@@ -49,6 +49,7 @@ class TourDetalleMixin:
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["volver_url"] = url_lista_tours(self.request)
         instancia = self.object if getattr(self, "object", None) else None
         enviado = self.request.method == "POST"
         for nombre, clase, prefijo in (("itinerario", ItinerarioFormSet, "dias"), ("galeria", GaleriaFormSet, "galeria")):
@@ -96,19 +97,43 @@ class TourDetalleMixin:
 
 
 # R - Read (Listar tours)
+CLAVE_FILTRO = "tours_filtro"  # en la sesión: los filtros de la lista, para volver a ella
+
+
+def url_lista_tours(request):
+    """La lista de tours con los últimos filtros que usó el equipo (al guardar o volver)."""
+    filtro = request.session.get(CLAVE_FILTRO, "")
+    return reverse("tour_list") + (f"?{filtro}" if filtro else "")
+
+
 class TourListView(StaffRequiredMixin, ListView):
+    """Tours del CRM: buscar, filtrar (destino, tipo, estado, duración), ordenar y paginar."""
+
     seccion = "tours"
     model = Tour
     template_name = "tour_list.html"
     context_object_name = "tours"
-    ordering = ["-created_at"]
+    paginate_by = 12
+
+    def get_filtro(self):
+        if not hasattr(self, "_filtro"):
+            self._filtro = TourFiltroForm(self.request.GET or None)
+        return self._filtro
 
     def get_queryset(self):
-        return super().get_queryset().select_related("destination").prefetch_related("categorias", "itinerario", "galeria")
+        queryset = Tour.objects.select_related("destination").prefetch_related("categorias")
+        return self.get_filtro().filtrar(queryset)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["borradores"] = sum(1 for tour in context["tours"] if not tour.publicado)
+        context["filtro"] = self.get_filtro()
+        params = self.request.GET.copy()
+        params.pop("page", None)
+        context["querystring"] = params.urlencode()
+        context["total_tours"] = Tour.objects.count()
+        context["borradores"] = Tour.objects.filter(publicado=False).count()
+        # Se recuerda la lista (filtros y página) para volver a ella al editar o crear.
+        self.request.session[CLAVE_FILTRO] = self.request.GET.urlencode()
         return context
 
 
@@ -120,6 +145,9 @@ class TourCreateView(StaffRequiredMixin, PermissionRequiredMixin, TourDetalleMix
     form_class = TourForm
     template_name = "tour_form.html"
     success_url = reverse_lazy("tour_list")
+
+    def get_success_url(self):
+        return url_lista_tours(self.request)
     success_message = "Creado correctamente\nTour «%(title)s»"
 
 
@@ -131,6 +159,9 @@ class TourUpdateView(StaffRequiredMixin, PermissionRequiredMixin, TourDetalleMix
     form_class = TourForm
     template_name = "tour_form.html"
     success_url = reverse_lazy("tour_list")
+
+    def get_success_url(self):
+        return url_lista_tours(self.request)
     success_message = "Actualizado correctamente\nTour «%(title)s»"
 
 
@@ -143,13 +174,21 @@ class TourDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
     context_object_name = "tour"
     success_url = reverse_lazy("tour_list")
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["volver_url"] = url_lista_tours(self.request)
+        return context
+
+    def get_success_url(self):
+        return url_lista_tours(self.request)
+
     def form_valid(self, form):
         if self.object.cotizaciones.exists():
             messages.error(
                 self.request,
                 f"«{self.object.title}» tiene cotizaciones y no se puede eliminar.",
             )
-            return redirect("tour_list")
+            return redirect(url_lista_tours(self.request))
         foto = self.object.foto
         galeria = [f.foto for f in self.object.galeria.all()]
         messages.success(self.request, f"Eliminado correctamente\nTour «{self.object.title}»")
