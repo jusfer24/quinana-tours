@@ -24,7 +24,7 @@
         <thead>
           <tr>
             <th scope="col">Beneficio</th>
-            <th scope="col">Beneficio</th>
+            <th scope="col">Descuento</th>
             <th scope="col">Vence</th>
             <th scope="col" class="num">Enviado a</th>
             <th scope="col" class="num">Leído</th>
@@ -33,6 +33,20 @@
           </tr>
         </thead>
         <tbody>
+          {% if not page_obj or page_obj.number == 1 %}
+            <tr class="fila-bienvenida">
+              <td>
+                <strong>Beneficio de bienvenida</strong>
+                <span class="cell-sub cell-sub--corta">Automático para todos los clientes con cuenta: se aplica solo en su primera cotización. No hace falta enviarlo.</span>
+              </td>
+              <td><strong class="regalo-pct">{{ bienvenida.pct }}%</strong><span class="cell-sub">Cualquier tour</span></td>
+              <td class="nowrap"><span class="muted">Sin fecha</span></td>
+              <td class="num" title="Clientes que todavía no cotizan: lo tienen pendiente">{{ bienvenida.pendientes }} <span class="cell-sub">pendientes</span></td>
+              <td class="num"><span class="muted">—</span></td>
+              <td class="num">{{ bienvenida.usados }}</td>
+              <td><span class="badge badge--bienvenida">Automático</span></td>
+            </tr>
+          {% endif %}
           {% for regalo in regalos %}
             <tr>
               <td>

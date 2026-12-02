@@ -73,7 +73,7 @@
                     <td><a class="link" href="{% url 'lead_detail' lead.pk %}">{{ lead.tour }}</a><span class="cell-sub">{{ lead.numero_pasajeros }} pax · {{ lead.fecha_estimada|date:"d M Y" }}</span></td>
                     <td>{% include "crm/_estado.html" %}</td>
                     <td>
-                      {% if lead.descuento_bienvenida %}<span class="badge badge--bienvenida">{{ lead.descuento_bienvenida }}% bienvenida</span>{% endif %}
+                      {% if lead.descuento_bienvenida %}<span class="badge badge--bienvenida">Bienvenida {{ lead.descuento_bienvenida }}%</span>{% endif %}
                       {% if lead.regalo %}{{ lead.regalo.titulo }}{% elif not lead.descuento_bienvenida %}<span class="muted">—</span>{% endif %}
                     </td>
                     <td class="nowrap">{{ lead.created_at|date:"d M Y" }}</td>
@@ -94,8 +94,8 @@
         <h2 class="section-title">{% include "crm/_icono.html" with nombre="regalo" %} Beneficios <span class="badge">{{ regalos|length }}</span></h2>
         {% if bienvenida %}
           <p class="bienvenida-pendiente">
-            <strong>{{ bienvenida }}% de bienvenida pendiente</strong>
-            <span>Todavía no cotizó: se aplica solo en su primera cotización.</span>
+            <strong>Beneficio de bienvenida pendiente ({{ bienvenida }}%)</strong>
+            <span>Todavía no cotizó: el {{ bienvenida }}% se aplica solo en su primera cotización.</span>
           </p>
         {% endif %}
         {% if regalos %}

@@ -11,7 +11,7 @@ Ver listas y fichas: personal (is_staff). Crear o retirar regalos: permisos del 
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -93,6 +93,18 @@ class RegaloListView(StaffRequiredMixin, ListView):
     context_object_name = "regalos"
     paginate_by = 20
     seccion = "regalos"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Beneficio de bienvenida: no se envía, lo tienen todos hasta su primera cotización.
+        context["bienvenida"] = {
+            "pct": DESCUENTO_BIENVENIDA,
+            "pendientes": clientes().exclude(
+                Exists(LeadCotizacion.objects.filter(Q(usuario=OuterRef("pk")) | Q(email_cliente__iexact=OuterRef("email"))))
+            ).count(),
+            "usados": LeadCotizacion.objects.filter(descuento_bienvenida__isnull=False).count(),
+        }
+        return context
 
     def get_queryset(self):
         return Regalo.objects.select_related("tour", "creado_por").annotate(

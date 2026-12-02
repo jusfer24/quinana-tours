@@ -154,7 +154,7 @@ const insignia =
 			const cuerpo = crear("div", "min-w-0 flex-1");
 			cuerpo.append(
 				crear("h3", "font-bold leading-snug", textos.welcomeTitle.replace("{n}", String(pct))),
-				crear("p", "mt-1 text-sm leading-relaxed text-white/80", textos.welcomeText),
+				crear("p", "mt-1 text-sm leading-relaxed text-white/80", textos.welcomeText.replace("{n}", String(pct))),
 			);
 			fila.append(sello, cuerpo);
 			const cotizar = crear("a", "mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#f6b08f] hover:underline", `${textos.welcomeCta} →`) as HTMLAnchorElement;

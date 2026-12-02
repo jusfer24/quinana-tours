@@ -20,7 +20,7 @@ class CotizarConCuentaTests(TestCase):
         User = get_user_model()
         cls.ana = User.objects.create_user(username="ana@example.com", email="ana@example.com", password="Quinana-2026!")
         cls.luis = User.objects.create_user(username="luis@example.com", email="luis@example.com", password="Quinana-2026!")
-        cls.regalo = Regalo.objects.create(titulo="10% de bienvenida", mensaje="Para ti.", descuento_pct=10)
+        cls.regalo = Regalo.objects.create(titulo="10% de temporada", mensaje="Para ti.", descuento_pct=10)
         cls.entrega = RegaloEntregado.objects.create(regalo=cls.regalo, usuario=cls.ana)
         vencido = Regalo.objects.create(titulo="Vencido", mensaje="Ya no.", vence=timezone.localdate() - timedelta(days=1))
         cls.entrega_vencida = RegaloEntregado.objects.create(regalo=vencido, usuario=cls.ana)
@@ -56,7 +56,7 @@ class CotizarConCuentaTests(TestCase):
         self.assertIsNotNone(self.entrega.usado)
         self.assertEqual(self.entrega.cotizacion, LeadCotizacion.objects.get())
         titulos = [r["titulo"] for r in self.client.get("/api/auth/me/").json()["regalos"]]
-        self.assertNotIn("10% de bienvenida", titulos)
+        self.assertNotIn("10% de temporada", titulos)
         self.assertEqual(self.post(regalo=self.entrega.pk).status_code, 400)
 
     def test_no_aplica_regalos_vencidos_ajenos_ni_sin_sesion(self):
@@ -76,11 +76,11 @@ class CotizarConCuentaTests(TestCase):
         self.client.force_login(staff)
         respuesta = self.client.get(reverse("lead_detail", args=[LeadCotizacion.objects.get().pk]))
         self.assertContains(respuesta, "Beneficio aplicado:")
-        self.assertContains(respuesta, "10% de bienvenida")
+        self.assertContains(respuesta, "10% de temporada")
 
 
 class DescuentoDeBienvenidaTests(CotizarConCuentaTests):
-    """El 10% de bienvenida se aplica solo en la primera cotización de un viajero con cuenta."""
+    """El 10% de temporada se aplica solo en la primera cotización de un viajero con cuenta."""
 
     def test_me_avisa_la_bienvenida_hasta_que_cotiza(self):
         self.client.force_login(self.ana)
@@ -119,6 +119,16 @@ class DescuentoDeBienvenidaTests(CotizarConCuentaTests):
         staff = get_user_model().objects.create_user(username="staff", password="x", is_staff=True)
         self.client.force_login(staff)
         respuesta = self.client.get(reverse("lead_detail", args=[LeadCotizacion.objects.get().pk]))
-        self.assertContains(respuesta, "Descuento de bienvenida:")
-        self.assertContains(self.client.get(reverse("cliente_detail", args=[self.luis.pk])), "10% de bienvenida pendiente")
-        self.assertNotContains(self.client.get(reverse("cliente_detail", args=[self.ana.pk])), "de bienvenida pendiente")
+        self.assertContains(respuesta, "Beneficio de bienvenida:")
+        self.assertContains(self.client.get(reverse("cliente_detail", args=[self.luis.pk])), "Beneficio de bienvenida pendiente (10%)")
+        self.assertNotContains(self.client.get(reverse("cliente_detail", args=[self.ana.pk])), "Beneficio de bienvenida pendiente")
+
+    def test_la_lista_de_beneficios_muestra_la_bienvenida_para_todos(self):
+        self.client.force_login(self.ana)
+        self.post()  # Ana usa su bienvenida; Luis la tiene pendiente.
+        staff = get_user_model().objects.create_superuser(username="jefa", email="jefa@quinana.test", password="x")
+        self.client.force_login(staff)
+        respuesta = self.client.get(reverse("regalo_list"))
+        self.assertContains(respuesta, "Beneficio de bienvenida")
+        self.assertEqual(respuesta.context["bienvenida"], {"pct": 10, "pendientes": 1, "usados": 1})
+

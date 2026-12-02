@@ -3755,3 +3755,9 @@ button.link.link--sm {
   align-items: center;
   gap: 0.4rem;
 }
+
+/* Lista de beneficios: la bienvenida (automática) como primera fila. */
+.fila-bienvenida td {
+  background: var(--color-accent-soft);
+}
+

@@ -8,6 +8,7 @@
 import { Image } from "astro:assets";
 import quilotoa from "../assets/quilotoa.jpg";
 import { t, type Lang } from "../i18n/ui";
+import { DESCUENTO_BIENVENIDA } from "../lib/bienvenida";
 import { medidasDeFotos } from "../lib/fotos";
 import type { Destino } from "../lib/tours";
 import Icon from "./Icon.astro";
@@ -138,7 +139,7 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 						}
 					</span>
 					<p class="font-display text-[clamp(6rem,18vw,9.5rem)] leading-[0.85] font-extrabold tracking-tighter text-[#f6b08f]">
-						<span data-count>10</span>%
+						<span data-count data-final={DESCUENTO_BIENVENIDA}>{DESCUENTO_BIENVENIDA}</span>%
 					</p>
 				</div>
 				<p class="oferta-aparece mt-2 max-w-[24rem] font-serif text-[clamp(2rem,5vw,3rem)] leading-tight italic" style="--i:2">
@@ -298,7 +299,7 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 		</div>
 	</div>
 
-	<p class="sr-only" aria-live="polite" data-anuncio data-mensaje={hero.announce}></p>
+	<p class="sr-only" aria-live="polite" data-anuncio data-mensaje={hero.announce.replace("{n}", String(DESCUENTO_BIENVENIDA))}></p>
 </section>
 
 <noscript>
@@ -394,7 +395,7 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 			abrir.setAttribute("aria-expanded", String(abierto));
 			abrir.setAttribute("aria-label", (abierto ? abrir.dataset.etiquetaCerrar : abrir.dataset.etiquetaAbrir) ?? "");
 			if (abierto) {
-				contarHasta(10);
+				contarHasta(Number(count.dataset.final ?? 10));
 				anuncio.textContent = anuncio.dataset.mensaje ?? "";
 				const caja = premio.getBoundingClientRect();
 				if (caja.top < 0 || caja.top > innerHeight * 0.6) {

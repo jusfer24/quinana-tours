@@ -33,7 +33,7 @@
                 <span class="cell-sub">{{ lead.numero_pasajeros }} pax · {{ lead.fecha_estimada|date:"d M Y" }}</span>
                 {% if lead.descuento_bienvenida or lead.regalo %}
                   <span class="lead-descuentos">
-                    {% if lead.descuento_bienvenida %}<span class="badge badge--bienvenida" title="Primera cotización del cliente">{{ lead.descuento_bienvenida }}% bienvenida</span>{% endif %}
+                    {% if lead.descuento_bienvenida %}<span class="badge badge--bienvenida" title="Beneficio de bienvenida: primera cotización del cliente">Bienvenida {{ lead.descuento_bienvenida }}%</span>{% endif %}
                     {% if lead.regalo %}<span class="badge badge--usado" title="Beneficio aplicado: {{ lead.regalo.titulo }}">Beneficio{% if lead.regalo.descuento_pct %} {{ lead.regalo.descuento_pct }}%{% endif %}</span>{% endif %}
                   </span>
                 {% endif %}

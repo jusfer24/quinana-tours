@@ -87,7 +87,7 @@
                 </td>
                 <td class="num">
                   {{ cliente.n_cotizaciones|default:"—" }}
-                  {% if not cliente.ya_cotizo %}<span class="cell-sub"><span class="badge badge--bienvenida" title="Se aplica solo en su primera cotización">{{ descuento_bienvenida }}% bienvenida</span></span>{% endif %}
+                  {% if not cliente.ya_cotizo %}<span class="cell-sub"><span class="badge badge--bienvenida" title="Beneficio de bienvenida pendiente: se aplica solo en su primera cotización">Bienvenida {{ descuento_bienvenida }}%</span></span>{% endif %}
                 </td>
                 <td class="num">
                   {{ cliente.n_regalos|default:"—" }}

@@ -27,7 +27,7 @@
         {% if lead.regalo or lead.usuario or lead.descuento_bienvenida %}
           <p class="lead-regalo">
             {% if lead.usuario %}Pedida con su cuenta del sitio ({{ lead.usuario.email }}).{% endif %}
-            {% if lead.descuento_bienvenida %}<strong>Descuento de bienvenida:</strong> {{ lead.descuento_bienvenida }}% (su primera cotización).{% endif %}
+            {% if lead.descuento_bienvenida %}<strong>Beneficio de bienvenida:</strong> {{ lead.descuento_bienvenida }}% de descuento (su primera cotización).{% endif %}
             {% if lead.regalo %}<strong>Beneficio aplicado:</strong> {{ lead.regalo.titulo }}{% if lead.regalo.descuento_pct %} · {{ lead.regalo.descuento_pct }}% de descuento{% endif %}{% endif %}
           </p>
         {% endif %}
