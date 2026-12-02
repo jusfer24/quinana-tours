@@ -14,7 +14,7 @@ from tours.models import LeadCotizacion, PagoHito
 
 from . import metricas, services
 from .forms import AsignarForm, CerrarForm, EstadoForm, LeadFiltroForm, LeadForm, NotaForm, PagoForm
-from .mixins import FichaFlotanteMixin, StaffRequiredMixin, destino_seguro
+from .mixins import FichaFlotanteMixin, FiltroMixin, StaffRequiredMixin, destino_seguro
 
 Estado = LeadCotizacion.EstadoEmbudo
 
@@ -33,23 +33,12 @@ class InicioView(StaffRequiredMixin, TemplateView):
         return context
 
 
-class LeadFiltradoMixin:
-    def get_filtro(self):
-        if not hasattr(self, "_filtro"):
-            self._filtro = LeadFiltroForm(self.request.GET or None)
-        return self._filtro
+class LeadFiltradoMixin(FiltroMixin):
+    filtro_class = LeadFiltroForm
 
     def leads_filtrados(self):
         queryset = LeadCotizacion.objects.select_related("tour", "responsable", "regalo")
         return self.get_filtro().filtrar(queryset, self.request.user)
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["filtro"] = self.get_filtro()
-        params = self.request.GET.copy()
-        params.pop("page", None)
-        context["querystring"] = params.urlencode()
-        return context
 
 
 class LeadListView(StaffRequiredMixin, LeadFiltradoMixin, ListView):
@@ -118,6 +107,7 @@ class LeadDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
     seccion = "cotizaciones"
     context_object_name = "lead"
 
+    # SOLID (O): una acción nueva se agrega aquí y en un método _accion, sin tocar post().
     ACCIONES = {
         "estado": (EstadoForm, "tours.change_leadcotizacion"),
         "asignar": (AsignarForm, "tours.change_leadcotizacion"),

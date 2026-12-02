@@ -2,6 +2,7 @@
 
 const DEFAULT_DJANGO_URL = "https://quinana-api.onrender.com";
 
+// Clean Code (DRY): las cinco rutas de functions/ reexportan este proxy en vez de repetirlo.
 export async function proxyToDjango({ request, env }) {
 	const djangoUrl = (env.DJANGO_URL || DEFAULT_DJANGO_URL).replace(/\/$/, "");
 	const url = new URL(request.url);

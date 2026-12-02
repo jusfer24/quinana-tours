@@ -2,16 +2,24 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormSetError } from "react-hook-form";
 
-import { trackOrigin } from "../lib/attribution";
-import { z } from "zod";
 import { ApiError, post } from "../lib/api";
-import { cargarSesion, EVENTO_REGALO, recargarSesion, type RegaloElegido } from "../lib/sesion";
-import SelectorPais, { codigoDe, paisDelNavegador } from "./SelectorPais";
-import type { ui } from "../i18n/ui";
-
-type Texts = (typeof ui)["es"]["quote"] | (typeof ui)["en"]["quote"];
+import { trackOrigin } from "../lib/attribution";
+import {
+	API_FIELDS,
+	buildSchema,
+	isoDate,
+	MAX_TRAVELERS,
+	solicitudParaApi,
+	VALORES_INICIALES,
+	type FormValues,
+	type Texts,
+} from "../lib/cotizacion";
+import { useCuenta, useRegaloElegido, useTourElegido } from "../lib/hooks-cotizacion";
+import { paisDelNavegador } from "../lib/paises";
+import { elegirRegalo, recargarSesion } from "../lib/sesion";
+import SelectorPais from "./SelectorPais";
 
 interface Props {
 	lang: "es" | "en";
@@ -19,72 +27,70 @@ interface Props {
 	text: Texts;
 }
 
-const MAX_TRAVELERS = 30;
-
-function telefonoCompleto(numero: string, pais: string): string {
-	const limpio = numero.trim();
-	if (!limpio) return "";
-	if (limpio.startsWith("+")) return limpio;
-	return `+${codigoDe(pais)} ${limpio.replace(/^0+/, "")}`;
-}
-
-
-// AAAA-MM-DD en hora local, a `days` días de hoy.
-function isoDate(days: number): string {
-	const date = new Date();
-	date.setDate(date.getDate() + days);
-	const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-	return local.toISOString().slice(0, 10);
-}
-
-function buildSchema(errors: Texts["errors"]) {
-	return z.object({
-		name: z.string().trim().min(2, errors.name),
-		email: z.email(errors.email),
-		phone: z
-			.string()
-			.trim()
-			.refine((value) => !value || (value.match(/\d/g)?.length ?? 0) >= 6, errors.phone),
-		tour: z.string().min(1, errors.tour),
-		travelers: z
-			.number({ error: errors.travelers })
-			.int(errors.travelers)
-			.min(1, errors.travelers)
-			.max(MAX_TRAVELERS, errors.travelers),
-		date: z.string().refine((value) => value >= isoDate(1), errors.date),
-		message: z.string().max(2000, errors.message),
-		website: z.string(), // campo trampa para bots (invisible)
-	});
-}
-
-type FormValues = z.infer<ReturnType<typeof buildSchema>>;
-
-const API_FIELDS: Record<string, keyof FormValues> = {
-	nombre: "name",
-	email: "email",
-	telefono: "phone",
-	tour: "tour",
-	pasajeros: "travelers",
-	fecha: "date",
-	mensaje: "message",
-};
-
 const inputClass =
 	"mt-1.5 w-full rounded-lg border border-borde bg-white px-3.5 py-2.5 text-base text-tinta " +
 	"placeholder:text-musgo/70 hover:border-selva/50 focus:border-selva focus:ring-2 focus:ring-selva/20 " +
 	"focus:outline-none aria-[invalid=true]:border-red-600";
 
+const quitarRegalo = () => elegirRegalo(null);
+
+// Clean Code: traducir errores de la API a errores del formulario es una tarea aparte del envío.
+function mostrarErroresApi(error: unknown, setError: UseFormSetError<FormValues>, text: Texts) {
+	const fields = error instanceof ApiError ? Object.keys(error.fields) : [];
+	if (fields.includes("regalo")) {
+		quitarRegalo();
+		setError("root", { message: text.errors.regalo });
+		return;
+	}
+	const known = fields.filter((field) => field in API_FIELDS);
+	for (const field of known) {
+		const name = API_FIELDS[field];
+		setError(name, { message: text.errors[name as keyof Texts["errors"]] ?? text.errors.generic });
+	}
+	if (!known.length) {
+		const rateLimited = error instanceof ApiError && error.status === 429;
+		setError("root", { message: rateLimited ? text.errors.rateLimit : text.errors.generic });
+	}
+}
+
+interface ConfirmacionProps {
+	text: Texts;
+	nombre: string;
+	email: string;
+	bienvenida: number | null;
+	onOtra: () => void;
+}
+
+function Confirmacion({ text, nombre, email, bienvenida, onOtra }: ConfirmacionProps) {
+	const titulo = useRef<HTMLHeadingElement>(null);
+	useEffect(() => titulo.current?.focus(), []);
+	return (
+		<div className="rounded-2xl bg-white p-6 text-tinta shadow-2xl sm:p-8" role="status">
+			<h3 ref={titulo} tabIndex={-1} className="font-display text-2xl font-extrabold text-selva focus:outline-none">
+				{text.successTitle.replace("{name}", nombre)}
+			</h3>
+			<p className="mt-3 leading-relaxed text-musgo">{text.successText.replace("{email}", email)}</p>
+			{bienvenida && (
+				<p className="mt-3 rounded-xl bg-terracota/10 px-4 py-3 text-sm font-semibold text-terracota-oscuro">
+					{text.welcomeApplied.replace("{n}", String(bienvenida))}
+				</p>
+			)}
+			<button
+				type="button"
+				onClick={onOtra}
+				className="mt-6 rounded-full border border-selva px-5 py-2.5 text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
+			>
+				{text.again}
+			</button>
+		</div>
+	);
+}
+
 export default function QuoteForm({ lang, tours, text }: Props) {
-	const [sent, setSent] = useState<{ name: string; email: string } | null>(null);
-	const [regalo, setRegalo] = useState<RegaloElegido | null>(null);
-	const [cuenta, setCuenta] = useState<string | null>(null);
-	// Se aplica en el servidor; aquí solo se muestra.
-	const [bienvenida, setBienvenida] = useState<number | null>(null);
-	const [bienvenidaAplicada, setBienvenidaAplicada] = useState<number | null>(null);
+	const [sent, setSent] = useState<{ name: string; email: string; bienvenida: number | null } | null>(null);
 	// Después de hidratar, para no desentonar con el HTML del servidor.
 	const [pais, setPais] = useState("US");
 	useEffect(() => setPais(paisDelNavegador()), []);
-	const successRef = useRef<HTMLHeadingElement>(null);
 	const {
 		register,
 		handleSubmit,
@@ -95,107 +101,29 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 		formState: { errors, isSubmitting },
 	} = useForm<FormValues>({
 		resolver: zodResolver(buildSchema(text.errors)),
-		defaultValues: { name: "", email: "", phone: "", tour: "", travelers: 2, date: "", message: "", website: "" },
+		defaultValues: VALORES_INICIALES,
 	});
-
-	// client:visible: el clic suele llegar antes de activarse, así que el tour se guarda en <html data-tour-elegido>.
-	useEffect(() => {
-		const pendiente = document.documentElement.dataset.tourElegido ?? new URLSearchParams(location.search).get("tour") ?? undefined;
-		if (pendiente) setValue("tour", pendiente, { shouldValidate: true });
-		function onClick(event: MouseEvent) {
-			const link = (event.target as HTMLElement).closest<HTMLElement>("[data-cotizar-tour]");
-			if (link) setValue("tour", link.dataset.cotizarTour ?? "", { shouldValidate: true });
-		}
-		document.addEventListener("click", onClick);
-		return () => document.removeEventListener("click", onClick);
-	}, [setValue]);
-
-	useEffect(() => {
-		cargarSesion().then(({ user, bienvenida }) => {
-			if (!user) return;
-			setCuenta(user.email);
-			setBienvenida(bienvenida ?? null);
-			if (!getValues("name")) setValue("name", user.full_name);
-			if (!getValues("email")) setValue("email", user.email);
-		});
-	}, [getValues, setValue]);
-
-	useEffect(() => {
-		const pendiente = document.documentElement.dataset.regaloElegido;
-		if (pendiente) setRegalo(JSON.parse(pendiente) as RegaloElegido);
-		const alElegir = (event: Event) => setRegalo((event as CustomEvent<RegaloElegido | null>).detail);
-		document.addEventListener(EVENTO_REGALO, alElegir);
-		return () => document.removeEventListener(EVENTO_REGALO, alElegir);
-	}, []);
-
-	function quitarRegalo() {
-		delete document.documentElement.dataset.regaloElegido;
-		document.dispatchEvent(new CustomEvent(EVENTO_REGALO, { detail: null }));
-	}
-
-	useEffect(() => {
-		if (sent) successRef.current?.focus();
-	}, [sent]);
+	useTourElegido(setValue);
+	const regalo = useRegaloElegido();
+	const { cuenta, bienvenida, setBienvenida } = useCuenta(getValues, setValue);
 
 	async function onSubmit(values: FormValues) {
 		try {
-			await post("/api/cotizaciones/", {
-				nombre: values.name,
-				email: values.email,
-				telefono: telefonoCompleto(values.phone, pais),
-				tour: Number(values.tour),
-				pasajeros: values.travelers,
-				fecha: values.date,
-				mensaje: values.message,
-				website: values.website,
-				origen: trackOrigin(),
-				regalo: regalo?.id ?? null,
-			});
-			setSent({ name: values.name.split(" ")[0], email: values.email });
-			setBienvenidaAplicada(bienvenida);
-			setBienvenida(null);
-			recargarSesion().catch(() => {});
-			reset({ name: values.name, email: values.email, phone: "", tour: "", travelers: 2, date: "", message: "", website: "" });
-			if (regalo) quitarRegalo();
+			await post("/api/cotizaciones/", solicitudParaApi(values, pais, trackOrigin(), regalo?.id ?? null));
 		} catch (error) {
-			const fields = error instanceof ApiError ? Object.keys(error.fields) : [];
-			const known = fields.filter((field) => field in API_FIELDS);
-			if (fields.includes("regalo")) {
-				quitarRegalo();
-				setError("root", { message: text.errors.regalo });
-				return;
-			}
-			for (const field of known) {
-				const name = API_FIELDS[field];
-				setError(name, { message: text.errors[name as keyof Texts["errors"]] ?? text.errors.generic });
-			}
-			if (!known.length) {
-				const rateLimited = error instanceof ApiError && error.status === 429;
-				setError("root", { message: rateLimited ? text.errors.rateLimit : text.errors.generic });
-			}
+			mostrarErroresApi(error, setError, text);
+			return;
 		}
+		setSent({ name: values.name.split(" ")[0], email: values.email, bienvenida });
+		setBienvenida(null);
+		recargarSesion().catch(() => {});
+		reset({ ...VALORES_INICIALES, name: values.name, email: values.email });
+		if (regalo) quitarRegalo();
 	}
 
 	if (sent) {
 		return (
-			<div className="rounded-2xl bg-white p-6 text-tinta shadow-2xl sm:p-8" role="status">
-				<h3 ref={successRef} tabIndex={-1} className="font-display text-2xl font-extrabold text-selva focus:outline-none">
-					{text.successTitle.replace("{name}", sent.name)}
-				</h3>
-				<p className="mt-3 leading-relaxed text-musgo">{text.successText.replace("{email}", sent.email)}</p>
-				{bienvenidaAplicada && (
-					<p className="mt-3 rounded-xl bg-terracota/10 px-4 py-3 text-sm font-semibold text-terracota-oscuro">
-						{text.welcomeApplied.replace("{n}", String(bienvenidaAplicada))}
-					</p>
-				)}
-				<button
-					type="button"
-					onClick={() => setSent(null)}
-					className="mt-6 rounded-full border border-selva px-5 py-2.5 text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
-				>
-					{text.again}
-				</button>
-			</div>
+			<Confirmacion text={text} nombre={sent.name} email={sent.email} bienvenida={sent.bienvenida} onOtra={() => setSent(null)} />
 		);
 	}
 

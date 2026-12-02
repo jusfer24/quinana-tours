@@ -1,6 +1,7 @@
 """Los mensajes nunca incluyen el token ni datos personales."""
 
 
+# SOLID (L): toda subclase se puede capturar como HubSpotError sin que services.py cambie.
 class HubSpotError(Exception):
     """Base de todos los errores de la integración."""
 

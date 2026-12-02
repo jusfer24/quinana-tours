@@ -718,6 +718,7 @@ def bienvenida_pendiente(user):
     return None if ya_cotizo else DESCUENTO_BIENVENIDA
 
 
+# Clean Code: la regla de «beneficio activo» tiene nombre y vive en un solo lugar.
 class RegaloEntregadoQuerySet(models.QuerySet):
     def vigentes(self):
         return self.filter(Q(regalo__vence__isnull=True) | Q(regalo__vence__gte=timezone.localdate()))

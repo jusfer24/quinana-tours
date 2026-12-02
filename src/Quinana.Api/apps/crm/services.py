@@ -4,7 +4,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from integrations.hubspot import inmediato as hubspot
-from tours.models import ActividadLead, LeadCotizacion
+from tours.models import ActividadLead, Contacto, LeadCotizacion, bienvenida_pendiente
+
+from . import origenes
 
 Estado = LeadCotizacion.EstadoEmbudo
 
@@ -28,12 +30,52 @@ def _registrar(lead, autor, tipo, texto):
     return ActividadLead.objects.create(lead=lead, autor=autor, tipo=tipo, texto=texto)
 
 
+# SOLID (S): las vistas del CRM no conocen HubSpot; solo llaman a estas acciones.
 def _reencolar_para_hubspot(lead):
     """El envío va en un hilo tras el commit: el panel no espera a HubSpot. update() para no pisar update_fields ni una sincronización en curso."""
     LeadCotizacion.objects.filter(pk=lead.pk).update(
         estado_sincronizacion=LeadCotizacion.EstadoSincronizacion.PENDIENTE
     )
     hubspot.enviar_lead(lead)
+
+
+def _usar_regalo(entrega, lead):
+    ahora = timezone.now()
+    entrega.usado = ahora
+    entrega.leido = entrega.leido or ahora
+    entrega.cotizacion = lead
+    entrega.save(update_fields=["usado", "leido", "cotizacion"])
+
+
+def _crear_contacto_principal(lead, telefono):
+    canal = Contacto.CanalPreferido.WHATSAPP if telefono else Contacto.CanalPreferido.EMAIL
+    Contacto.objects.create(
+        lead=lead, nombre=lead.nombre_cliente, email=lead.email_cliente, telefono=telefono, canal_preferido=canal,
+    )
+
+
+@transaction.atomic
+def crear_solicitud_web(datos, usuario=None):
+    """datos ya validados por SolicitudCotizacionSerializer; «regalo» es la entrega, no el Regalo."""
+    entrega = datos.get("regalo")
+    lead = LeadCotizacion.objects.create(
+        nombre_cliente=datos["nombre"],
+        email_cliente=datos["email"].lower(),
+        tour=datos["tour"],
+        numero_pasajeros=datos["pasajeros"],
+        fecha_estimada=datos["fecha"],
+        mensaje=datos.get("mensaje", "").strip(),
+        origen_lead=origenes.normalizar(datos.get("origen")),
+        usuario=usuario,
+        regalo=entrega.regalo if entrega else None,
+        # Se mira antes de crearla: después ya tendría una.
+        descuento_bienvenida=bienvenida_pendiente(usuario) if usuario else None,
+    )
+    if entrega:
+        _usar_regalo(entrega, lead)
+    _crear_contacto_principal(lead, datos.get("telefono", ""))
+    registrar_creacion(lead, None)
+    return lead
 
 
 @transaction.atomic

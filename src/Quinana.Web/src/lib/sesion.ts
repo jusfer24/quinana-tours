@@ -29,6 +29,26 @@ export interface RegaloElegido {
 	titulo: string;
 }
 export const EVENTO_REGALO = "quinana:regalo";
+
+// SOLID (D): la página de cotizar y QuoteForm no se conocen; se comunican solo por este evento.
+// El elegido se guarda en <html> porque QuoteForm puede hidratarse después del clic.
+export function elegirRegalo(regalo: RegaloElegido | null) {
+	if (regalo) document.documentElement.dataset.regaloElegido = JSON.stringify(regalo);
+	else delete document.documentElement.dataset.regaloElegido;
+	document.dispatchEvent(new CustomEvent(EVENTO_REGALO, { detail: regalo }));
+}
+
+export function regaloPendiente(): RegaloElegido | null {
+	const guardado = document.documentElement.dataset.regaloElegido;
+	return guardado ? (JSON.parse(guardado) as RegaloElegido) : null;
+}
+
+export function alElegirRegalo(funcion: (regalo: RegaloElegido | null) => void): () => void {
+	const escuchar = (event: Event) => funcion((event as CustomEvent<RegaloElegido | null>).detail);
+	document.addEventListener(EVENTO_REGALO, escuchar);
+	return () => document.removeEventListener(EVENTO_REGALO, escuchar);
+}
+
 let actual: Sesion = { user: null, favoritos: [], recomendados: [], regalos: [] };
 let cargando: Promise<Sesion> | null = null;
 

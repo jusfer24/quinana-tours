@@ -234,32 +234,41 @@ def calendario_viajes(mes_texto, hoy):
     }
 
 
-def panel(user, clave_periodo, mes=None):
-    etiqueta_periodo, dias = PERIODOS.get(clave_periodo, PERIODOS[PERIODO_INICIAL])
-    ahora = timezone.now()
-    hoy = timezone.localdate()
-    desde = ahora - timedelta(days=dias)
-    antes = desde - timedelta(days=dias)
-    leads = LeadCotizacion.objects.annotate(valor=VALOR)
+def _ganado(queryset):
+    return queryset.filter(resultado_cierre=Resultado.GANADA).aggregate(t=Sum("valor"))["t"] or Decimal(0)
 
+
+def _conversion(cerradas):
+    total = cerradas.count()
+    return round(cerradas.filter(resultado_cierre=Resultado.GANADA).count() / total * 100) if total else None
+
+
+def _kpi_recibidas(leads, desde, antes, solicitudes):
     recibidas = leads.filter(created_at__gte=desde).count()
     recibidas_antes = leads.filter(created_at__gte=antes, created_at__lt=desde).count()
+    return {"valor": recibidas, "variacion": variacion(recibidas, recibidas_antes),
+            "tendencia": sparkline([d["total"] for d in solicitudes["datos"]])}
 
+
+def _kpi_ganado_y_conversion(leads, desde, antes, rangos):
     cerradas = leads.filter(estado_embudo=Estado.CERRADA, fecha_cierre__gte=desde)
-    ganadas = cerradas.filter(resultado_cierre=Resultado.GANADA)
-    ganado = ganadas.aggregate(t=Sum("valor"))["t"] or Decimal(0)
     cerradas_antes = leads.filter(estado_embudo=Estado.CERRADA, fecha_cierre__gte=antes, fecha_cierre__lt=desde)
-    ganado_antes = cerradas_antes.filter(resultado_cierre=Resultado.GANADA).aggregate(t=Sum("valor"))["t"] or 0
-
-    n_cerradas, n_ganadas = cerradas.count(), ganadas.count()
-    conversion = round(n_ganadas / n_cerradas * 100) if n_cerradas else None
-    n_cerradas_antes = cerradas_antes.count()
-    conversion_antes = (
-        round(cerradas_antes.filter(resultado_cierre=Resultado.GANADA).count() / n_cerradas_antes * 100)
-        if n_cerradas_antes else None
+    ganado = _ganado(cerradas)
+    n_ganadas = cerradas.filter(resultado_cierre=Resultado.GANADA).count()
+    conversion, conversion_antes = _conversion(cerradas), _conversion(cerradas_antes)
+    ganado_serie = [
+        _ganado(leads.filter(fecha_cierre__gte=inicio, fecha_cierre__lt=fin)) for inicio, fin, _ in rangos
+    ]
+    return (
+        {"valor": usd(ganado), "variacion": variacion(ganado, _ganado(cerradas_antes)),
+         "ventas": n_ganadas, "tendencia": sparkline(ganado_serie)},
+        {"valor": conversion, "ganadas": n_ganadas, "cerradas": cerradas.count(),
+         "diferencia": None if conversion is None or conversion_antes is None else conversion - conversion_antes},
     )
 
-    # Primera respuesta: de la solicitud a la primera acción de una persona del equipo.
+
+def _kpi_respuesta(leads, desde):
+    """De la solicitud a la primera acción de una persona del equipo."""
     primeras = (
         leads.filter(created_at__gte=desde)
         .annotate(primera=Min("actividades__fecha", filter=Q(actividades__autor__isnull=False)
@@ -267,24 +276,19 @@ def panel(user, clave_periodo, mes=None):
         .values_list("created_at", "primera")
     )
     horas = [(p - c).total_seconds() / 3600 for c, p in primeras if p]
-    sin_respuesta = sum(1 for _, p in primeras if not p)
-    mediana_horas = median(horas) if horas else None
+    mediana = median(horas) if horas else None
     a_tiempo = sum(1 for h in horas if h <= META_RESPUESTA_HORAS)
-    pct_a_tiempo = round(a_tiempo / len(primeras) * 100) if primeras else None
+    return {
+        "horas": None if mediana is None else (round(mediana) if mediana >= 1 else "<1"),
+        "meta": META_RESPUESTA_HORAS,
+        "pct_a_tiempo": round(a_tiempo / len(primeras) * 100) if primeras else None,
+        "sin_respuesta": sum(1 for _, p in primeras if not p),
+        "cumple": mediana is not None and mediana <= META_RESPUESTA_HORAS,
+        "medidor": None if mediana is None else min(round(mediana / (META_RESPUESTA_HORAS * 2) * 100), 100),
+    }
 
-    rangos = tramos(desde, ahora, dias)
-    serie = list(
-        leads.filter(created_at__gte=rangos[0][0]).values("created_at", "resultado_cierre")
-    )
-    solicitudes = grafica_solicitudes(serie, rangos)
-    ganado_serie = []
-    for inicio, fin, _ in rangos:
-        ganado_serie.append(
-            leads.filter(resultado_cierre=Resultado.GANADA, fecha_cierre__gte=inicio, fecha_cierre__lt=fin)
-            .aggregate(t=Sum("valor"))["t"] or 0
-        )
 
-    del_periodo = leads.filter(created_at__gte=desde)
+def _por_destino(del_periodo):
     destinos = barras([
         {"etiqueta": f["tour__destination__name"], "cantidad": f["cantidad"], "total": f["total"] or 0}
         for f in del_periodo.values("tour__destination__name")
@@ -292,11 +296,18 @@ def panel(user, clave_periodo, mes=None):
     ])
     for fila in destinos:
         fila["total_txt"] = usd(fila["total"])
-    origenes = barras([
+    return destinos
+
+
+def _por_origen(del_periodo):
+    return barras([
         {"etiqueta": f["origen_lead"] or "Sin dato", "cantidad": f["cantidad"]}
         for f in del_periodo.values("origen_lead").annotate(cantidad=Count("id")).order_by("-cantidad")
     ][:6])
 
+
+def _avisos(leads, ahora, hoy):
+    """Una cotización aparece una sola vez, con el aviso más grave."""
     abiertas = leads.exclude(estado_embudo=Estado.CERRADA).select_related("tour", "responsable").annotate(
         ultima=Max("actividades__fecha")
     )
@@ -320,49 +331,59 @@ def panel(user, clave_periodo, mes=None):
     quietas = abiertas.filter(ultima__lt=ahora - timedelta(days=DIAS_SIN_MOVIMIENTO))
     for lead in quietas.order_by("ultima"):
         avisar(lead, f"Sin movimiento hace {(ahora - lead.ultima).days} días", "atencion")
+    return avisos
 
-    viajes = calendario_viajes(mes, hoy)
 
+def _rendimiento_equipo(leads, desde, user):
     equipo = []
     for persona in get_user_model().objects.filter(is_staff=True, is_active=True):
         propias = leads.filter(responsable=persona)
-        ganadas_p = propias.filter(resultado_cierre=Resultado.GANADA, fecha_cierre__gte=desde)
+        ganadas = propias.filter(resultado_cierre=Resultado.GANADA, fecha_cierre__gte=desde)
         fila = {
             "nombre": persona.get_full_name() or persona.get_username(),
             "es_yo": persona == user,
             "abiertas": propias.exclude(estado_embudo=Estado.CERRADA).count(),
-            "ganadas": ganadas_p.count(),
-            "ganado": ganadas_p.aggregate(t=Sum("valor"))["t"] or 0,
+            "ganadas": ganadas.count(),
+            "ganado": _ganado(ganadas),
         }
         fila["ganado_txt"] = usd(fila["ganado"])
         if fila["abiertas"] or fila["ganadas"]:
             equipo.append(fila)
     equipo.sort(key=lambda f: (-float(f["ganado"]), -f["abiertas"]))
+    return equipo
+
+
+# Clean Code: antes era una sola función de 130 líneas; ahora cada bloque del tablero tiene su función con nombre propio.
+def panel(user, clave_periodo, mes=None):
+    clave_periodo = clave_periodo if clave_periodo in PERIODOS else PERIODO_INICIAL
+    etiqueta_periodo, dias = PERIODOS[clave_periodo]
+    ahora = timezone.now()
+    hoy = timezone.localdate()
+    desde = ahora - timedelta(days=dias)
+    antes = desde - timedelta(days=dias)
+    leads = LeadCotizacion.objects.annotate(valor=VALOR)
+    del_periodo = leads.filter(created_at__gte=desde)
+
+    rangos = tramos(desde, ahora, dias)
+    solicitudes = grafica_solicitudes(
+        list(leads.filter(created_at__gte=rangos[0][0]).values("created_at", "resultado_cierre")), rangos
+    )
+    ganado, conversion = _kpi_ganado_y_conversion(leads, desde, antes, rangos)
+    avisos = _avisos(leads, ahora, hoy)
 
     return {
-        "periodo": {"clave": clave_periodo if clave_periodo in PERIODOS else PERIODO_INICIAL,
-                    "etiqueta": etiqueta_periodo, "opciones": PERIODOS},
+        "periodo": {"clave": clave_periodo, "etiqueta": etiqueta_periodo, "opciones": PERIODOS},
         "kpi": {
-            "recibidas": {"valor": recibidas, "variacion": variacion(recibidas, recibidas_antes),
-                          "tendencia": sparkline([d["total"] for d in solicitudes["datos"]])},
-            "ganado": {"valor": usd(ganado), "variacion": variacion(ganado, ganado_antes),
-                       "ventas": n_ganadas, "tendencia": sparkline(ganado_serie)},
-            "conversion": {"valor": conversion, "ganadas": n_ganadas, "cerradas": n_cerradas,
-                           "diferencia": None if conversion is None or conversion_antes is None
-                           else conversion - conversion_antes},
-            "respuesta": {
-                "horas": None if mediana_horas is None else (round(mediana_horas) if mediana_horas >= 1 else "<1"),
-                "meta": META_RESPUESTA_HORAS, "pct_a_tiempo": pct_a_tiempo, "sin_respuesta": sin_respuesta,
-                "cumple": mediana_horas is not None and mediana_horas <= META_RESPUESTA_HORAS,
-                "medidor": None if mediana_horas is None
-                else min(round(mediana_horas / (META_RESPUESTA_HORAS * 2) * 100), 100),
-            },
+            "recibidas": _kpi_recibidas(leads, desde, antes, solicitudes),
+            "ganado": ganado,
+            "conversion": conversion,
+            "respuesta": _kpi_respuesta(leads, desde),
         },
         "solicitudes": solicitudes,
-        "destinos": destinos,
-        "origenes": origenes,
+        "destinos": _por_destino(del_periodo),
+        "origenes": _por_origen(del_periodo),
         "avisos": avisos[:7],
         "avisos_total": len(avisos),
-        "viajes": viajes,
-        "equipo": equipo,
+        "viajes": calendario_viajes(mes, hoy),
+        "equipo": _rendimiento_equipo(leads, desde, user),
     }

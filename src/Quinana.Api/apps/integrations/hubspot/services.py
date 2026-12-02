@@ -24,6 +24,7 @@ def _config_deal():
     return pipeline, etapa
 
 
+# SOLID (S): este módulo decide qué sincronizar; las peticiones HTTP son de client.py y el formato de datos de mapper.py.
 def _crear_o_actualizar_contacto(client, props):
     existente = client.buscar_contacto_por_email(props["email"])
     if existente:
@@ -65,14 +66,15 @@ def sincronizar_deal(client, lead, contact_id):
     return deal_id
 
 
-def _guardar_estado(lead, estado, hubspot_id=None):
-    lead.estado_sincronizacion = estado
-    lead.fecha_ultima_sincronizacion = timezone.now()
+# Clean Code (DRY): un solo guardado de estado para leads y contactos; ambos modelos comparten estos campos.
+def _guardar_estado(registro, estado, hubspot_id=None):
+    registro.estado_sincronizacion = estado
+    registro.fecha_ultima_sincronizacion = timezone.now()
     campos = ["estado_sincronizacion", "fecha_ultima_sincronizacion"]
     if hubspot_id is not None:
-        lead.hubspot_id = str(hubspot_id)
+        registro.hubspot_id = str(hubspot_id)
         campos.append("hubspot_id")
-    lead.save(update_fields=campos)
+    registro.save(update_fields=campos)
 
 
 def sincronizar_lead(client, lead_id):
@@ -117,23 +119,17 @@ def _ids_pendientes(pendientes, tamano_lote):
         ultimo = lote[-1]
 
 
-def ids_pendientes(tamano_lote=100):
-    yield from _ids_pendientes(leads_pendientes(), tamano_lote)
-
-
-def ids_contactos_pendientes(tamano_lote=100):
-    yield from _ids_pendientes(
-        SincronizacionContacto.objects.filter(estado_sincronizacion=Sync.PENDIENTE), tamano_lote
-    )
+def _contactos_pendientes():
+    return SincronizacionContacto.objects.filter(estado_sincronizacion=Sync.PENDIENTE)
 
 
 def sincronizar_contacto_registrado(client, fila_id):
     """Guarda el ID del Contact (el lead guarda el del Deal)."""
     with transaction.atomic():
         fila = (
-            SincronizacionContacto.objects.select_for_update(skip_locked=True, of=("self",))
+            _contactos_pendientes().select_for_update(skip_locked=True, of=("self",))
             .select_related("usuario", "usuario__perfil_viajero")
-            .filter(pk=fila_id, estado_sincronizacion=Sync.PENDIENTE)
+            .filter(pk=fila_id)
             .first()
         )
         if fila is None:
@@ -146,36 +142,25 @@ def sincronizar_contacto_registrado(client, fila_id):
             logger.warning(
                 "HubSpot: contacto %s falló (%s): %s", fila.pk, type(exc).__name__, exc,
             )
-            fila.estado_sincronizacion = Sync.ERROR
-            fila.fecha_ultima_sincronizacion = timezone.now()
-            fila.save(update_fields=["estado_sincronizacion", "fecha_ultima_sincronizacion"])
+            _guardar_estado(fila, Sync.ERROR)
             return Sync.ERROR
-        fila.hubspot_id = str(contact_id)
-        fila.estado_sincronizacion = Sync.COMPLETADO
-        fila.fecha_ultima_sincronizacion = timezone.now()
-        fila.save(update_fields=[
-            "hubspot_id", "estado_sincronizacion", "fecha_ultima_sincronizacion",
-        ])
+        _guardar_estado(fila, Sync.COMPLETADO, contact_id)
         return Sync.COMPLETADO
 
 
-def sincronizar_contactos_pendientes(client=None, tamano_lote=100):
-    client = client or HubSpotClient()
+# Clean Code (DRY): leads y contactos comparten el mismo bucle; solo cambian la consulta y la función que sincroniza.
+def _sincronizar_lote(client, pendientes, sincronizar, tamano_lote):
     resumen = {
-        "pendientes": SincronizacionContacto.objects.filter(
-            estado_sincronizacion=Sync.PENDIENTE
-        ).count(),
+        "pendientes": pendientes.count(),
         "procesados": 0, "completados": 0, "errores": 0, "omitidos": 0,
     }
-    for fila_id in ids_contactos_pendientes(tamano_lote):
+    for registro_id in _ids_pendientes(pendientes, tamano_lote):
         try:
-            resultado = sincronizar_contacto_registrado(client, fila_id)
+            resultado = sincronizar(client, registro_id)
         except Exception:  # error inesperado: se registra y sigue con el resto
-            logger.exception("HubSpot: error inesperado con el contacto %s", fila_id)
+            logger.exception("HubSpot: error inesperado con %s %s", pendientes.model.__name__, registro_id)
             resultado = Sync.ERROR
-            SincronizacionContacto.objects.filter(
-                pk=fila_id, estado_sincronizacion=Sync.PENDIENTE
-            ).update(
+            pendientes.filter(pk=registro_id).update(
                 estado_sincronizacion=Sync.ERROR, fecha_ultima_sincronizacion=timezone.now(),
             )
         if resultado is None:
@@ -184,26 +169,14 @@ def sincronizar_contactos_pendientes(client=None, tamano_lote=100):
         resumen["procesados"] += 1
         resumen["completados" if resultado == Sync.COMPLETADO else "errores"] += 1
     return resumen
+
+
+# SOLID (D): el cliente se inyecta; los tests pasan uno falso y producción usa HubSpotClient.
+def sincronizar_contactos_pendientes(client=None, tamano_lote=100):
+    return _sincronizar_lote(
+        client or HubSpotClient(), _contactos_pendientes(), sincronizar_contacto_registrado, tamano_lote,
+    )
 
 
 def sincronizar_pendientes(client=None, tamano_lote=100):
-    client = client or HubSpotClient()
-    resumen = {
-        "pendientes": leads_pendientes().count(),
-        "procesados": 0, "completados": 0, "errores": 0, "omitidos": 0,
-    }
-    for lead_id in ids_pendientes(tamano_lote):
-        try:
-            resultado = sincronizar_lead(client, lead_id)
-        except Exception:  # error inesperado: se registra y sigue con el resto
-            logger.exception("HubSpot: error inesperado con el lead %s", lead_id)
-            resultado = Sync.ERROR
-            LeadCotizacion.objects.filter(pk=lead_id, estado_sincronizacion=Sync.PENDIENTE).update(
-                estado_sincronizacion=Sync.ERROR, fecha_ultima_sincronizacion=timezone.now(),
-            )
-        if resultado is None:
-            resumen["omitidos"] += 1
-            continue
-        resumen["procesados"] += 1
-        resumen["completados" if resultado == Sync.COMPLETADO else "errores"] += 1
-    return resumen
+    return _sincronizar_lote(client or HubSpotClient(), leads_pendientes(), sincronizar_lead, tamano_lote)

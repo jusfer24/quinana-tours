@@ -19,6 +19,7 @@ class PersonalChoiceField(forms.ModelChoiceField):
         return user.get_full_name() or user.get_username()
 
 
+# Clean Code (DRY): el estilo de los campos del panel se define una vez para todos los formularios.
 class EstiloPanelMixin:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

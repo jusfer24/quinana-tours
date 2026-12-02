@@ -56,11 +56,17 @@ function watchFields(fields: Field[]): void {
 const STAFF_AFTER_LOGIN_URL = `${API_URL}/crm/`;
 const TRAVELER_AFTER_LOGIN_URL = "/";
 
+function setStatus(form: HTMLFormElement | null | undefined, text: string): void {
+	const status = form?.querySelector<HTMLElement>(".auth-status");
+	if (status) status.textContent = text;
+}
+
 type Handler = {
 	send: (data: FormData) => Promise<unknown>;
 	done: (form: HTMLFormElement, data: FormData) => void;
 	redirects?: boolean;
 };
+// SOLID (O): un formulario nuevo se agrega como una entrada más; initForm() no cambia.
 const HANDLERS: Record<string, Handler> = {
 	"login-form": {
 		send: (data) =>
@@ -70,8 +76,7 @@ const HANDLERS: Record<string, Handler> = {
 				remember: data.has("remember"),
 			}),
 		done: (form) => {
-			const status = form.querySelector<HTMLElement>(".auth-status");
-			if (status) status.textContent = "¡Listo! Redirigiendo…";
+			setStatus(form, "¡Listo! Redirigiendo…");
 			location.assign(TRAVELER_AFTER_LOGIN_URL);
 		},
 		redirects: true,
@@ -83,8 +88,7 @@ const HANDLERS: Record<string, Handler> = {
 				password: data.get("password"),
 			}),
 		done: (form) => {
-			const status = form.querySelector<HTMLElement>(".auth-status");
-			if (status) status.textContent = "¡Listo! Abriendo el panel…";
+			setStatus(form, "¡Listo! Abriendo el panel…");
 			location.assign(STAFF_AFTER_LOGIN_URL);
 		},
 		redirects: true,
@@ -117,11 +121,10 @@ function showLoginAfterRegister(registerForm: HTMLFormElement, email: string): v
 	registerForm.reset();
 	document.getElementById("tab-login")?.click();
 
-	const loginForm = document.getElementById("login-form");
+	const loginForm = document.getElementById("login-form") as HTMLFormElement | null;
 	const emailInput = loginForm?.querySelector<Field>('[name="email"]');
-	const status = loginForm?.querySelector<HTMLElement>(".auth-status");
 	if (emailInput) emailInput.value = email;
-	if (status) status.textContent = "¡Cuenta creada! Ingresa tu contraseña para iniciar sesión.";
+	setStatus(loginForm, "¡Cuenta creada! Ingresa tu contraseña para iniciar sesión.");
 	loginForm?.querySelector<Field>('[name="password"]')?.focus();
 }
 
@@ -157,7 +160,6 @@ function setBusy(button: HTMLButtonElement | null, busy: boolean): void {
 
 function initForm(form: HTMLFormElement): void {
 	const fields = fieldsIn(form);
-	const status = form.querySelector<HTMLElement>(".auth-status");
 	const submitButton = form.querySelector<HTMLButtonElement>('[type="submit"]');
 	const handler = HANDLERS[form.id];
 	watchFields(fields);
@@ -166,7 +168,7 @@ function initForm(form: HTMLFormElement): void {
 	window.addEventListener("pageshow", (event) => {
 		if (!event.persisted) return;
 		setBusy(submitButton, false);
-		if (status) status.textContent = "";
+		setStatus(form, "");
 		for (const input of form.querySelectorAll<Field>('input[type="password"]')) input.value = "";
 	});
 
@@ -174,11 +176,11 @@ function initForm(form: HTMLFormElement): void {
 		event.preventDefault();
 		if (!validateAll(fields)) return;
 		if (!handler) {
-			if (status) status.textContent = NOT_AVAILABLE;
+			setStatus(form, NOT_AVAILABLE);
 			return;
 		}
 
-		if (status) status.textContent = "";
+		setStatus(form, "");
 		setBusy(submitButton, true);
 		const data = new FormData(form);
 		let leaving = false;
@@ -187,12 +189,8 @@ function initForm(form: HTMLFormElement): void {
 			leaving = Boolean(handler.redirects);
 			handler.done(form, data);
 		} catch (error) {
-			if (error instanceof ApiError) {
-				const shown = showFieldErrors(form, error.fields);
-				if (status && !shown) status.textContent = error.message;
-			} else if (status) {
-				status.textContent = "Algo salió mal. Inténtalo de nuevo.";
-			}
+			if (!(error instanceof ApiError)) setStatus(form, "Algo salió mal. Inténtalo de nuevo.");
+			else if (!showFieldErrors(form, error.fields)) setStatus(form, error.message);
 		} finally {
 			if (!leaving) setBusy(submitButton, false);
 		}

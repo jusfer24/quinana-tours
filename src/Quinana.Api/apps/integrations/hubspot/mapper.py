@@ -10,6 +10,7 @@ from tours.models import INTERESES_HUBSPOT, LeadCotizacion
 from .exceptions import DatosInvalidosError
 
 # Propiedades personalizadas de Contact que ya existen en el portal de HubSpot.
+# SOLID (S): solo traduce modelos de Django a propiedades de HubSpot; no hace peticiones ni guarda nada.
 PROP_INTERESES = "intereses_de_viaje"
 PROP_FRECUENCIA = "frecuencia_de_viaje"
 PROP_CANAL = "canal_de_contacto_preferido"

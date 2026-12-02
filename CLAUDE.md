@@ -19,7 +19,7 @@ El objetivo principal es la captación de leads mediante un flujo de "Venta Cons
 2. **Formularios y Leads:** Todos los llamados a la acción (CTAs) son para "Solicitar Cotización" o "Consultar Disponibilidad". Los datos capturados en React deben enviarse a la API de Django.
 3. **Manejo de Imágenes:** Utiliza siempre el componente `<Image/>` nativo de Astro con formatos modernos (WebP/AVIF) para asegurar tiempos de carga bajos.
 4. **Backend:** El backend de Django funciona como una API RESTful y un CRM interno para operadoras. Todo el despliegue local de la base de datos debe gestionarse con Docker Compose.
-5. **Comentarios:** Una línea, concretos y en español. Solo el porqué que no se deduce del código: una restricción, un contrato externo (HubSpot, licencias de fotos) o un "no cambies esto porque…". Nada de cabeceras que describan el archivo, narración de lo que hace la UI, separadores decorativos ni comentarios que repitan el código.
+5. **Comentarios:** Una línea, concretos y en español. Solo el porqué que no se deduce del código: una restricción, un contrato externo (HubSpot, licencias de fotos) o un "no cambies esto porque…". Nada de cabeceras que describan el archivo, narración de lo que hace la UI, separadores decorativos ni comentarios que repitan el código. Excepción: donde se aplica un principio SOLID o de Clean Code se deja un comentario de una línea con el prefijo `SOLID (S|O|L|I|D):` o `Clean Code:` que diga cómo se aplicó.
 
 ## Development Commands
 

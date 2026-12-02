@@ -19,6 +19,7 @@ CATALOGO = [
 EQUIPO = ["auth.view_user", "auth.add_user", "auth.change_user"]
 
 # clave: (nombre del grupo, descripción, permisos)
+# SOLID (O): un rol nuevo es una entrada más; asegurar_roles() y el formulario lo toman solos.
 ROLES = {
     "administracion": (
         "Administración",

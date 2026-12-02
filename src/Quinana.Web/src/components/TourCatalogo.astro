@@ -194,6 +194,7 @@ const selectClass =
 </Layout>
 
 <script>
+	import { formatPrice } from "../lib/formato";
 	import { alCambiarSesion, cargarSesion, sesionActual } from "../lib/sesion";
 
 	const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -213,7 +214,6 @@ const selectClass =
 	const escala = JSON.parse(form?.querySelector<HTMLElement>("[data-filtro-precio]")?.dataset.escala ?? "[0]") as number[];
 	const ultimo = escala.length - 1;
 	const atajos = [...(form?.querySelectorAll<HTMLButtonElement>("[data-atajo-precio]") ?? [])];
-	const dolares = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 	const precioDe = (bolita: HTMLInputElement) => escala[Number(bolita.value)] ?? 0;
 	function puntoDe(precio: number, haciaArriba: boolean) {
 		if (haciaArriba) {
@@ -236,10 +236,10 @@ const selectClass =
 			relleno.style.right = `${100 - pos(hasta)}%`;
 		}
 		const [min, max] = [precioDe(desde), precioDe(hasta)];
-		desde.setAttribute("aria-valuetext", dolares.format(min));
-		hasta.setAttribute("aria-valuetext", dolares.format(max));
-		if (precioDesde) precioDesde.textContent = dolares.format(min);
-		if (precioHasta) precioHasta.textContent = dolares.format(max);
+		desde.setAttribute("aria-valuetext", formatPrice(min));
+		hasta.setAttribute("aria-valuetext", formatPrice(max));
+		if (precioDesde) precioDesde.textContent = formatPrice(min);
+		if (precioHasta) precioHasta.textContent = formatPrice(max);
 		for (const atajo of atajos) atajo.setAttribute("aria-pressed", String(atajo.dataset.atajoPrecio === `${min}-${max}`));
 	}
 
@@ -249,35 +249,59 @@ const selectClass =
 		return value >= min && value <= max;
 	}
 
-	function updateCards(): void {
-		if (!form) return;
-		const data = new FormData(form);
-		const valores = Object.fromEntries(CAMPOS.map((campo) => [campo, String(data.get(campo) ?? "")])) as Record<(typeof CAMPOS)[number], string>;
-		const { categoria, destino, duracion } = valores;
+	type Valores = Record<(typeof CAMPOS)[number], string>;
+	type Criterios = { categoria: string; destino: string; duracion: string; presupuesto: string; mios: string[] | null };
+
+	function leerValores(formulario: HTMLFormElement): Valores {
+		const data = new FormData(formulario);
+		const valores = Object.fromEntries(CAMPOS.map((campo) => [campo, String(data.get(campo) ?? "")])) as Valores;
 		// Un extremo en su tope no filtra ni se escribe en la URL.
 		valores.precio_min = desde && Number(desde.value) > 0 ? String(precioDe(desde)) : "";
 		valores.precio_max = hasta && Number(hasta.value) < ultimo ? String(precioDe(hasta)) : "";
-		const presupuesto = valores.precio_min || valores.precio_max ? `${valores.precio_min || 0}-${valores.precio_max || 999999}` : "";
+		return valores;
+	}
+
+	function criteriosDe(valores: Valores): Criterios {
 		const sesion = sesionActual();
+		const conMios = Boolean(sesion.user && (valores.favoritos || valores.recomendados));
 		const mios = [
 			...(valores.favoritos ? sesion.favoritos : []),
 			...(valores.recomendados ? sesion.recomendados : []),
 		].map(String);
-		const conMios = Boolean(sesion.user && (valores.favoritos || valores.recomendados));
+		return {
+			categoria: valores.categoria,
+			destino: valores.destino,
+			duracion: valores.duracion,
+			presupuesto: valores.precio_min || valores.precio_max ? `${valores.precio_min || 0}-${valores.precio_max || 999999}` : "",
+			mios: conMios ? mios : null,
+		};
+	}
+
+	// SOLID (O): un filtro nuevo es una condición más aquí; quien recorre las tarjetas no cambia.
+	function coincide(card: HTMLElement, c: Criterios): boolean {
+		return (
+			(!c.categoria || (card.dataset.categorias ?? "").split(" ").includes(c.categoria)) &&
+			(!c.destino || card.dataset.destino === c.destino) &&
+			inRange(Number(card.dataset.dias), c.duracion) &&
+			inRange(Number(card.dataset.precio), c.presupuesto) &&
+			(!c.mios || c.mios.includes(card.dataset.id ?? ""))
+		);
+	}
+
+	// Clean Code: leer el formulario, decidir qué tarjeta coincide y escribir la URL quedaron como pasos separados.
+	function updateCards(): void {
+		if (!form) return;
+		const valores = leerValores(form);
+		const criterios = criteriosDe(valores);
 		let visible = 0;
 		for (const card of cards) {
-			const match =
-				(!categoria || (card.dataset.categorias ?? "").split(" ").includes(categoria)) &&
-				(!destino || card.dataset.destino === destino) &&
-				inRange(Number(card.dataset.dias), duracion) &&
-				inRange(Number(card.dataset.precio), presupuesto) &&
-				(!conMios || mios.includes(card.dataset.id ?? ""));
-			card.hidden = !match;
-			if (match) visible++;
+			card.hidden = !coincide(card, criterios);
+			if (!card.hidden) visible++;
 		}
 		if (count) count.textContent = String(visible);
 		empty.hidden = visible > 0 || cards.length === 0;
-		if (clear) clear.hidden = !categoria && !destino && !duracion && !presupuesto && !conMios;
+		const { categoria, destino, duracion, presupuesto, mios } = criterios;
+		if (clear) clear.hidden = !categoria && !destino && !duracion && !presupuesto && !mios;
 		const params = new URLSearchParams(Object.entries(valores).filter(([, valor]) => valor));
 		history.replaceState(null, "", params.size ? `?${params}` : location.pathname);
 	}

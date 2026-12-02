@@ -1,17 +1,23 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
+from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
-from crm.mixins import StaffRequiredMixin
-
-from django.db import transaction
+from crm.mixins import FiltroMixin, StaffRequiredMixin
 
 from .forms import CategoriaForm, DestinationForm, GaleriaFormSet, ItinerarioFormSet, TourFiltroForm, TourForm
 from .models import Categoria, Destination, Tour
+
+
+# Clean Code (DRY): el borrado de fotos se repetía en cuatro vistas.
+def borrar_archivos(*archivos):
+    for archivo in archivos:
+        if archivo:
+            archivo.storage.delete(archivo.name)
 
 
 class FotoMixin:
@@ -72,9 +78,7 @@ class TourDetalleMixin:
                 formset.save()
             if "incluye" in self.request.POST or "no_incluye" in self.request.POST:
                 form.guardar_inclusiones(self.object)
-        for archivo in archivos_viejos:
-            if archivo:
-                archivo.storage.delete(archivo.name)
+        borrar_archivos(*archivos_viejos)
         return response
 
 
@@ -86,17 +90,13 @@ def url_lista_tours(request):
     return reverse("tour_list") + (f"?{filtro}" if filtro else "")
 
 
-class TourListView(StaffRequiredMixin, ListView):
+class TourListView(StaffRequiredMixin, FiltroMixin, ListView):
     seccion = "tours"
     model = Tour
     template_name = "tour_list.html"
     context_object_name = "tours"
     paginate_by = 12
-
-    def get_filtro(self):
-        if not hasattr(self, "_filtro"):
-            self._filtro = TourFiltroForm(self.request.GET or None)
-        return self._filtro
+    filtro_class = TourFiltroForm
 
     def get_queryset(self):
         queryset = Tour.objects.select_related("destination").prefetch_related("categorias")
@@ -104,39 +104,30 @@ class TourListView(StaffRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["filtro"] = self.get_filtro()
-        params = self.request.GET.copy()
-        params.pop("page", None)
-        context["querystring"] = params.urlencode()
         context["total_tours"] = Tour.objects.count()
         context["borradores"] = Tour.objects.filter(publicado=False).count()
         self.request.session[CLAVE_FILTRO] = self.request.GET.urlencode()
         return context
 
 
-class TourCreateView(StaffRequiredMixin, PermissionRequiredMixin, TourDetalleMixin, FotoMixin, SuccessMessageMixin, CreateView):
+# Clean Code (DRY): crear y editar un tour comparten toda la configuración; solo cambian permiso y mensaje.
+class TourFormularioMixin(StaffRequiredMixin, PermissionRequiredMixin, TourDetalleMixin, FotoMixin, SuccessMessageMixin):
     seccion = "tours"
-    permission_required = "tours.add_tour"
     model = Tour
     form_class = TourForm
     template_name = "tour_form.html"
-    success_url = reverse_lazy("tour_list")
 
     def get_success_url(self):
         return url_lista_tours(self.request)
+
+
+class TourCreateView(TourFormularioMixin, CreateView):
+    permission_required = "tours.add_tour"
     success_message = "Creado correctamente\nTour «%(title)s»"
 
 
-class TourUpdateView(StaffRequiredMixin, PermissionRequiredMixin, TourDetalleMixin, FotoMixin, SuccessMessageMixin, UpdateView):
-    seccion = "tours"
+class TourUpdateView(TourFormularioMixin, UpdateView):
     permission_required = "tours.change_tour"
-    model = Tour
-    form_class = TourForm
-    template_name = "tour_form.html"
-    success_url = reverse_lazy("tour_list")
-
-    def get_success_url(self):
-        return url_lista_tours(self.request)
     success_message = "Actualizado correctamente\nTour «%(title)s»"
 
 
@@ -146,7 +137,6 @@ class TourDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
     model = Tour
     template_name = "tour_confirm_delete.html"
     context_object_name = "tour"
-    success_url = reverse_lazy("tour_list")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -167,9 +157,7 @@ class TourDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
         galeria = [f.foto for f in self.object.galeria.all()]
         messages.success(self.request, f"Eliminado correctamente\nTour «{self.object.title}»")
         response = super().form_valid(form)
-        for archivo in [foto, *galeria]:
-            if archivo:
-                archivo.storage.delete(archivo.name)
+        borrar_archivos(foto, *galeria)
         return response
 
 
@@ -220,8 +208,7 @@ class DestinationDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteV
         foto = self.object.foto
         messages.success(self.request, f"Eliminado correctamente\nDestino «{self.object.name}»")
         response = super().form_valid(form)
-        if foto:
-            foto.storage.delete(foto.name)
+        borrar_archivos(foto)
         return response
 
 

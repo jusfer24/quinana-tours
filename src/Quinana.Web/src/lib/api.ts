@@ -30,12 +30,11 @@ async function csrfToken(): Promise<string> {
 	return (await response.json()).csrfToken;
 }
 
-export async function post<T = unknown>(path: string, body: unknown): Promise<T> {
-	const response = await request(path, {
-		method: "POST",
-		headers: { "Content-Type": "application/json", "X-CSRFToken": await csrfToken() },
-		body: JSON.stringify(body),
-	});
+// Clean Code (DRY): POST y DELETE comparten token CSRF, lectura de la respuesta y manejo de errores.
+async function send<T>(method: "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
+	const headers: Record<string, string> = { "X-CSRFToken": await csrfToken() };
+	if (body !== undefined) headers["Content-Type"] = "application/json";
+	const response = await request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
 	const data = response.status === 204 ? null : await response.json().catch(() => null);
 	if (response.ok) return data as T;
 
@@ -47,6 +46,10 @@ export async function post<T = unknown>(path: string, body: unknown): Promise<T>
 	throw new ApiError(GENERIC_ERROR, {}, response.status);
 }
 
+export function post<T = unknown>(path: string, body: unknown): Promise<T> {
+	return send<T>("POST", path, body);
+}
+
 export async function get<T = unknown>(path: string): Promise<T | null> {
 	try {
 		const response = await request(path);
@@ -56,9 +59,6 @@ export async function get<T = unknown>(path: string): Promise<T | null> {
 	}
 }
 
-export async function del<T = unknown>(path: string): Promise<T> {
-	const response = await request(path, { method: "DELETE", headers: { "X-CSRFToken": await csrfToken() } });
-	const data = response.status === 204 ? null : await response.json().catch(() => null);
-	if (response.ok) return data as T;
-	throw new ApiError(GENERIC_ERROR, {}, response.status);
+export function del<T = unknown>(path: string): Promise<T> {
+	return send<T>("DELETE", path);
 }

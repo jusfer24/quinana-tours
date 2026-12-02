@@ -5,27 +5,22 @@ from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, ListView
 
-from accounts.views import favoritos_de, recomendados_para
+from accounts.services import favoritos_de, recomendados_para
 from tours.models import DESCUENTO_BIENVENIDA, Favorito, LeadCotizacion, Regalo, RegaloEntregado, Tour, bienvenida_pendiente
 
 from .forms_clientes import ClienteFiltroForm, RegaloForm, clientes
-from .mixins import FichaFlotanteMixin, StaffRequiredMixin
+from .mixins import FichaFlotanteMixin, FiltroMixin, StaffRequiredMixin, destino_seguro
 
 
-class ClienteListView(StaffRequiredMixin, ListView):
+class ClienteListView(StaffRequiredMixin, FiltroMixin, ListView):
     template_name = "crm/cliente_list.html"
     context_object_name = "clientes"
     paginate_by = 25
     seccion = "clientes"
-
-    def get_filtro(self):
-        if not hasattr(self, "_filtro"):
-            self._filtro = ClienteFiltroForm(self.request.GET or None)
-        return self._filtro
+    filtro_class = ClienteFiltroForm
 
     def get_queryset(self):
         return self.get_filtro().filtrar(
@@ -39,12 +34,8 @@ class ClienteListView(StaffRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["filtro"] = self.get_filtro()
         context["total_clientes"] = clientes().count()
         context["descuento_bienvenida"] = DESCUENTO_BIENVENIDA
-        params = self.request.GET.copy()
-        params.pop("page", None)
-        context["querystring"] = params.urlencode()
         return context
 
 
@@ -187,7 +178,5 @@ class RegaloEntregaAccionView(StaffRequiredMixin, PermissionRequiredMixin, View)
             entrega.retirado = None
             entrega.save(update_fields=["retirado"])
             messages.success(request, f"«{entrega.regalo.titulo}» vuelve a aparecer en las notificaciones de {nombre}.")
-        siguiente = request.POST.get("next", "")
-        if not url_has_allowed_host_and_scheme(siguiente, allowed_hosts={request.get_host()}):
-            siguiente = reverse("cliente_detail", args=[entrega.usuario_id])
-        return redirect(siguiente)
+        # Clean Code (DRY): reutiliza la validación de «next» en vez de repetirla.
+        return redirect(destino_seguro(request, reverse("cliente_detail", args=[entrega.usuario_id])))

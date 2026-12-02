@@ -1,4 +1,3 @@
-from django.db import transaction
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
@@ -8,9 +7,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from tours.models import Contacto, LeadCotizacion, RegaloEntregado, Tour, bienvenida_pendiente
+from tours.models import RegaloEntregado, Tour
 
-from . import origenes, services
+from . import services
 
 MAX_PASAJEROS = 30
 
@@ -73,40 +72,11 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
             raise serializers.ValidationError("Escribe un teléfono con código de país, por ejemplo +1 415 555 0134.")
         return value
 
-    @transaction.atomic
-    def create(self, data):
+    # SOLID (S): el serializer solo valida; crear la cotización es responsabilidad de services.
+    def create(self, validated_data):
         usuario = self.context.get("usuario")
         usuario = usuario if getattr(usuario, "is_authenticated", False) else None
-        # Se mira antes de crearla: después ya tendría una.
-        bienvenida = bienvenida_pendiente(usuario) if usuario else None
-        lead = LeadCotizacion.objects.create(
-            nombre_cliente=data["nombre"],
-            email_cliente=data["email"].lower(),
-            tour=data["tour"],
-            numero_pasajeros=data["pasajeros"],
-            fecha_estimada=data["fecha"],
-            mensaje=data.get("mensaje", "").strip(),
-            origen_lead=origenes.normalizar(data.get("origen")),
-            usuario=usuario,
-            regalo=data["regalo"].regalo if data.get("regalo") else None,
-            descuento_bienvenida=bienvenida,
-        )
-        if entrega := data.get("regalo"):
-            ahora = timezone.now()
-            entrega.usado = ahora
-            entrega.leido = entrega.leido or ahora
-            entrega.cotizacion = lead
-            entrega.save(update_fields=["usado", "leido", "cotizacion"])
-        telefono = data.get("telefono", "")
-        Contacto.objects.create(
-            lead=lead,
-            nombre=lead.nombre_cliente,
-            email=lead.email_cliente,
-            telefono=telefono,
-            canal_preferido=Contacto.CanalPreferido.WHATSAPP if telefono else Contacto.CanalPreferido.EMAIL,
-        )
-        services.registrar_creacion(lead, None)
-        return lead
+        return services.crear_solicitud_web(validated_data, usuario)
 
 
 @method_decorator(csrf_protect, name="dispatch")

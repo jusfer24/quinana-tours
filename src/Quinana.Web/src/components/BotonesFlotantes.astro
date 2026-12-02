@@ -82,6 +82,7 @@ const insignia =
 </div>
 
 <script>
+	import { crear, textosDePlantilla } from "../lib/dom";
 	import { alCambiarSesion, marcarRegalosLeidos, type Regalo } from "../lib/sesion";
 
 	const raiz = document.querySelector<HTMLElement>("[data-flotantes]");
@@ -90,20 +91,12 @@ const insignia =
 		const panel = $("[data-panel-regalos]");
 		const abrirBoton = $<HTMLButtonElement>("[data-abrir-regalos]");
 		const lista = $("[data-lista-regalos]");
-		const textos = Object.fromEntries(
-			[...$<HTMLTemplateElement>("template").content.querySelectorAll<HTMLElement>("[data-clave]")].map((e) => [e.dataset.clave!, e.textContent ?? ""]),
-		);
+		const textos = textosDePlantilla($<HTMLTemplateElement>("template"));
 		const idioma = document.documentElement.lang || "es";
 		let regalos: Regalo[] = [];
 		let bienvenida: number | null = null;
 		let nuevos = new Set<number>();
 
-		const crear = (tag: string, clase = "", texto = "") => {
-			const el = document.createElement(tag);
-			if (clase) el.className = clase;
-			if (texto) el.textContent = texto;
-			return el;
-		};
 		const fecha = (iso: string) =>
 			new Date(`${iso}T12:00:00`).toLocaleDateString(idioma, { day: "numeric", month: "long", year: "numeric" });
 
@@ -127,7 +120,7 @@ const insignia =
 			if (regalo.vence) datos.append(crear("span", "rounded-full bg-crema px-2.5 py-1 text-musgo", `${textos.validUntil} ${fecha(regalo.vence)}`));
 			li.append(datos);
 
-			const usar = crear("a", "mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-terracota hover:underline", `${textos.use} →`) as HTMLAnchorElement;
+			const usar = crear("a", "mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-terracota hover:underline", `${textos.use} →`);
 			const destino = new URLSearchParams({ regalo: String(regalo.id), ...(regalo.tour ? { tour: String(regalo.tour) } : {}) });
 			usar.href = `${raiz.dataset.paginaCotizar}?${destino}`;
 			usar.addEventListener("click", () => cerrar());
@@ -146,7 +139,7 @@ const insignia =
 				crear("p", "mt-1 text-sm leading-relaxed text-white/80", textos.welcomeText.replace("{n}", String(pct))),
 			);
 			fila.append(sello, cuerpo);
-			const cotizar = crear("a", "mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#f6b08f] hover:underline", `${textos.welcomeCta} →`) as HTMLAnchorElement;
+			const cotizar = crear("a", "mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#f6b08f] hover:underline", `${textos.welcomeCta} →`);
 			cotizar.href = raiz.dataset.paginaCotizar ?? "/cotizar/";
 			li.append(fila, cotizar);
 			return li;

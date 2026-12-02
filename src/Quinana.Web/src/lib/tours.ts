@@ -55,6 +55,7 @@ export interface Destino {
 	credito: Credit | null;
 }
 
+// Clean Code (DRY): tours, destinos y categorías se piden y fallan igual; solo cambia la ruta.
 async function fetchList<T>(path: string): Promise<T[]> {
 	try {
 		const response = await fetch(`${API_URL}${path}`);
@@ -95,12 +96,4 @@ export function destinoText(destino: Destino, lang: Lang) {
 	};
 }
 
-const usd = new Intl.NumberFormat("en-US", {
-	style: "currency",
-	currency: "USD",
-	maximumFractionDigits: 0,
-});
-
-export function formatPrice(price: string): string {
-	return usd.format(Number(price));
-}
+export { formatPrice } from "./formato";

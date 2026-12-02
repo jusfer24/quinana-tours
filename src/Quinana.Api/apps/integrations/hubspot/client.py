@@ -14,6 +14,7 @@ CONTACT_PROPERTIES = ["email", "firstname", "lastname", "phone"]
 DEAL_PROPERTIES = ["dealname", "quinana_lead_id", "pipeline", "dealstage"]
 
 
+# SOLID (S): solo habla HTTP con HubSpot. (D): token y session se inyectan, así los tests no llaman a la API real.
 class HubSpotClient:
     def __init__(self, token=None, timeout=TIMEOUT_SEGUNDOS, session=None):
         self.token = token if token is not None else settings.HUBSPOT_ACCESS_TOKEN

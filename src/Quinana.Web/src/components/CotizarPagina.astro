@@ -83,12 +83,11 @@ const fichas = Object.fromEntries(
 </Layout>
 
 <script>
-	import { alCambiarSesion, cargarSesion, EVENTO_REGALO, primerNombre, type Regalo, type RegaloElegido } from "../lib/sesion";
+	import { crear, textosDePlantilla } from "../lib/dom";
+	import { alCambiarSesion, alElegirRegalo, cargarSesion, elegirRegalo, primerNombre, type Regalo } from "../lib/sesion";
 
 	const fichas = JSON.parse(document.getElementById("cotizar-fichas")?.textContent ?? "{}") as Record<string, { titulo: string; destino: string; dias: string }>;
-	const textos = Object.fromEntries(
-		[...(document.querySelector<HTMLTemplateElement>("[data-textos-cotizar]")?.content.querySelectorAll<HTMLElement>("[data-clave]") ?? [])].map((e) => [e.dataset.clave!, e.textContent ?? ""]),
-	);
+	const textos = textosDePlantilla(document.querySelector<HTMLTemplateElement>("[data-textos-cotizar]"));
 	const titulo = document.querySelector<HTMLElement>("[data-titulo]")!;
 	const personal = document.querySelector<HTMLElement>("[data-personal]")!;
 	const listaFavoritos = document.querySelector<HTMLElement>("[data-favoritos]")!;
@@ -97,18 +96,11 @@ const fichas = Object.fromEntries(
 	let regaloAplicado: number | null = null;
 	let tourElegido = params.get("tour") ?? "";
 
-	const crear = (tag: string, clase = "", texto = "") => {
-		const el = document.createElement(tag);
-		if (clase) el.className = clase;
-		if (texto) el.textContent = texto;
-		return el;
-	};
-
 	function fichaFavorito(id: number) {
 		const ficha = fichas[id];
 		if (!ficha) return null;
 		const li = crear("li");
-		const boton = crear("button", "cotizar-ficha flex items-center gap-2 rounded-full border border-white/25 bg-white/10 py-1.5 pr-4 pl-1.5 text-left text-sm backdrop-blur-sm transition hover:border-white/60 hover:bg-white/20") as HTMLButtonElement;
+		const boton = crear("button", "cotizar-ficha flex items-center gap-2 rounded-full border border-white/25 bg-white/10 py-1.5 pr-4 pl-1.5 text-left text-sm backdrop-blur-sm transition hover:border-white/60 hover:bg-white/20");
 		boton.type = "button";
 		boton.dataset.cotizarTour = String(id);
 		boton.setAttribute("aria-pressed", String(String(id) === tourElegido));
@@ -131,7 +123,7 @@ const fichas = Object.fromEntries(
 			crear("span", "block font-semibold", regalo.titulo),
 			crear("span", "mt-0.5 block truncate text-xs text-musgo", regalo.tour ? regalo.tour_titulo : textos.anyTour),
 		);
-		const boton = crear("button", "shrink-0 rounded-full border border-terracota px-3.5 py-1.5 text-sm font-semibold text-terracota transition-colors hover:bg-terracota hover:text-white aria-pressed:bg-terracota aria-pressed:text-white", textos.apply) as HTMLButtonElement;
+		const boton = crear("button", "shrink-0 rounded-full border border-terracota px-3.5 py-1.5 text-sm font-semibold text-terracota transition-colors hover:bg-terracota hover:text-white aria-pressed:bg-terracota aria-pressed:text-white", textos.apply);
 		boton.type = "button";
 		boton.dataset.aplicarRegalo = String(regalo.id);
 		boton.dataset.titulo = regalo.titulo;
@@ -140,11 +132,6 @@ const fichas = Object.fromEntries(
 		return li;
 	}
 
-	function aplicar(regalo: RegaloElegido | null) {
-		if (regalo) document.documentElement.dataset.regaloElegido = JSON.stringify(regalo);
-		else delete document.documentElement.dataset.regaloElegido;
-		document.dispatchEvent(new CustomEvent(EVENTO_REGALO, { detail: regalo }));
-	}
 	function pintarAplicado() {
 		for (const boton of listaRegalos.querySelectorAll<HTMLButtonElement>("[data-aplicar-regalo]")) {
 			const activo = Number(boton.dataset.aplicarRegalo) === regaloAplicado;
@@ -158,8 +145,8 @@ const fichas = Object.fromEntries(
 		}
 	}
 
-	document.addEventListener(EVENTO_REGALO, (event) => {
-		regaloAplicado = (event as CustomEvent<RegaloElegido | null>).detail?.id ?? null;
+	alElegirRegalo((regalo) => {
+		regaloAplicado = regalo?.id ?? null;
 		pintarAplicado();
 	});
 	document.addEventListener("click", (event) => {
@@ -167,7 +154,7 @@ const fichas = Object.fromEntries(
 		const aplicarBoton = objetivo.closest<HTMLButtonElement>("[data-aplicar-regalo]");
 		if (aplicarBoton) {
 			const id = Number(aplicarBoton.dataset.aplicarRegalo);
-			aplicar(id === regaloAplicado ? null : { id, titulo: aplicarBoton.dataset.titulo ?? "" });
+			elegirRegalo(id === regaloAplicado ? null : { id, titulo: aplicarBoton.dataset.titulo ?? "" });
 		}
 		const tour = objetivo.closest<HTMLElement>("[data-cotizar-tour]");
 		if (tour) {
@@ -198,7 +185,7 @@ const fichas = Object.fromEntries(
 		if (primeraVez) {
 			primeraVez = false;
 			const pedido = regalos.find((r) => String(r.id) === params.get("regalo"));
-			if (pedido) aplicar({ id: pedido.id, titulo: pedido.titulo });
+			if (pedido) elegirRegalo({ id: pedido.id, titulo: pedido.titulo });
 		}
 		pintarAplicado();
 		pintarFavoritoElegido();

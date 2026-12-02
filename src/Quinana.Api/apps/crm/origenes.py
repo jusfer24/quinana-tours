@@ -19,6 +19,7 @@ ORIGENES = [
 ]
 
 # Claves en minúsculas: se normaliza antes de buscar.
+# SOLID (O): una fuente nueva se agrega aquí; normalizar() no cambia.
 FUENTES = {
     "instagram": "Instagram",
     "ig": "Instagram",

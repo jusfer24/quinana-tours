@@ -2,6 +2,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.utils.http import url_has_allowed_host_and_scheme
 
 
+# SOLID (I): mixins pequeños y de un solo propósito; cada vista hereda solo los que usa.
 class StaffRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
     seccion = ""
 
@@ -11,6 +12,26 @@ class StaffRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["seccion"] = self.seccion
+        return context
+
+
+# SOLID (O): una lista nueva con filtros solo declara filtro_class; este código no se modifica.
+class FiltroMixin:
+    """filtro_class debe tener filtrar(queryset). La paginación no entra en el querystring."""
+
+    filtro_class = None
+
+    def get_filtro(self):
+        if not hasattr(self, "_filtro"):
+            self._filtro = self.filtro_class(self.request.GET or None)
+        return self._filtro
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["filtro"] = self.get_filtro()
+        params = self.request.GET.copy()
+        params.pop("page", None)
+        context["querystring"] = params.urlencode()
         return context
 
 
