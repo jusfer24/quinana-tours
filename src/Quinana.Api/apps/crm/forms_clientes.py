@@ -2,10 +2,10 @@
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 
-from tours.models import Categoria, Destination, Regalo, Tour
+from tours.models import Categoria, Destination, LeadCotizacion, Regalo, Tour
 
 from .forms import EstiloPanelMixin
 
@@ -36,6 +36,10 @@ class ClienteFiltroForm(EstiloPanelMixin, forms.Form):
             n_favoritos=Count("favoritos", distinct=True),
             n_cotizaciones=Count("cotizaciones", distinct=True),
             n_regalos=Count("regalos", distinct=True),
+            # Ya cotizó (con su cuenta o con su correo): si no, tiene la bienvenida pendiente.
+            ya_cotizo=Exists(LeadCotizacion.objects.filter(
+                Q(usuario=OuterRef("pk")) | Q(email_cliente__iexact=OuterRef("email"))
+            )),
         )
         orden = "-date_joined"
         if self.is_valid():

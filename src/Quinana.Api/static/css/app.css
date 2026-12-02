@@ -3475,3 +3475,20 @@ a.hbar-row:hover,
     font-size: 0.95rem;
   }
 }
+
+/* Descuento de bienvenida (primera cotización de un viajero con cuenta). */
+.badge--bienvenida {
+  color: var(--color-accent-hover);
+  background: var(--color-accent-soft);
+  white-space: nowrap;
+}
+.bienvenida-pendiente {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.85rem;
+  color: var(--color-accent-hover);
+  background: var(--color-accent-soft);
+  border-radius: 0.8rem;
+}

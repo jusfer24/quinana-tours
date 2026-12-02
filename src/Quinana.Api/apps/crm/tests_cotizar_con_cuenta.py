@@ -67,3 +67,48 @@ class CotizarConCuentaTests(TestCase):
         respuesta = self.client.get(reverse("lead_detail", args=[LeadCotizacion.objects.get().pk]))
         self.assertContains(respuesta, "Regalo aplicado:")
         self.assertContains(respuesta, "10% de bienvenida")
+
+
+class DescuentoDeBienvenidaTests(CotizarConCuentaTests):
+    """El 10% de bienvenida se aplica solo en la primera cotización de un viajero con cuenta."""
+
+    def test_me_avisa_la_bienvenida_hasta_que_cotiza(self):
+        self.client.force_login(self.ana)
+        self.assertEqual(self.client.get("/api/auth/me/").json()["bienvenida"], 10)
+        self.post()
+        self.assertIsNone(self.client.get("/api/auth/me/").json()["bienvenida"])
+
+    def test_solo_la_primera_cotizacion_lleva_la_bienvenida(self):
+        self.client.force_login(self.ana)
+        self.post()
+        self.post()
+        self.assertEqual(
+            list(LeadCotizacion.objects.order_by("pk").values_list("descuento_bienvenida", flat=True)), [10, None]
+        )
+
+    def test_se_suma_al_regalo_aplicado(self):
+        self.client.force_login(self.ana)
+        self.post(regalo=self.entrega.pk)
+        lead = LeadCotizacion.objects.get()
+        self.assertEqual((lead.descuento_bienvenida, lead.regalo), (10, self.regalo))
+
+    def test_sin_cuenta_no_hay_bienvenida(self):
+        self.post()
+        self.assertIsNone(LeadCotizacion.objects.get().descuento_bienvenida)
+
+    def test_si_ya_cotizo_con_su_correo_sin_cuenta_no_hay_bienvenida(self):
+        self.post()  # antes de crear la cuenta (mismo correo)
+        self.client.force_login(self.ana)
+        self.assertIsNone(self.client.get("/api/auth/me/").json()["bienvenida"])
+        self.post()
+        self.assertFalse(LeadCotizacion.objects.filter(descuento_bienvenida__isnull=False).exists())
+
+    def test_el_crm_lo_muestra(self):
+        self.client.force_login(self.ana)
+        self.post()
+        staff = get_user_model().objects.create_user(username="staff", password="x", is_staff=True)
+        self.client.force_login(staff)
+        respuesta = self.client.get(reverse("lead_detail", args=[LeadCotizacion.objects.get().pk]))
+        self.assertContains(respuesta, "Descuento de bienvenida:")
+        self.assertContains(self.client.get(reverse("cliente_detail", args=[self.luis.pk])), "10% de bienvenida pendiente")
+        self.assertNotContains(self.client.get(reverse("cliente_detail", args=[self.ana.pk])), "de bienvenida pendiente")

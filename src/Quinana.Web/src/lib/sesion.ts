@@ -22,6 +22,8 @@ export interface Sesion {
 	favoritos: number[];
 	recomendados: number[];
 	regalos: Regalo[];
+	/** % de bienvenida si todavía no cotizó (se aplica solo en su primera cotización). */
+	bienvenida?: number | null;
 	perfil?: { intereses: string[]; destino_preferido: string | null } | null;
 }
 
@@ -53,6 +55,12 @@ export function cargarSesion(): Promise<Sesion> {
 		return sesion;
 	});
 	return cargando;
+}
+
+/** Vuelve a pedir la sesión (p. ej. tras enviar una cotización: la bienvenida ya se usó). */
+export function recargarSesion(): Promise<Sesion> {
+	cargando = null;
+	return cargarSesion();
 }
 
 /** Escucha los cambios de sesión (y recibe el estado actual si ya cargó). */

@@ -1,7 +1,8 @@
 """API pública para solicitar una cotización desde el sitio Astro (formulario "Solicitar cotización").
 
 No pide sesión: cualquier visitante puede enviarla. Con sesión, la cotización queda ligada a
-la cuenta del viajero y puede aplicar uno de sus regalos vigentes ("regalo": id de la entrega).
+la cuenta del viajero y puede aplicar uno de sus regalos vigentes ("regalo": id de la entrega);
+si es su primera cotización, además lleva el descuento de bienvenida (DESCUENTO_BIENVENIDA).
 Se protege con:
 - CSRF: el sitio pide el token en /api/auth/csrf/ y lo manda en X-CSRFToken (igual que el login).
 - Límite de envíos por IP (DEFAULT_THROTTLE_RATES["cotizaciones"] en settings).
@@ -22,7 +23,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from tours.models import Contacto, LeadCotizacion, RegaloEntregado, Tour
+from tours.models import Contacto, LeadCotizacion, RegaloEntregado, Tour, bienvenida_pendiente
 
 from . import origenes, services
 
@@ -91,6 +92,11 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
 
     @transaction.atomic
     def create(self, data):
+        usuario = self.context.get("usuario")
+        usuario = usuario if getattr(usuario, "is_authenticated", False) else None
+        # Primera cotización de un viajero con cuenta: lleva el descuento de bienvenida (se mira
+        # antes de crearla, porque después ya tendría una).
+        bienvenida = bienvenida_pendiente(usuario) if usuario else None
         lead = LeadCotizacion.objects.create(
             nombre_cliente=data["nombre"],
             email_cliente=data["email"].lower(),
@@ -99,8 +105,9 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
             fecha_estimada=data["fecha"],
             mensaje=data.get("mensaje", "").strip(),
             origen_lead=origenes.normalizar(data.get("origen")),
-            usuario=self.context["usuario"] if getattr(self.context.get("usuario"), "is_authenticated", False) else None,
+            usuario=usuario,
             regalo=data.get("regalo"),
+            descuento_bienvenida=bienvenida,
         )
         telefono = data.get("telefono", "")
         Contacto.objects.create(

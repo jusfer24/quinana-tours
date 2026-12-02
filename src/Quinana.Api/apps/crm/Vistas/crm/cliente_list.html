@@ -82,7 +82,10 @@
                   {% endwith %}
                 </td>
                 <td class="num">{{ cliente.n_favoritos|default:"—" }}</td>
-                <td class="num">{{ cliente.n_cotizaciones|default:"—" }}</td>
+                <td class="num">
+                  {{ cliente.n_cotizaciones|default:"—" }}
+                  {% if not cliente.ya_cotizo %}<span class="cell-sub"><span class="badge badge--bienvenida" title="Se aplica solo en su primera cotización">{{ descuento_bienvenida }}% bienvenida</span></span>{% endif %}
+                </td>
                 <td class="num">{{ cliente.n_regalos|default:"—" }}</td>
                 <td class="nowrap"><span title="{{ cliente.date_joined|date:'d/m/Y H:i' }}">{{ cliente.date_joined|date:"d M Y" }}</span></td>
               </tr>

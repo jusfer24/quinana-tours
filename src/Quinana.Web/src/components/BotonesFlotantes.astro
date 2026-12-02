@@ -82,6 +82,9 @@ const insignia =
 		<span data-clave="validUntil">{f.validUntil}</span>
 		<span data-clave="isNew">{f.isNew}</span>
 		<span data-clave="use">{f.use}</span>
+		<span data-clave="welcomeTitle">{f.welcomeTitle}</span>
+		<span data-clave="welcomeText">{f.welcomeText}</span>
+		<span data-clave="welcomeCta">{f.welcomeCta}</span>
 	</template>
 </div>
 
@@ -99,6 +102,7 @@ const insignia =
 		);
 		const idioma = document.documentElement.lang || "es";
 		let regalos: Regalo[] = [];
+		let bienvenida: number | null = null;
 		// Los que estaban sin leer al abrir el panel siguen marcados «Nuevo» mientras está abierto.
 		let nuevos = new Set<number>();
 
@@ -141,10 +145,30 @@ const insignia =
 			return li;
 		}
 
+		// Bienvenida: el descuento de la primera cotización (no es un regalo enviado: dura hasta cotizar).
+		function tarjetaBienvenida(pct: number) {
+			const li = crear("li", "relative overflow-hidden rounded-2xl bg-selva p-4 text-white shadow-sm");
+			const fila = crear("div", "flex items-start gap-3");
+			const sello = crear("p", "grid h-16 w-16 shrink-0 place-content-center rounded-2xl bg-white/15 text-center");
+			sello.append(crear("span", "font-display text-2xl leading-none font-extrabold", `${pct}%`));
+			const cuerpo = crear("div", "min-w-0 flex-1");
+			cuerpo.append(
+				crear("h3", "font-bold leading-snug", textos.welcomeTitle.replace("{n}", String(pct))),
+				crear("p", "mt-1 text-sm leading-relaxed text-white/80", textos.welcomeText),
+			);
+			fila.append(sello, cuerpo);
+			const cotizar = crear("a", "mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#f6b08f] hover:underline", `${textos.welcomeCta} →`) as HTMLAnchorElement;
+			cotizar.href = raiz.dataset.paginaCotizar ?? "/cotizar/";
+			li.append(fila, cotizar);
+			return li;
+		}
+
 		function pintarLista() {
-			lista.replaceChildren(...regalos.map(tarjeta));
-			lista.hidden = regalos.length === 0;
-			$("[data-sin-regalos]").hidden = regalos.length > 0;
+			const tarjetas = regalos.map(tarjeta);
+			if (bienvenida) tarjetas.unshift(tarjetaBienvenida(bienvenida));
+			lista.replaceChildren(...tarjetas);
+			lista.hidden = tarjetas.length === 0;
+			$("[data-sin-regalos]").hidden = tarjetas.length > 0;
 		}
 
 		function abrir() {
@@ -185,6 +209,7 @@ const insignia =
 		alCambiarSesion((sesion) => {
 			raiz.hidden = !sesion.user;
 			regalos = sesion.regalos ?? [];
+			bienvenida = sesion.bienvenida ?? null;
 			const sinLeer = regalos.filter((r) => !r.leido).length;
 			numero("[data-insignia-regalos]", sinLeer);
 			numero("[data-insignia-favoritos]", sesion.favoritos.length);

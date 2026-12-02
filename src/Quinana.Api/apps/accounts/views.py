@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.db.models import Count
 from django.utils import timezone
-from tours.models import Categoria, Favorito, RegaloEntregado, Tour, recomendar_tours
+from tours.models import Categoria, Favorito, RegaloEntregado, Tour, bienvenida_pendiente, recomendar_tours
 
 from .serializers import (
     LoginSerializer,
@@ -188,6 +188,8 @@ class MeView(APIView):
             "favoritos": favoritos,
             "recomendados": recomendados_para(user, favoritos),
             "regalos": regalos_de(user),
+            # % de bienvenida si todavía no cotizó (se aplica solo en su primera cotización).
+            "bienvenida": bienvenida_pendiente(user),
         })
 
 

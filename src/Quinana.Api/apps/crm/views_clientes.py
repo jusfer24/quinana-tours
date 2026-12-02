@@ -17,7 +17,7 @@ from django.urls import reverse
 from django.views.generic import CreateView, DeleteView, DetailView, ListView
 
 from accounts.views import favoritos_de, recomendados_para
-from tours.models import LeadCotizacion, Regalo, RegaloEntregado, Tour
+from tours.models import DESCUENTO_BIENVENIDA, LeadCotizacion, Regalo, RegaloEntregado, Tour, bienvenida_pendiente
 
 from .forms_clientes import ClienteFiltroForm, RegaloForm, clientes
 from .mixins import StaffRequiredMixin
@@ -43,6 +43,7 @@ class ClienteListView(StaffRequiredMixin, ListView):
         context = super().get_context_data(**kwargs)
         context["filtro"] = self.get_filtro()
         context["total_clientes"] = clientes().count()
+        context["descuento_bienvenida"] = DESCUENTO_BIENVENIDA
         params = self.request.GET.copy()
         params.pop("page", None)
         context["querystring"] = params.urlencode()
@@ -71,6 +72,7 @@ class ClienteDetailView(StaffRequiredMixin, DetailView):
             "cotizaciones": LeadCotizacion.objects.filter(Q(usuario=cliente) | Q(email_cliente__iexact=cliente.email))
             .select_related("tour", "regalo").order_by("-created_at"),
             "regalos": cliente.regalos.select_related("regalo__tour").order_by("-entregado"),
+            "bienvenida": bienvenida_pendiente(cliente),
         })
         return context
 

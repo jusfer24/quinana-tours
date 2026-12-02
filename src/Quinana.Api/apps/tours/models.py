@@ -444,6 +444,9 @@ class LeadCotizacion(models.Model):
         "Regalo", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="cotizaciones", verbose_name="regalo aplicado",
     )
+    # Descuento de bienvenida (%) de la primera cotización de un viajero con cuenta. Se guarda el
+    # % de ese momento: si cambia la política, las cotizaciones anteriores no cambian.
+    descuento_bienvenida = models.PositiveSmallIntegerField("descuento de bienvenida (%)", null=True, blank=True)
 
     # Cuándo llegó la solicitud: ordena el CRM y detecta las que llevan días sin atender.
     created_at = models.DateTimeField("fecha de solicitud", default=timezone.now, editable=False)
@@ -800,6 +803,20 @@ class Regalo(models.Model):
     @property
     def vigente(self):
         return self.vence is None or self.vence >= timezone.localdate()
+
+
+# Descuento de bienvenida: el que promete la portada al crear la cuenta («queda reservado para tu
+# primera cotización»). Se aplica solo, sin enviarlo como regalo.
+DESCUENTO_BIENVENIDA = 10
+
+
+def bienvenida_pendiente(user):
+    """% de bienvenida del viajero si todavía no tiene cotizaciones (con su cuenta o con su
+    correo); None si ya cotizó, si es del equipo o si no hay sesión."""
+    if not getattr(user, "is_authenticated", False) or user.is_staff:
+        return None
+    ya_cotizo = LeadCotizacion.objects.filter(Q(usuario=user) | Q(email_cliente__iexact=user.email)).exists()
+    return None if ya_cotizo else DESCUENTO_BIENVENIDA
 
 
 class RegaloEntregadoQuerySet(models.QuerySet):

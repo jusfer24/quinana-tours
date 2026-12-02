@@ -13,7 +13,7 @@ import { useForm } from "react-hook-form";
 import { trackOrigin } from "../lib/attribution";
 import { z } from "zod";
 import { ApiError, post } from "../lib/api";
-import { cargarSesion, EVENTO_REGALO, type RegaloElegido } from "../lib/sesion";
+import { cargarSesion, EVENTO_REGALO, recargarSesion, type RegaloElegido } from "../lib/sesion";
 import SelectorPais, { codigoDe, paisDelNavegador } from "./SelectorPais";
 import type { ui } from "../i18n/ui";
 
@@ -87,6 +87,9 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 	const [sent, setSent] = useState<{ name: string; email: string } | null>(null);
 	const [regalo, setRegalo] = useState<RegaloElegido | null>(null);
 	const [cuenta, setCuenta] = useState<string | null>(null);
+	// % de bienvenida si es su primera cotización (se aplica solo en el servidor).
+	const [bienvenida, setBienvenida] = useState<number | null>(null);
+	const [bienvenidaAplicada, setBienvenidaAplicada] = useState<number | null>(null);
 	// País del WhatsApp: se adivina por el idioma del navegador (después de hidratar, para no
 	// desentonar con el HTML del servidor) y el viajero puede cambiarlo.
 	const [pais, setPais] = useState("US");
@@ -122,9 +125,10 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 
 	// Con sesión: nombre y correo de la cuenta (si el viajero aún no escribió otros).
 	useEffect(() => {
-		cargarSesion().then(({ user }) => {
+		cargarSesion().then(({ user, bienvenida }) => {
 			if (!user) return;
 			setCuenta(user.email);
+			setBienvenida(bienvenida ?? null);
 			if (!getValues("name")) setValue("name", user.full_name);
 			if (!getValues("email")) setValue("email", user.email);
 		});
@@ -166,6 +170,10 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 				regalo: regalo?.id ?? null,
 			});
 			setSent({ name: values.name.split(" ")[0], email: values.email });
+			// La bienvenida ya se usó: se recarga la sesión (panel de regalos, «Para ti»…).
+			setBienvenidaAplicada(bienvenida);
+			setBienvenida(null);
+			recargarSesion().catch(() => {});
 			reset({ name: values.name, email: values.email, phone: "", tour: "", travelers: 2, date: "", message: "", website: "" });
 			if (regalo) quitarRegalo();
 		} catch (error) {
@@ -195,6 +203,11 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 					{text.successTitle.replace("{name}", sent.name)}
 				</h3>
 				<p className="mt-3 leading-relaxed text-musgo">{text.successText.replace("{email}", sent.email)}</p>
+				{bienvenidaAplicada && (
+					<p className="mt-3 rounded-xl bg-terracota/10 px-4 py-3 text-sm font-semibold text-terracota-oscuro">
+						{text.welcomeApplied.replace("{n}", String(bienvenidaAplicada))}
+					</p>
+				)}
 				<button
 					type="button"
 					onClick={() => setSent(null)}
@@ -320,6 +333,13 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 					<input {...register("website")} id="quote-website" type="text" tabIndex={-1} autoComplete="off" />
 				</div>
 			</div>
+
+			{bienvenida && (
+				<p className="mt-5 flex items-center gap-3 rounded-xl bg-selva px-4 py-3 text-sm font-semibold text-white" role="status">
+					<span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 font-display text-sm font-extrabold">{bienvenida}%</span>
+					{text.welcome.replace("{n}", String(bienvenida))}
+				</p>
+			)}
 
 			{regalo && (
 				<div className="mt-5 flex items-center gap-3 rounded-xl bg-terracota/10 px-4 py-3 text-sm text-terracota-oscuro" role="status">

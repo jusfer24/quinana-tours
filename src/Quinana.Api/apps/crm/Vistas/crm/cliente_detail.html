@@ -66,13 +66,16 @@
         {% if cotizaciones %}
           <div class="table-wrapper">
             <table class="table">
-              <thead><tr><th scope="col">Tour</th><th scope="col">Estado</th><th scope="col">Regalo</th><th scope="col">Recibida</th></tr></thead>
+              <thead><tr><th scope="col">Tour</th><th scope="col">Estado</th><th scope="col">Descuento</th><th scope="col">Recibida</th></tr></thead>
               <tbody>
                 {% for lead in cotizaciones %}
                   <tr>
                     <td><a class="link" href="{% url 'lead_detail' lead.pk %}">{{ lead.tour }}</a><span class="cell-sub">{{ lead.numero_pasajeros }} pax · {{ lead.fecha_estimada|date:"d M Y" }}</span></td>
                     <td>{% include "crm/_estado.html" %}</td>
-                    <td>{% if lead.regalo %}{{ lead.regalo.titulo }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                    <td>
+                      {% if lead.descuento_bienvenida %}<span class="badge badge--bienvenida">{{ lead.descuento_bienvenida }}% bienvenida</span>{% endif %}
+                      {% if lead.regalo %}{{ lead.regalo.titulo }}{% elif not lead.descuento_bienvenida %}<span class="muted">—</span>{% endif %}
+                    </td>
                     <td class="nowrap">{{ lead.created_at|date:"d M Y" }}</td>
                   </tr>
                 {% endfor %}
@@ -89,6 +92,12 @@
     <aside class="detail-side">
       <section class="card">
         <h2 class="section-title">{% include "crm/_icono.html" with nombre="regalo" %} Regalos <span class="badge">{{ regalos|length }}</span></h2>
+        {% if bienvenida %}
+          <p class="bienvenida-pendiente">
+            <strong>{{ bienvenida }}% de bienvenida pendiente</strong>
+            <span>Todavía no cotizó: se aplica solo en su primera cotización.</span>
+          </p>
+        {% endif %}
         {% if regalos %}
           <ul class="regalos-cliente">
             {% for entrega in regalos %}
