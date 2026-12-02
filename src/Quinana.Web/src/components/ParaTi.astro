@@ -1,10 +1,8 @@
 ---
 // «Para ti»: solo para viajeros con sesión. Muestra 3 tours recomendados por sus
 // preferencias y sus favoritos. El sitio es estático: el script copia las tarjetas de la
-// lista de tours (#tour-list, li[data-id]) según los ids que devuelve /api/auth/me/.
-//
-// También maneja todos los corazones ([data-favorito]) de la página: sin sesión, invita a
-// iniciar sesión.
+// plantilla con todos los tours (#tarjetas-tours, li[data-id]) según los ids que devuelve
+// /api/auth/me/. Los corazones los maneja Favoritos.astro.
 import { t, type Lang } from "../i18n/ui";
 
 interface Props {
@@ -41,34 +39,21 @@ const para = text.forYou;
 	</div>
 </section>
 
-<!-- Aviso para quien toca un corazón sin sesión (o si falla el guardado) -->
-<div
-	class="aviso-favorito fixed bottom-5 left-1/2 z-[60] flex w-[min(100%-2rem,28rem)] -translate-x-1/2 items-center gap-4 rounded-2xl bg-selva px-5 py-4 text-sm text-white shadow-2xl"
-	role="status"
-	data-aviso-favorito
-	hidden
->
-	<span class="flex-1" data-aviso-texto data-login={text.fav.login} data-error={text.fav.error}></span>
-	<a href="/login" class="shrink-0 rounded-full bg-terracota px-4 py-2 font-semibold hover:bg-terracota-oscuro" data-aviso-entrar>{text.fav.loginCta}</a>
-</div>
-
 <script>
-	import { alCambiarSesion, alternarFavorito, cargarSesion, pintarCorazones, primerNombre, sesionActual } from "../lib/sesion";
+	import { alCambiarSesion, cargarSesion, pintarCorazones, primerNombre } from "../lib/sesion";
 
 	const seccion = document.getElementById("para-ti") as HTMLElement;
 	const titulo = seccion.querySelector<HTMLElement>("#para-ti-titulo")!;
 	const listaRecomendados = seccion.querySelector<HTMLElement>("[data-recomendados]")!;
 	const listaFavoritos = seccion.querySelector<HTMLElement>("[data-favoritos]")!;
-	const aviso = document.querySelector<HTMLElement>("[data-aviso-favorito]")!;
-	const avisoTexto = aviso.querySelector<HTMLElement>("[data-aviso-texto]")!;
-	const avisoEntrar = aviso.querySelector<HTMLElement>("[data-aviso-entrar]")!;
 
-	// Copia de la tarjeta de un tour (sin la animación de entrada ni el filtro de la lista).
+	// Copia de la tarjeta de un tour (de la plantilla con todos los tours de la portada).
+	const plantilla = document.getElementById("tarjetas-tours") as HTMLTemplateElement | null;
 	function tarjeta(id: number) {
-		const original = document.querySelector<HTMLElement>(`#tour-list > li[data-id="${id}"]`);
+		const original = plantilla?.content.querySelector<HTMLElement>(`li[data-id="${id}"]`);
 		if (!original) return null;
-		const copia = original.cloneNode(true) as HTMLElement;
-		for (const attr of ["data-tour", "data-revelar", "data-visto", "hidden", "style"]) copia.removeAttribute(attr);
+		const copia = document.importNode(original, true);
+		for (const attr of ["data-tour", "style"]) copia.removeAttribute(attr);
 		return copia;
 	}
 	function llenar(lista: HTMLElement, ids: number[]) {
@@ -87,36 +72,6 @@ const para = text.forYou;
 		seccion.querySelector<HTMLElement>("[data-sin-favoritos]")!.hidden = favoritos > 0;
 		seccion.querySelector<HTMLElement>("[data-cuantos-favoritos]")!.textContent = favoritos ? String(favoritos) : "";
 		pintarCorazones(seccion);
-	});
-
-	let ocultarAviso: number | undefined;
-	function avisar(clave: "login" | "error") {
-		avisoTexto.textContent = avisoTexto.dataset[clave] ?? "";
-		avisoEntrar.hidden = clave !== "login";
-		aviso.hidden = false;
-		clearTimeout(ocultarAviso);
-		ocultarAviso = window.setTimeout(() => (aviso.hidden = true), 5000);
-	}
-
-	// Un solo manejador para todos los corazones (tarjetas, copias en «Para ti» y la ventana del tour).
-	document.addEventListener("click", async (event) => {
-		const boton = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-favorito]");
-		if (!boton?.dataset.favorito) return;
-		event.preventDefault();
-		event.stopPropagation();
-		await cargarSesion();
-		if (!sesionActual().user) return avisar("login");
-		boton.disabled = true;
-		try {
-			await alternarFavorito(Number(boton.dataset.favorito));
-			boton.classList.remove("latido");
-			void boton.offsetWidth;
-			boton.classList.add("latido");
-		} catch {
-			avisar("error");
-		} finally {
-			boton.disabled = false;
-		}
 	});
 
 	cargarSesion();

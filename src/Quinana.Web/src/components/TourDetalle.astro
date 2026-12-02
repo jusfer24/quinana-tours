@@ -19,9 +19,11 @@ interface Props {
 	tours: Tour[];
 	destinos: Destino[];
 	categorias: Categoria[];
+	/** Página con el formulario de cotización; sin ella, el formulario está en la misma página. */
+	cotizarEn?: string;
 }
 
-const { lang, tours, destinos, categorias } = Astro.props;
+const { lang, tours, destinos, categorias, cotizarEn } = Astro.props;
 const text = t(lang).tours;
 const m = text.modal;
 
@@ -180,6 +182,7 @@ const etiquetas = {
 					class="tour-detalle-cotizar group flex items-center gap-3 rounded-full bg-selva py-2 pr-2 pl-5 font-semibold text-white transition-colors hover:bg-selva-claro"
 					data-cotizar-tour
 					data-cerrar-y-cotizar
+					data-cotizar-en={cotizarEn}
 				>
 					{m.ask}
 					<span class="grid h-11 w-11 place-items-center rounded-full bg-terracota transition-transform group-hover:translate-x-1" aria-hidden="true">
@@ -478,7 +481,9 @@ const etiquetas = {
 			$("[data-info]").replaceChildren(...tarjetasDeInfo(tour.info));
 			mostrar("[data-info-bloque]", Boolean(tour.info.trim()));
 
-			$("[data-cerrar-y-cotizar]").dataset.cotizarTour = String(tour.id);
+			const cotizar = $<HTMLAnchorElement>("[data-cerrar-y-cotizar]");
+			cotizar.dataset.cotizarTour = String(tour.id);
+			if (cotizar.dataset.cotizarEn) cotizar.href = `${cotizar.dataset.cotizarEn}?tour=${tour.id}#cotizar`;
 			$("[data-favorito]").dataset.favorito = String(tour.id);
 			pintarCorazones(dialogo!);
 			$("[data-desplazable]").scrollTop = 0;

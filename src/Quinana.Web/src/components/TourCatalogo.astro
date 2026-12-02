@@ -1,0 +1,568 @@
+---
+// Todos los tours con sus filtros (/tours/ y /en/tours/). Los tours, destinos y categorías
+// vienen del CRM; el filtro corre en el navegador y se refleja en la URL
+// (?categoria=…&destino=…&duracion=…&precio_min=…&precio_max=…&favoritos=1&recomendados=1), así un enlace puede llegar ya filtrado
+// (p. ej. «Ver sus tours» de un destino en la portada). Cotizar lleva al formulario de la portada.
+import { homePath, t, toursPath, type Lang } from "../i18n/ui";
+import Layout from "../layouts/Layout.astro";
+import { medidasDeFotos } from "../lib/fotos";
+import { categoriaLabel, destinoText, fetchCategorias, fetchDestinos, fetchTours, formatPrice } from "../lib/tours";
+import Favoritos from "./Favoritos.astro";
+import TarjetaTour from "./TarjetaTour.astro";
+import TourDetalle from "./TourDetalle.astro";
+
+interface Props {
+	lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang);
+const home = homePath[lang];
+const [tours, destinos, todasLasCategorias] = await Promise.all([fetchTours(), fetchDestinos(), fetchCategorias()]);
+// En el filtro solo aparecen las categorías que tienen algún tour.
+const categorias = todasLasCategorias.filter((categoria) => tours.some((tour) => tour.categorias.includes(categoria.slug)));
+const categoriaPorSlug = new Map(todasLasCategorias.map((categoria) => [categoria.slug, categoria]));
+const destinoDe = (name: string) => destinos.find((destino) => destino.name === name);
+const fotoDe = (tour: (typeof tours)[number]) => tour.foto ?? destinoDe(tour.destination)?.foto;
+const medidas = await medidasDeFotos(tours.map(fotoDe));
+
+// Presupuesto: la barra no es lineal. Cada punto es un precio de ESCALA_PRECIOS: de $10 en $10
+// hasta $100, de $25 hasta $300, de $50 hasta $1.000 y de $250 después. Así la mitad de la barra
+// es para los tours económicos (la mayoría) y se puede elegir, p. ej., de $20 a $50.
+const precios = tours.map((tour) => Number(tour.price_usd));
+const masCaro = precios.length ? Math.max(...precios) : 100;
+const ESCALA_PRECIOS: number[] = [];
+for (let precio = 0; ; precio += precio < 100 ? 10 : precio < 300 ? 25 : precio < 1000 ? 50 : 250) {
+	ESCALA_PRECIOS.push(precio);
+	if (precio >= masCaro) break;
+}
+const ultimoPunto = ESCALA_PRECIOS.length - 1;
+// Atajos de rango (solo los que tienen sentido para los precios del catálogo).
+const atajosPrecio = [
+	{ desde: 0, hasta: 50, etiqueta: `${text.tours.upTo} ${formatPrice("50")}` },
+	{ desde: 50, hasta: 100, etiqueta: `${formatPrice("50")} – ${formatPrice("100")}` },
+	{ desde: 100, hasta: 300, etiqueta: `${formatPrice("100")} – ${formatPrice("300")}` },
+	{ desde: 300, hasta: 1000, etiqueta: `${formatPrice("300")} – ${formatPrice("1000")}` },
+	{ desde: 1000, hasta: ESCALA_PRECIOS[ultimoPunto], etiqueta: `${text.tours.over} ${formatPrice("1000")}` },
+].filter((atajo) => atajo.hasta <= ESCALA_PRECIOS[ultimoPunto] && precios.some((p) => p >= atajo.desde && p <= atajo.hasta));
+
+const selectClass =
+	"mt-1 w-full cursor-pointer rounded-lg border border-borde bg-white px-3 py-2.5 text-sm font-medium text-tinta hover:border-selva";
+---
+
+<Layout title={text.catalog.metaTitle} description={text.catalog.metaDescription} rutas={toursPath}>
+	<section class="relative isolate overflow-hidden bg-selva text-white">
+		<div class="catalogo-fondo absolute inset-0 -z-10" aria-hidden="true"></div>
+		<div class="mx-auto max-w-[96rem] px-4 pt-14 pb-12 sm:px-6 md:pt-20 md:pb-16 lg:px-8">
+			<nav aria-label={text.catalog.breadcrumb} class="text-sm text-white/70">
+				<a href={home} class="hover:text-white">{text.catalog.home}</a>
+				<span aria-hidden="true" class="mx-2">/</span>
+				<span aria-current="page" class="text-white">{text.nav.tours}</span>
+			</nav>
+			<h1 class="mt-4 text-4xl font-extrabold tracking-tight md:text-6xl" data-revelar>{text.catalog.title}</h1>
+			<p class="mt-4 max-w-2xl text-lg leading-relaxed text-white/80" data-revelar style="--i:1">{text.tours.text}</p>
+		</div>
+	</section>
+
+	<section id="tours" class="mx-auto max-w-[96rem] px-4 pb-24 sm:px-6 lg:px-8">
+		<!-- Filtros: en pantallas grandes, columna izquierda fija junto a los tours; en el celular y la
+		     tablet, arriba y fijo bajo el encabezado al bajar (.fijo: solo cambia el fondo). -->
+		<div class="h-px" data-centinela-filtro aria-hidden="true"></div>
+		<div class="lg:mt-10 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+		<form id="tour-search" class="filtro-tours mt-10 grid gap-4 border-y border-borde bg-white py-5 sm:grid-cols-3 lg:mt-0 lg:flex lg:flex-col lg:gap-6">
+			{
+				categorias.length > 0 && (
+					<fieldset class="sm:col-span-3 lg:col-span-4">
+						<legend class="text-xs font-semibold text-musgo">{text.tours.category}</legend>
+						<div class="filtro-chips mt-2 flex flex-wrap gap-2">
+							{[
+								{ slug: "", label: text.tours.anyCategory, svg: "" },
+								...categorias.map((c) => ({ slug: c.slug, label: categoriaLabel(c, lang), svg: c.icono_svg })),
+							].map((opcion) => (
+								<label class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-borde bg-white px-4 py-2 text-sm font-semibold text-tinta transition-colors hover:border-selva has-[:checked]:border-selva has-[:checked]:bg-selva has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-terracota has-[:focus-visible]:ring-offset-2">
+									<input type="radio" name="categoria" value={opcion.slug} checked={opcion.slug === ""} class="sr-only" />
+									{opcion.svg && (
+										<svg
+											class="h-4 w-4 shrink-0"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true"
+											set:html={opcion.svg}
+										/>
+									)}
+									{opcion.label}
+								</label>
+							))}
+						</div>
+					</fieldset>
+				)
+			}
+			<label class="block text-xs font-semibold text-musgo">
+				{text.tours.destination}
+				<select name="destino" class={selectClass}>
+					<option value="">{text.tours.anyDestination}</option>
+					{destinos.map((destino) => <option value={destino.name}>{destinoText(destino, lang).label}</option>)}
+				</select>
+			</label>
+			<label class="block text-xs font-semibold text-musgo">
+				{text.tours.duration}
+				<select name="duracion" class={selectClass}>
+					<option value="">{text.tours.anyDuration}</option>
+					<option value="1-3">{text.tours.upTo3}</option>
+					<option value="4-5">{text.tours.from4to5}</option>
+					<option value="6-99">{text.tours.from6}</option>
+				</select>
+			</label>
+			<!-- Presupuesto: rango con dos bolitas (mínimo y máximo) sobre ESCALA_PRECIOS y atajos debajo.
+			     Cada bolita guarda la posición en la escala; el precio sale de data-escala. -->
+			<div class="filtro-precio" data-filtro-precio data-escala={JSON.stringify(ESCALA_PRECIOS)}>
+				<p class="text-xs font-semibold text-musgo">{text.tours.budget}</p>
+				<div class="rango-precio relative mt-2 h-7">
+					<span class="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-borde" aria-hidden="true"></span>
+					<span class="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-selva" style="left:0;right:0" data-precio-relleno aria-hidden="true"></span>
+					<input type="range" name="precio_min" min="0" max={ultimoPunto} step="1" value="0" aria-label={text.tours.priceMin} aria-valuetext={formatPrice("0")} />
+					<input type="range" name="precio_max" min="0" max={ultimoPunto} step="1" value={ultimoPunto} aria-label={text.tours.priceMax} aria-valuetext={formatPrice(String(ESCALA_PRECIOS[ultimoPunto]))} />
+				</div>
+				<!-- Mínimo bajo el extremo izquierdo y máximo bajo el derecho, cada uno en una sola línea. -->
+				<output class="mt-1.5 flex justify-between gap-3 text-sm font-bold whitespace-nowrap text-selva" aria-live="polite">
+					<span data-precio-desde>{formatPrice("0")}</span>
+					<span data-precio-hasta>{formatPrice(String(ESCALA_PRECIOS[ultimoPunto]))}</span>
+				</output>
+				{
+					atajosPrecio.length > 0 && (
+						<div class="filtro-atajos mt-2.5 flex flex-wrap gap-1.5">
+							{atajosPrecio.map((atajo) => (
+								<button
+									type="button"
+									class="rounded-full border border-borde bg-white px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-tinta transition-colors hover:border-selva aria-pressed:border-selva aria-pressed:bg-selva aria-pressed:text-white"
+									data-atajo-precio={`${atajo.desde}-${atajo.hasta}`}
+									aria-pressed="false"
+								>
+									{atajo.etiqueta}
+								</button>
+							))}
+						</div>
+					)
+				}
+			</div>
+			<!-- Solo con sesión: sus favoritos (♥) y sus 3 recomendaciones. -->
+			<fieldset class="sm:col-span-3" data-filtro-mios hidden>
+				<legend class="text-xs font-semibold text-musgo">{text.tours.mine}</legend>
+				<div class="filtro-chips mt-2 flex flex-wrap gap-2">
+					<label class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-borde bg-white px-4 py-2 text-sm font-semibold text-tinta transition-colors hover:border-terracota has-[:checked]:border-terracota has-[:checked]:bg-terracota has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-terracota has-[:focus-visible]:ring-offset-2">
+						<input type="checkbox" name="favoritos" value="1" class="sr-only" />
+						<svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.5-9.2C1.2 8.1 3.3 4.5 6.8 4.5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8-2 4.6-9.5 9.2-9.5 9.2z"></path></svg>
+						{text.tours.onlyFavorites}
+						<span class="text-xs opacity-75" data-cuantos-mios="favoritos"></span>
+					</label>
+					<label class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-borde bg-white px-4 py-2 text-sm font-semibold text-tinta transition-colors hover:border-terracota has-[:checked]:border-terracota has-[:checked]:bg-terracota has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-terracota has-[:focus-visible]:ring-offset-2">
+						<input type="checkbox" name="recomendados" value="1" class="sr-only" />
+						<svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"></path></svg>
+						{text.tours.onlyRecommended}
+						<span class="text-xs opacity-75" data-cuantos-mios="recomendados"></span>
+					</label>
+				</div>
+			</fieldset>
+			<p class="filtro-cuenta text-sm text-musgo sm:col-span-3 lg:order-first lg:border-b lg:border-borde lg:pb-4" aria-live="polite">
+				<span id="tour-count" class="font-semibold text-tinta">{tours.length}</span>{" "}{text.tours.count}
+				<button id="tour-clear" type="button" class="ml-3 font-semibold text-terracota hover:underline" hidden>
+					{text.tours.clear}
+				</button>
+			</p>
+		</form>
+
+		<div>
+		{
+			tours.length > 0 ? (
+				<ul id="tour-list" class="mt-10 grid gap-x-6 gap-y-12 md:grid-cols-2 lg:mt-0 2xl:grid-cols-3">
+					{tours.map((tour, posicion) => (
+						<TarjetaTour
+							lang={lang}
+							tour={tour}
+							destino={destinoDe(tour.destination)}
+							foto={fotoDe(tour)}
+							medida={medidas.get(fotoDe(tour) ?? "")}
+							categoriaPorSlug={categoriaPorSlug}
+							posicion={posicion}
+							cotizarEn={home}
+						/>
+					))}
+				</ul>
+			) : (
+				<p class="mt-10 rounded-xl bg-crema p-10 text-center text-musgo">{text.tours.empty}</p>
+			)
+		}
+		<p id="tour-empty" class="mt-10 rounded-xl bg-crema p-10 text-center text-musgo" hidden>
+			{text.tours.noMatch}
+			<a href={`${home}#cotizar`} class="font-semibold text-terracota hover:underline">{text.tours.noMatchCta}</a>
+		</p>
+		</div>
+		</div>
+		<TourDetalle lang={lang} tours={tours} destinos={destinos} categorias={todasLasCategorias} cotizarEn={home} />
+	</section>
+	<Favoritos lang={lang} />
+</Layout>
+
+<script>
+	import { alCambiarSesion, cargarSesion, sesionActual } from "../lib/sesion";
+
+	const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+	const form = document.getElementById("tour-search") as HTMLFormElement | null;
+	const cards = [...document.querySelectorAll<HTMLElement>("#tour-list > [data-tour]")];
+	const count = document.getElementById("tour-count");
+	const empty = document.getElementById("tour-empty")!;
+	const clear = document.getElementById("tour-clear");
+	const CAMPOS = ["categoria", "destino", "duracion", "precio_min", "precio_max", "favoritos", "recomendados"] as const;
+
+	// ---------- Rango de precio: dos bolitas que no se cruzan y la franja elegida entre ellas.
+	const desde = form?.elements.namedItem("precio_min") as HTMLInputElement | null;
+	const hasta = form?.elements.namedItem("precio_max") as HTMLInputElement | null;
+	const precioDesde = form?.querySelector<HTMLElement>("[data-precio-desde]");
+	const precioHasta = form?.querySelector<HTMLElement>("[data-precio-hasta]");
+	const relleno = form?.querySelector<HTMLElement>("[data-precio-relleno]");
+	const escala = JSON.parse(form?.querySelector<HTMLElement>("[data-filtro-precio]")?.dataset.escala ?? "[0]") as number[];
+	const ultimo = escala.length - 1;
+	const atajos = [...(form?.querySelectorAll<HTMLButtonElement>("[data-atajo-precio]") ?? [])];
+	const dolares = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+	/** Precio de una bolita (su posición en la escala). */
+	const precioDe = (bolita: HTMLInputElement) => escala[Number(bolita.value)] ?? 0;
+	/** Posición en la escala para un precio: la más cercana hacia abajo (mínimo) o hacia arriba (máximo). */
+	function puntoDe(precio: number, haciaArriba: boolean) {
+		if (haciaArriba) {
+			const i = escala.findIndex((p) => p >= precio);
+			return i === -1 ? ultimo : i;
+		}
+		let i = 0;
+		escala.forEach((p, j) => p <= precio && (i = j));
+		return i;
+	}
+	function pintarPrecio(movido?: HTMLInputElement) {
+		if (!desde || !hasta) return;
+		// Las bolitas no se cruzan: siempre queda al menos un punto entre ellas.
+		if (Number(desde.value) >= Number(hasta.value)) {
+			if (movido === hasta) hasta.value = String(Math.min(Number(desde.value) + 1, ultimo));
+			else desde.value = String(Math.max(Number(hasta.value) - 1, 0));
+		}
+		const pos = (bolita: HTMLInputElement) => (Number(bolita.value) / (ultimo || 1)) * 100;
+		if (relleno) {
+			relleno.style.left = `${pos(desde)}%`;
+			relleno.style.right = `${100 - pos(hasta)}%`;
+		}
+		const [min, max] = [precioDe(desde), precioDe(hasta)];
+		desde.setAttribute("aria-valuetext", dolares.format(min));
+		hasta.setAttribute("aria-valuetext", dolares.format(max));
+		if (precioDesde) precioDesde.textContent = dolares.format(min);
+		if (precioHasta) precioHasta.textContent = dolares.format(max);
+		for (const atajo of atajos) atajo.setAttribute("aria-pressed", String(atajo.dataset.atajoPrecio === `${min}-${max}`));
+	}
+
+	function inRange(value: number, range: string): boolean {
+		if (!range) return true;
+		const [min, max] = range.split("-").map(Number);
+		return value >= min && value <= max;
+	}
+
+	function updateCards(): void {
+		if (!form) return;
+		const data = new FormData(form);
+		const valores = Object.fromEntries(CAMPOS.map((campo) => [campo, String(data.get(campo) ?? "")])) as Record<(typeof CAMPOS)[number], string>;
+		const { categoria, destino, duracion } = valores;
+		// Precio en dólares (las bolitas guardan su posición). Un extremo en su tope no filtra
+		// (ni se escribe en la URL).
+		valores.precio_min = desde && Number(desde.value) > 0 ? String(precioDe(desde)) : "";
+		valores.precio_max = hasta && Number(hasta.value) < ultimo ? String(precioDe(hasta)) : "";
+		const presupuesto = valores.precio_min || valores.precio_max ? `${valores.precio_min || 0}-${valores.precio_max || 999999}` : "";
+		// «Tus tours»: solo los favoritos y/o los recomendados del viajero con sesión.
+		const sesion = sesionActual();
+		const mios = [
+			...(valores.favoritos ? sesion.favoritos : []),
+			...(valores.recomendados ? sesion.recomendados : []),
+		].map(String);
+		// Sin sesión (o mientras carga) «Tus tours» no filtra.
+		const conMios = Boolean(sesion.user && (valores.favoritos || valores.recomendados));
+		let visible = 0;
+		for (const card of cards) {
+			const match =
+				(!categoria || (card.dataset.categorias ?? "").split(" ").includes(categoria)) &&
+				(!destino || card.dataset.destino === destino) &&
+				inRange(Number(card.dataset.dias), duracion) &&
+				inRange(Number(card.dataset.precio), presupuesto) &&
+				(!conMios || mios.includes(card.dataset.id ?? ""));
+			card.hidden = !match;
+			if (match) visible++;
+		}
+		if (count) count.textContent = String(visible);
+		empty.hidden = visible > 0 || cards.length === 0;
+		if (clear) clear.hidden = !categoria && !destino && !duracion && !presupuesto && !conMios;
+		// La URL refleja los filtros: se puede compartir o recargar sin perderlos.
+		const params = new URLSearchParams(Object.entries(valores).filter(([, valor]) => valor));
+		history.replaceState(null, "", params.size ? `?${params}` : location.pathname);
+	}
+
+	// Con View Transitions las tarjetas se reacomodan animadas; si no, cambian al instante.
+	function applyFilters(): void {
+		if (document.startViewTransition && !reduceMotion) {
+			// Si llega otro cambio antes de terminar, el navegador salta la animación: no es un error.
+			document.startViewTransition(updateCards).ready.catch(() => {});
+		} else updateCards();
+	}
+
+	// En el filtro compacto los tipos de viaje van en una fila que se desliza: el elegido queda a la vista.
+	function mostrarTipoElegido() {
+		const fila = form?.querySelector<HTMLElement>(".filtro-chips");
+		const elegido = fila?.querySelector<HTMLElement>("label:has(input:checked)");
+		if (fila && elegido) fila.scrollLeft = elegido.offsetLeft - fila.offsetLeft - 16;
+	}
+
+	// Filtro fijo: al pasar bajo el encabezado se compacta.
+	const centinela = document.querySelector("[data-centinela-filtro]");
+	if (form && centinela) {
+		new IntersectionObserver(
+			([entrada]) => {
+				// Fijo cuando el centinela quedó por encima del borde del encabezado (no por debajo de la pantalla).
+				const bordeEncabezado = entrada.rootBounds?.top ?? 73;
+				form.classList.toggle("fijo", !entrada.isIntersecting && entrada.boundingClientRect.top < bordeEncabezado);
+				mostrarTipoElegido();
+			},
+			{ rootMargin: "-73px 0px 0px 0px" },
+		).observe(centinela);
+	}
+
+	if (form) {
+		// Filtros que llegan en la URL (p. ej. /tours/?destino=Andes).
+		const url = new URLSearchParams(location.search);
+		for (const campo of CAMPOS) {
+			const valor = url.get(campo);
+			const control = valor ? form.elements.namedItem(campo) : null;
+			if (control instanceof RadioNodeList) {
+				for (const radio of control) if ((radio as HTMLInputElement).value === valor) (radio as HTMLInputElement).checked = true;
+			} else if (control instanceof HTMLInputElement && control.type === "checkbox") {
+				control.checked = true;
+			} else if (control instanceof HTMLInputElement && control.type === "range") {
+				control.value = String(puntoDe(Number(valor), campo === "precio_max"));
+			} else if (control instanceof HTMLSelectElement && [...control.options].some((o) => o.value === valor)) {
+				control.value = valor!;
+			}
+		}
+		form.addEventListener("change", (event) => {
+			// El precio ya se aplicó mientras se movía (evento «input»).
+			if ((event.target as HTMLInputElement).type === "range") return;
+			applyFilters();
+			mostrarTipoElegido();
+		});
+		// Mientras se arrastra una bolita, la lista se actualiza al instante (sin animación).
+		form.addEventListener("input", (event) => {
+			const campo = event.target as HTMLInputElement;
+			if (campo.type !== "range") return;
+			pintarPrecio(campo);
+			updateCards();
+		});
+		// Atajos de precio: mueven las dos bolitas (otro toque en el mismo atajo lo quita).
+		for (const atajo of atajos) {
+			atajo.addEventListener("click", () => {
+				if (!desde || !hasta) return;
+				const quitar = atajo.getAttribute("aria-pressed") === "true";
+				const [min, max] = (atajo.dataset.atajoPrecio ?? "0-0").split("-").map(Number);
+				desde.value = quitar ? "0" : String(puntoDe(min, false));
+				hasta.value = quitar ? String(ultimo) : String(puntoDe(max, true));
+				pintarPrecio();
+				applyFilters();
+			});
+		}
+		form.addEventListener("submit", (event) => event.preventDefault());
+		clear?.addEventListener("click", () => {
+			form.reset();
+			pintarPrecio();
+			applyFilters();
+		});
+		pintarPrecio();
+		updateCards();
+
+		// Con sesión aparece «Tus tours»; al guardar o quitar un favorito, la lista se vuelve a filtrar.
+		const mios = form.querySelector<HTMLElement>("[data-filtro-mios]")!;
+		alCambiarSesion((sesion) => {
+			mios.hidden = !sesion.user;
+			for (const cuenta of mios.querySelectorAll<HTMLElement>("[data-cuantos-mios]")) {
+				const n = cuenta.dataset.cuantosMios === "favoritos" ? sesion.favoritos.length : sesion.recomendados.length;
+				cuenta.textContent = `(${n})`;
+			}
+			updateCards();
+		});
+		cargarSesion();
+	}
+</script>
+
+<style>
+	/* ---------- Filtro fijo bajo el encabezado (h-18 = 4.5rem) ----------
+	   Al quedar fijo (.fijo) solo cambia el fondo: el tamaño es siempre el mismo, así la página no
+	   salta al bajar despacio. */
+	.filtro-tours {
+		position: sticky;
+		top: 4.5rem;
+		z-index: 30;
+		/* El fondo blanco llega a los bordes de la pantalla sin cambiar el ancho del filtro. */
+		box-shadow: 0 0 0 100vmax white;
+		clip-path: inset(0 -100vmax);
+		transition:
+			background-color 0.3s ease,
+			box-shadow 0.3s ease,
+			border-color 0.3s ease;
+	}
+	.filtro-tours.fijo {
+		border-top-color: transparent;
+		border-bottom-color: rgb(255 255 255 / 0.4);
+		/* Translúcido: los tours se adivinan detrás, desenfocados. */
+		background: rgb(255 255 255 / 0.62);
+		box-shadow:
+			0 0 0 100vmax rgb(255 255 255 / 0.62),
+			0 10px 18px -12px rgb(31 42 36 / 0.25);
+		clip-path: inset(0 -100vmax -30px);
+		backdrop-filter: blur(14px) saturate(1.3);
+	}
+	.filtro-tours.fijo .filtro-chips label:not(:has(:checked)),
+	.filtro-tours.fijo > label select {
+		background-color: rgb(255 255 255 / 0.55);
+	}
+	/* ---------- Rango de precio: dos range superpuestos; solo sus bolitas reciben el puntero. */
+	.rango-precio input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		background: none;
+		pointer-events: none;
+		appearance: none;
+		-webkit-appearance: none;
+	}
+	.rango-precio input::-webkit-slider-thumb {
+		width: 1.35rem;
+		height: 1.35rem;
+		border: 3px solid var(--color-selva);
+		border-radius: 999px;
+		background: white;
+		box-shadow: 0 2px 6px rgb(31 42 36 / 0.25);
+		cursor: grab;
+		pointer-events: auto;
+		appearance: none;
+		-webkit-appearance: none;
+		transition: transform 0.15s;
+	}
+	.rango-precio input::-moz-range-thumb {
+		width: 1.1rem;
+		height: 1.1rem;
+		border: 3px solid var(--color-selva);
+		border-radius: 999px;
+		background: white;
+		box-shadow: 0 2px 6px rgb(31 42 36 / 0.25);
+		cursor: grab;
+		pointer-events: auto;
+	}
+	.rango-precio input:active::-webkit-slider-thumb {
+		cursor: grabbing;
+		transform: scale(1.15);
+	}
+	/* El foco se marca en la bolita, no en toda la barra. */
+	.rango-precio input:focus-visible {
+		outline: none;
+	}
+	.rango-precio input:focus-visible::-webkit-slider-thumb {
+		outline: 3px solid var(--color-terracota);
+		outline-offset: 2px;
+	}
+	.rango-precio input:focus-visible::-moz-range-thumb {
+		outline: 3px solid var(--color-terracota);
+		outline-offset: 2px;
+	}
+	/* Un fieldset no se encoge por defecto: sin esto la fila de tipos desborda la pantalla. */
+	.filtro-tours fieldset {
+		min-inline-size: 0;
+	}
+	/* Tipos de viaje en una sola fila que se desliza (el elegido se lleva a la vista). */
+	.filtro-chips {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.filtro-chips label {
+		flex-shrink: 0;
+	}
+	/* Pantallas grandes: columna izquierda fija, sin fondo de lado a lado; el contenido se desplaza a la derecha. */
+	@media (min-width: 1024px) {
+		.filtro-tours,
+		.filtro-tours.fijo {
+			top: 6.5rem;
+			max-height: calc(100svh - 8rem);
+			overflow-y: auto;
+			padding: 1.5rem;
+			border: 1px solid var(--color-borde);
+			border-radius: 1.5rem;
+			background: white;
+			box-shadow: 0 12px 30px -24px rgb(31 42 36 / 0.35);
+			clip-path: none;
+			backdrop-filter: none;
+		}
+		.filtro-tours.fijo .filtro-chips label:not(:has(:checked)),
+		.filtro-tours.fijo > label select {
+			background-color: white;
+		}
+		.filtro-chips {
+			flex-wrap: wrap;
+			overflow: visible;
+		}
+	}
+	@media (max-width: 639px) {
+		/* En el celular, siempre compacto: los tres desplegables en una fila. */
+		.filtro-tours {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			align-items: end;
+			gap: 0.75rem 0.5rem;
+			padding-block: 0.9rem;
+		}
+		.filtro-tours fieldset,
+		.filtro-tours .filtro-precio,
+		.filtro-tours .filtro-cuenta {
+			grid-column: 1 / -1;
+		}
+		.filtro-tours > label {
+			min-width: 0;
+			font-size: 0.7rem;
+			line-height: 1.2;
+		}
+		.filtro-tours > label select {
+			padding: 0.5rem 0.45rem;
+			font-size: 0.85rem;
+		}
+		.filtro-tours .filtro-chips label {
+			padding: 0.4rem 0.85rem;
+			font-size: 0.85rem;
+		}
+		/* Los chips se entienden solos: sin títulos, el filtro fijo ocupa menos pantalla. */
+		.filtro-tours legend {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		.filtro-tours .filtro-chips {
+			margin-top: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.filtro-tours {
+			transition: none;
+		}
+	}
+	/* Fondo de la cabecera: resplandor terracota y curvas de nivel sobre el verde selva. */
+	.catalogo-fondo {
+		background:
+			radial-gradient(60rem 30rem at 85% 0%, rgb(194 86 46 / 0.35), transparent 60%),
+			repeating-radial-gradient(circle at 15% 120%, transparent 0 22px, rgb(255 255 255 / 0.05) 22px 23px);
+	}
+</style>

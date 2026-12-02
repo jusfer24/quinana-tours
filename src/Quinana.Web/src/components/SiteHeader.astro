@@ -3,21 +3,23 @@
 // viajeros vuelven a la portada y el equipo entra al panel interno (CRM).
 // En móvil el menú se abre con <details>, sin JavaScript.
 // Con sesión iniciada, el script cambia «Iniciar sesión» por «Hola, {nombre}» (ver lib/sesion.ts).
-import { homePath, t, type Lang } from "../i18n/ui";
+import { homePath, t, toursPath, type Lang } from "../i18n/ui";
 import Logo from "./Logo.astro";
 
 interface Props {
 	lang: Lang;
+	/** Ruta de la página actual en cada idioma, para el cambio de idioma. */
+	rutas?: Record<Lang, string>;
 }
 
-const { lang } = Astro.props;
+const { lang, rutas = homePath } = Astro.props;
 const text = t(lang).nav;
 const home = homePath[lang];
 const other: Lang = lang === "es" ? "en" : "es";
 
 const links = [
 	{ href: `${home}#destinos`, label: text.destinations },
-	{ href: `${home}#tours`, label: text.tours },
+	{ href: toursPath[lang], label: text.tours },
 	{ href: `${home}#como-funciona`, label: text.how },
 ];
 ---
@@ -41,7 +43,7 @@ const links = [
 		</nav>
 
 		<div class="hidden items-center gap-5 sm:flex">
-			<a href={homePath[other]} hreflang={other} lang={other} class="text-sm font-medium text-musgo hover:text-terracota">
+			<a href={rutas[other]} hreflang={other} lang={other} class="text-sm font-medium text-musgo hover:text-terracota">
 				{text.switchTo}
 			</a>
 			<a href="/login" class="text-sm font-semibold text-selva hover:text-terracota" data-sesion-entrar>
@@ -96,7 +98,7 @@ const links = [
 						))
 					}
 					<li class="sm:hidden">
-						<a href={homePath[other]} hreflang={other} lang={other} class="block rounded-lg px-3 py-2 hover:bg-crema">
+						<a href={rutas[other]} hreflang={other} lang={other} class="block rounded-lg px-3 py-2 hover:bg-crema">
 							{text.switchTo}
 						</a>
 					</li>

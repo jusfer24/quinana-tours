@@ -6,6 +6,8 @@ export type Lang = keyof typeof languages;
 
 /** Ruta de inicio de cada idioma. */
 export const homePath: Record<Lang, string> = { es: "/", en: "/en/" };
+/** Página con todos los tours y sus filtros. */
+export const toursPath: Record<Lang, string> = { es: "/tours/", en: "/en/tours/" };
 
 export const ui = {
 	es: {
@@ -69,6 +71,13 @@ export const ui = {
 			from: "desde",
 			noTours: "Tours a pedido",
 		},
+		catalog: {
+			metaTitle: "Todos los tours por Ecuador | Quinana Tours",
+			metaDescription: "Todos nuestros tours por Galápagos, Andes, Amazonía y Costa. Filtra por tipo de viaje, destino, duración y presupuesto.",
+			title: "Todos nuestros tours",
+			breadcrumb: "Estás en",
+			home: "Inicio",
+		},
 		tours: {
 			title: "Tours para empezar",
 			text: "Son puntos de partida: ajustamos fechas, hoteles y ritmo a tu viaje.",
@@ -88,10 +97,18 @@ export const ui = {
 			upTo700: "Hasta $700",
 			from700to1500: "$700 a $1.500",
 			over1500: "Más de $1.500",
+			priceMin: "Precio mínimo",
+			priceMax: "Precio máximo",
+			upTo: "Hasta",
+			over: "Más de",
 			days: (n: number) => (n === 1 ? "1 día" : `${n} días`),
 			perPerson: "USD por persona",
 			ask: "Consultar disponibilidad",
 			more: "Ver más tours",
+			seeAllText: "Filtra por tipo de viaje, destino, duración y presupuesto.",
+			mine: "Tus tours",
+			onlyFavorites: "Mis favoritos",
+			onlyRecommended: "Recomendados para ti",
 			showing: (n: number, total: number) => `Mostrando ${n} de ${total}`,
 			details: "Ver detalles",
 			fav: {
@@ -312,6 +329,13 @@ export const ui = {
 			from: "from",
 			noTours: "Tours on request",
 		},
+		catalog: {
+			metaTitle: "All tours across Ecuador | Quinana Tours",
+			metaDescription: "All our tours across Galápagos, the Andes, the Amazon and the Coast. Filter by trip type, destination, length and budget.",
+			title: "All our tours",
+			breadcrumb: "You are here",
+			home: "Home",
+		},
 		tours: {
 			title: "Tours to start from",
 			text: "Think of them as starting points: we adapt dates, hotels and pace to your trip.",
@@ -331,10 +355,18 @@ export const ui = {
 			upTo700: "Up to $700",
 			from700to1500: "$700 to $1,500",
 			over1500: "Over $1,500",
+			priceMin: "Minimum price",
+			priceMax: "Maximum price",
+			upTo: "Up to",
+			over: "Over",
 			days: (n: number) => (n === 1 ? "1 day" : `${n} days`),
 			perPerson: "USD per person",
 			ask: "Check availability",
 			more: "See more tours",
+			seeAllText: "Filter by trip type, destination, length and budget.",
+			mine: "Your tours",
+			onlyFavorites: "My favorites",
+			onlyRecommended: "Recommended for you",
 			showing: (n: number, total: number) => `Showing ${n} of ${total}`,
 			details: "See details",
 			fav: {

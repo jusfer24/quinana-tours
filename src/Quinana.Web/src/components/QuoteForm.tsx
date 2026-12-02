@@ -90,7 +90,8 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 	// Un regalo («Usar en mi cotización») además deja escrito el regalo en el mensaje
 	// ([data-cotizar-mensaje], o <html data-mensaje-elegido> si el formulario aún no estaba activo).
 	useEffect(() => {
-		const pendiente = document.documentElement.dataset.tourElegido;
+		// También desde otra página: /?tour=12#cotizar (p. ej. desde la página de todos los tours).
+		const pendiente = document.documentElement.dataset.tourElegido ?? new URLSearchParams(location.search).get("tour") ?? undefined;
 		if (pendiente) setValue("tour", pendiente, { shouldValidate: true });
 		const mensaje = document.documentElement.dataset.mensajeElegido;
 		if (mensaje) setValue("message", mensaje);

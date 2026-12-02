@@ -2,20 +2,22 @@
 // Página principal pública, compartida por / (español) y /en/ (inglés).
 // Los tours, destinos y categorías vienen del CRM (/api/tours/, /api/destinos/ y
 // /api/categorias/): un tour sin foto propia muestra la de su destino.
-// El filtro de tours y los puntos del perfil de altitud filtran en el navegador.
+// La portada muestra 6 tours destacados; todos, con sus filtros, están en /tours/ (TourCatalogo).
+// El botón «Ver sus tours» de la portada y los puntos del perfil llevan a /tours/?destino=…
 import { Image } from "astro:assets";
 import banner from "../assets/destinos/cotopaxi-banner.jpg";
 import quilotoa from "../assets/quilotoa.jpg";
-import { t, type Lang } from "../i18n/ui";
+import { t, toursPath, type Lang } from "../i18n/ui";
 import Layout from "../layouts/Layout.astro";
 import HeroOferta from "./HeroOferta.astro";
 import { medidasDeFotos } from "../lib/fotos";
-import { categoriaLabel, destinoText, fetchCategorias, fetchDestinos, fetchTours, formatPrice } from "../lib/tours";
+import { destinoText, fetchCategorias, fetchDestinos, fetchTours } from "../lib/tours";
 import AntesDeViajar from "./AntesDeViajar.astro";
 import PerfilAltitud from "./PerfilAltitud.astro";
 import RutaViaje from "./RutaViaje.astro";
 import TourDetalle from "./TourDetalle.astro";
-import CorazonFavorito from "./CorazonFavorito.astro";
+import Favoritos from "./Favoritos.astro";
+import TarjetaTour from "./TarjetaTour.astro";
 import ParaTi from "./ParaTi.astro";
 import BotonesFlotantes from "./BotonesFlotantes.astro";
 import QuoteForm from "./QuoteForm";
@@ -27,15 +29,14 @@ interface Props {
 const { lang } = Astro.props;
 const text = t(lang);
 const [tours, destinos, todasLasCategorias] = await Promise.all([fetchTours(), fetchDestinos(), fetchCategorias()]);
-// En el filtro solo aparecen las categorías que tienen algún tour.
-const categorias = todasLasCategorias.filter((categoria) => tours.some((tour) => tour.categorias.includes(categoria.slug)));
 const categoriaPorSlug = new Map(todasLasCategorias.map((categoria) => [categoria.slug, categoria]));
 const destinoDe = (name: string) => destinos.find((destino) => destino.name === name);
 // Foto propia del tour o, si no tiene, la de su destino; cada una se mide una sola vez.
 const fotoDe = (tour: (typeof tours)[number]) => tour.foto ?? destinoDe(tour.destination)?.foto;
 const medidas = await medidasDeFotos(tours.map(fotoDe));
-// Los tours solo existen en español: en /en/ se marcan con lang="es" para lectores de pantalla.
-const tourLang = lang === "es" ? undefined : "es";
+// Destacados de la portada: los primeros del catálogo (el CRM los ordena, los más nuevos primero).
+const DESTACADOS = 6;
+const destacados = tours.slice(0, DESTACADOS);
 
 // Por destino: cuántos tours hay y desde qué precio.
 const regionStats = destinos.map((destino) => {
@@ -48,8 +49,6 @@ const ALTURA_COTOPAXI = 5897;
 const alturaTexto = ALTURA_COTOPAXI.toLocaleString(lang === "es" ? "es-EC" : "en-US");
 const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 
-const selectClass =
-	"mt-1 w-full cursor-pointer rounded-lg border border-borde bg-white px-3 py-2.5 text-sm font-medium text-tinta hover:border-selva";
 ---
 
 <Layout title={text.meta.title} description={text.meta.description}>
@@ -94,9 +93,10 @@ const selectClass =
 	<!-- ===================== Para ti: recomendados y favoritos (solo con sesión) ===================== -->
 	<ParaTi lang={lang} />
 	<BotonesFlotantes lang={lang} />
+	<Favoritos lang={lang} />
 
 	<!-- ===================== Tours (CRUD de Django) ===================== -->
-	<section id="tours" class="mx-auto max-w-6xl px-4 pt-24 sm:px-6 md:pt-32">
+	<section id="tours" class="mx-auto max-w-6xl px-4 pt-24 sm:px-6 md:pt-32" data-pagina-tours={toursPath[lang]}>
 		<div class="flex flex-wrap items-end justify-between gap-4">
 			<div class="max-w-2xl">
 				<h2 class="text-4xl font-extrabold tracking-tight text-selva md:text-5xl" data-revelar>{text.tours.title}</h2>
@@ -104,194 +104,58 @@ const selectClass =
 			</div>
 		</div>
 
-		<form id="tour-search" data-revelar style="--i:2" class="mt-10 grid gap-4 border-y border-borde py-5 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
-			{
-				categorias.length > 0 && (
-					<fieldset class="sm:col-span-3 lg:col-span-4">
-						<legend class="text-xs font-semibold text-musgo">{text.tours.category}</legend>
-						<div class="mt-2 flex flex-wrap gap-2">
-							{[
-								{ slug: "", label: text.tours.anyCategory, svg: "" },
-								...categorias.map((c) => ({ slug: c.slug, label: categoriaLabel(c, lang), svg: c.icono_svg })),
-							].map((opcion) => (
-								<label class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-borde bg-white px-4 py-2 text-sm font-semibold text-tinta transition-colors hover:border-selva has-[:checked]:border-selva has-[:checked]:bg-selva has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-terracota has-[:focus-visible]:ring-offset-2">
-									<input type="radio" name="categoria" value={opcion.slug} checked={opcion.slug === ""} class="sr-only" />
-									{opcion.svg && (
-										<svg
-											class="h-4 w-4 shrink-0"
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="2"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
-											set:html={opcion.svg}
-										/>
-									)}
-									{opcion.label}
-								</label>
-							))}
-						</div>
-					</fieldset>
-				)
-			}
-			<label class="block text-xs font-semibold text-musgo">
-				{text.tours.destination}
-				<select name="destino" class={selectClass}>
-					<option value="">{text.tours.anyDestination}</option>
-					{destinos.map((destino) => <option value={destino.name}>{destinoText(destino, lang).label}</option>)}
-				</select>
-			</label>
-			<label class="block text-xs font-semibold text-musgo">
-				{text.tours.duration}
-				<select name="duracion" class={selectClass}>
-					<option value="">{text.tours.anyDuration}</option>
-					<option value="1-3">{text.tours.upTo3}</option>
-					<option value="4-5">{text.tours.from4to5}</option>
-					<option value="6-99">{text.tours.from6}</option>
-				</select>
-			</label>
-			<label class="block text-xs font-semibold text-musgo">
-				{text.tours.budget}
-				<select name="presupuesto" class={selectClass}>
-					<option value="">{text.tours.anyBudget}</option>
-					<option value="0-700">{text.tours.upTo700}</option>
-					<option value="700-1500">{text.tours.from700to1500}</option>
-					<option value="1500-999999">{text.tours.over1500}</option>
-				</select>
-			</label>
-			<p class="text-sm text-musgo sm:col-span-3 lg:col-span-1 lg:pb-2.5" aria-live="polite">
-				<span id="tour-count" class="font-semibold text-tinta">{tours.length}</span>{" "}{text.tours.count}
-				<button id="tour-clear" type="button" class="ml-3 font-semibold text-terracota hover:underline" hidden>
-					{text.tours.clear}
-				</button>
-			</p>
-		</form>
-
 		{
 			tours.length > 0 ? (
 				<ul id="tour-list" class="mt-10 grid gap-x-6 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
-					{tours.map((tour, posicion) => {
-						const destino = destinoDe(tour.destination);
-						// Foto propia del tour o, si no tiene, la de su destino (decorativa: alt vacío).
-						const foto = fotoDe(tour);
-						const alt = tour.foto ? tour.foto_alt : "";
-						return (
-							<li
-								data-tour
-								data-id={tour.id}
-								data-destino={tour.destination}
-								data-dias={tour.duration_days}
-								data-precio={tour.price_usd}
-								data-categorias={tour.categorias.join(" ")}
-								style={`view-transition-name: tour-${tour.id}; --i: ${posicion % 3}`}
-								class="tarjeta-tour group relative flex flex-col"
-								data-revelar
-							>
-								<div class="relative aspect-[3/2] overflow-hidden rounded-xl bg-crema shadow-sm transition-shadow duration-500 group-hover:shadow-xl group-hover:shadow-selva/15">
-									{foto && (
-										<Image
-											src={foto}
-											{...medidas.get(foto)}
-											alt={alt}
-											widths={[400, 700]}
-											sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-											class="h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-suave)] group-hover:scale-105"
-										/>
-									)}
-									{tour.categorias.length > 0 && (
-										<ul class="absolute top-3 right-16 left-3 flex flex-wrap gap-1.5" aria-label={text.tours.category}>
-											{tour.categorias.map((slug) => {
-												const categoria = categoriaPorSlug.get(slug);
-												return categoria && (
-													<li class="inline-flex items-center gap-1 rounded-full bg-white/92 px-2.5 py-1 text-xs font-semibold text-selva shadow-sm">
-														{categoria.icono_svg && (
-															<svg
-																class="h-3.5 w-3.5 shrink-0"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2.2"
-																stroke-linecap="round"
-																stroke-linejoin="round"
-																aria-hidden="true"
-																set:html={categoria.icono_svg}
-															/>
-														)}
-														{categoriaLabel(categoria, lang)}
-													</li>
-												);
-											})}
-										</ul>
-									)}
-									<CorazonFavorito
-										lang={lang}
-										tour={tour.id}
-										class="absolute top-3 right-3 z-10 h-10 w-10 bg-white/92 text-selva shadow-sm hover:scale-110 hover:bg-white"
-									/>
-								</div>
-								<p class="mt-4 flex gap-3 text-sm font-semibold">
-									<span class="text-terracota">{destino ? destinoText(destino, lang).label : tour.destination}</span>
-									<span class="text-musgo">{text.tours.days(tour.duration_days)}</span>
-								</p>
-								<h3 class="mt-1.5 text-xl leading-snug font-bold text-tinta" lang={tourLang}>
-									<button
-										type="button"
-										class="text-left after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:text-terracota focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-offset-4 focus-visible:after:outline-terracota"
-										data-abrir-tour={tour.id}
-										aria-haspopup="dialog"
-									>
-										{tour.title}
-									</button>
-								</h3>
-								<p class="mt-2 line-clamp-3 leading-relaxed text-musgo" lang={tourLang}>
-									{tour.description}
-								</p>
-								<p class="mt-2 flex-1 text-sm font-semibold text-terracota" aria-hidden="true">
-									<span class="inline-block transition-transform group-hover:translate-x-1">{text.tours.details} →</span>
-								</p>
-								<div class="mt-5 flex items-end justify-between gap-3 border-t border-borde pt-4">
-									<p class="text-xs text-musgo">
-										<span class="flex items-baseline gap-2">
-											<span class="font-display text-2xl font-extrabold text-selva">{formatPrice(tour.price_usd)}</span>
-											{tour.precio_anterior && <s class="text-sm">{formatPrice(tour.precio_anterior)}</s>}
-										</span>
-										{text.tours.perPerson}
-									</p>
-									<a
-										href="#cotizar"
-										data-cotizar-tour={tour.id}
-										class="relative z-10 rounded-full border border-selva px-4 py-2 text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
-									>
-										{text.tours.ask}
-									</a>
-								</div>
-							</li>
-						);
-					})}
+					{destacados.map((tour, posicion) => (
+						<TarjetaTour
+							lang={lang}
+							tour={tour}
+							destino={destinoDe(tour.destination)}
+							foto={fotoDe(tour)}
+							medida={medidas.get(fotoDe(tour) ?? "")}
+							categoriaPorSlug={categoriaPorSlug}
+							posicion={posicion}
+						/>
+					))}
 				</ul>
 			) : (
 				<p class="mt-10 rounded-xl bg-crema p-10 text-center text-musgo">{text.tours.empty}</p>
 			)
 		}
-		<div class="mt-12 flex flex-col items-center gap-3" id="tour-mas-bloque" hidden>
-			<p class="text-sm text-musgo" id="tour-mostrando" aria-live="polite"></p>
-			<button
-				type="button"
-				id="tour-mas"
-				class="inline-flex items-center gap-2 rounded-full border-2 border-selva px-7 py-3 font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
-				data-plantilla={text.tours.showing(0, 0).replace(/0/g, "#")}
-			>
-				{text.tours.more}
-				<span aria-hidden="true">↓</span>
-			</button>
-		</div>
+		{
+			tours.length > destacados.length && (
+				<div class="mt-14 flex flex-col items-center gap-3 text-center" data-revelar>
+					<a
+						href={toursPath[lang]}
+						class="group inline-flex items-center gap-3 rounded-full bg-selva py-2.5 pr-2.5 pl-7 font-semibold text-white shadow-lg shadow-selva/20 transition-colors hover:bg-selva-claro"
+					>
+						{text.tours.more}
+						<span class="grid h-9 w-9 place-items-center rounded-full bg-terracota transition-transform group-hover:translate-x-1" aria-hidden="true">
+							<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+						</span>
+					</a>
+					<p class="text-sm text-musgo">{text.tours.seeAllText}</p>
+				</div>
+			)
+		}
+		<!-- Todas las tarjetas, sin mostrar: «Para ti» copia de aquí sus recomendados y favoritos. -->
+		<template id="tarjetas-tours">
+			{
+				tours.map((tour) => (
+					<TarjetaTour
+						lang={lang}
+						tour={tour}
+						destino={destinoDe(tour.destination)}
+						foto={fotoDe(tour)}
+						medida={medidas.get(fotoDe(tour) ?? "")}
+						categoriaPorSlug={categoriaPorSlug}
+						revelar={false}
+					/>
+				))
+			}
+		</template>
 		<TourDetalle lang={lang} tours={tours} destinos={destinos} categorias={todasLasCategorias} />
-		<p id="tour-empty" class="mt-10 rounded-xl bg-crema p-10 text-center text-musgo" hidden>
-			{text.tours.noMatch}
-			<a href="#cotizar" class="font-semibold text-terracota hover:underline">{text.tours.noMatchCta}</a>
-		</p>
 	</section>
 
 	<!-- ===================== Cómo funciona ===================== -->
@@ -356,8 +220,6 @@ const selectClass =
 </Layout>
 
 <script>
-	const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 	// «Consultar» / «Solicitar cotización» de un tour: se recuerda el tour elegido para el
 	// formulario, que puede activarse después del clic (ver QuoteForm).
 	document.addEventListener("click", (event) => {
@@ -366,86 +228,12 @@ const selectClass =
 		if (link?.dataset.cotizarMensaje) document.documentElement.dataset.mensajeElegido = link.dataset.cotizarMensaje;
 	});
 
-	// ---------- Filtro de tours ----------
-	const form = document.getElementById("tour-search") as HTMLFormElement;
-	const cards = [...document.querySelectorAll<HTMLElement>("[data-tour]")];
-	const count = document.getElementById("tour-count")!;
-	const empty = document.getElementById("tour-empty")!;
-	const clear = document.getElementById("tour-clear")!;
-	// «Ver más»: al inicio solo INICIALES tarjetas; cada clic muestra MAS más (sobre lo filtrado).
-	const INICIALES = 6;
-	const MAS = 3;
-	let limite = INICIALES;
-	const masBloque = document.getElementById("tour-mas-bloque")!;
-	const masBoton = document.getElementById("tour-mas") as HTMLButtonElement;
-	const mostrando = document.getElementById("tour-mostrando")!;
-
-	function inRange(value: number, range: string): boolean {
-		if (!range) return true;
-		const [min, max] = range.split("-").map(Number);
-		return value >= min && value <= max;
-	}
-
-	function updateCards(): void {
-		const data = new FormData(form);
-		const categoria = String(data.get("categoria") ?? "");
-		const destino = String(data.get("destino") ?? "");
-		const duracion = String(data.get("duracion") ?? "");
-		const presupuesto = String(data.get("presupuesto") ?? "");
-		let visible = 0;
-		let mostradas = 0;
-		for (const card of cards) {
-			const match =
-				(!categoria || (card.dataset.categorias ?? "").split(" ").includes(categoria)) &&
-				(!destino || card.dataset.destino === destino) &&
-				inRange(Number(card.dataset.dias), duracion) &&
-				inRange(Number(card.dataset.precio), presupuesto);
-			if (match) visible++;
-			const dentro = match && visible <= limite;
-			card.hidden = !dentro;
-			if (dentro) mostradas++;
-		}
-		masBloque.hidden = visible <= limite;
-		mostrando.textContent = (masBoton.dataset.plantilla ?? "").replace("#", String(mostradas)).replace("#", String(visible));
-		count.textContent = String(visible);
-		empty.hidden = visible > 0 || cards.length === 0;
-		clear.hidden = !categoria && !destino && !duracion && !presupuesto;
-	}
-
-	// Con View Transitions las tarjetas se reacomodan animadas; si no, cambian al instante.
-	function applyFilters(): void {
-		if (document.startViewTransition && !reduceMotion) document.startViewTransition(updateCards);
-		else updateCards();
-	}
-
-	// Al cambiar un filtro se vuelve a mostrar solo las primeras.
-	form.addEventListener("change", () => {
-		limite = INICIALES;
-		applyFilters();
-	});
-	masBoton.addEventListener("click", () => {
-		const antes = limite;
-		limite += MAS;
-		applyFilters();
-		// Lleva el foco a la primera tarjeta nueva (teclado y lectores de pantalla).
-		const visibles = cards.filter((card) => !card.hidden);
-		visibles[antes]?.querySelector<HTMLElement>("[data-abrir-tour]")?.focus({ preventScroll: true });
-	});
-	updateCards();
-	form.addEventListener("submit", (event) => event.preventDefault());
-
-	clear.addEventListener("click", () => {
-		form.reset();
-		limite = INICIALES;
-		applyFilters();
-	});
-
-	// Los puntos del perfil y el botón «Ver sus tours» de la portada filtran los tours de esa región.
+	// «Ver sus tours» (portada) y los puntos del perfil de altitud: todos los tours de esa región.
+	const paginaTours = document.querySelector<HTMLElement>("[data-pagina-tours]")?.dataset.paginaTours ?? "/tours/";
 	for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-region]")) {
-		link.addEventListener("click", () => {
-			(form.elements.namedItem("destino") as HTMLSelectElement).value = link.dataset.region!;
-			limite = INICIALES;
-			applyFilters();
+		link.addEventListener("click", (event) => {
+			event.preventDefault();
+			location.href = `${paginaTours}?destino=${encodeURIComponent(link.dataset.region ?? "")}`;
 		});
 	}
 </script>

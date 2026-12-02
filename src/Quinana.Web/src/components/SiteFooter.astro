@@ -1,5 +1,5 @@
 ---
-import { homePath, t, type Lang } from "../i18n/ui";
+import { homePath, t, toursPath, type Lang } from "../i18n/ui";
 import { type Credit, destinoText, fetchDestinos } from "../lib/tours";
 import Logo from "./Logo.astro";
 
@@ -36,7 +36,7 @@ const credits = [...destinos.flatMap((destino) => (destino.credito ? [destino.cr
 			<p class="text-sm font-bold text-tinta">{text.footer.explore}</p>
 			<ul class="mt-4 space-y-2.5 text-sm text-musgo">
 				<li><a href={`${home}#destinos`} class="hover:text-terracota">{text.nav.destinations}</a></li>
-				<li><a href={`${home}#tours`} class="hover:text-terracota">{text.nav.tours}</a></li>
+				<li><a href={toursPath[lang]} class="hover:text-terracota">{text.nav.tours}</a></li>
 				<li><a href={`${home}#como-funciona`} class="hover:text-terracota">{text.nav.how}</a></li>
 				<li><a href={`${home}#cotizar`} class="hover:text-terracota">{text.nav.quote}</a></li>
 			</ul>

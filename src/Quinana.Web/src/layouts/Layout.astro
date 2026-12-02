@@ -10,9 +10,11 @@ import "../styles/global.css";
 interface Props {
 	title: string;
 	description: string;
+	/** Ruta de esta página en cada idioma (por defecto, la portada). */
+	rutas?: Record<Lang, string>;
 }
 
-const { title, description } = Astro.props;
+const { title, description, rutas = homePath } = Astro.props;
 const lang = langFrom(Astro.currentLocale);
 const site = Astro.site ?? Astro.url;
 ---
@@ -30,10 +32,10 @@ const site = Astro.site ?? Astro.url;
 		<!-- Versiones en cada idioma, para que Google muestre la correcta -->
 		{
 			(Object.keys(languages) as Lang[]).map((code) => (
-				<link rel="alternate" hreflang={code} href={new URL(homePath[code], site).href} />
+				<link rel="alternate" hreflang={code} href={new URL(rutas[code], site).href} />
 			))
 		}
-		<link rel="alternate" hreflang="x-default" href={new URL(homePath.en, site).href} />
+		<link rel="alternate" hreflang="x-default" href={new URL(rutas.en, site).href} />
 		<Font cssVariable="--font-bricolage" preload />
 		<Font cssVariable="--font-instrument" preload />
 		<Font cssVariable="--font-instrument-serif" preload />
@@ -45,7 +47,7 @@ const site = Astro.site ?? Astro.url;
 		</script>
 	</head>
 	<body class="bg-white font-sans text-tinta antialiased">
-		<SiteHeader lang={lang} />
+		<SiteHeader lang={lang} rutas={rutas} />
 		<main>
 			<slot />
 		</main>
