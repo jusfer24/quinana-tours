@@ -2859,3 +2859,228 @@ a.hbar-row:hover,
   color: #8a4b12;
   background: #fbe8d3;
 }
+
+/* Galería del tour: sección a todo el ancho bajo el formulario, fotos en cuadrícula. */
+.form-galeria .formset-lista--fotos {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: start;
+}
+
+/* ---------- Galería del tour: tarjetas de foto ---------- */
+.form-galeria .formset-lista--fotos {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.foto-tarjeta {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease,
+    opacity 0.2s ease;
+  animation: formset-entra 0.3s ease;
+}
+
+.foto-tarjeta:hover {
+  box-shadow: 0 12px 28px -16px rgb(31 61 43 / 0.45);
+}
+
+.foto-tarjeta--arrastrando {
+  opacity: 0.45;
+  transform: scale(0.97);
+}
+
+.foto-marco {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  background: #faf8f3;
+  cursor: grab;
+}
+
+.foto-marco .formset-miniatura {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+/* «Cambiar foto»: aparece sobre la foto al pasar el cursor; en una tarjeta nueva, es la zona punteada. */
+.foto-elegir {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.35rem;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: rgb(15 30 22 / 0.45);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.foto-marco:hover .foto-elegir,
+.foto-elegir:focus-within {
+  opacity: 1;
+}
+
+.foto-marco--vacio .foto-elegir {
+  inset: 0.6rem;
+  color: var(--color-primary);
+  background: transparent;
+  border: 2px dashed var(--color-border);
+  border-radius: 12px;
+  opacity: 1;
+}
+
+.foto-marco--vacio .foto-elegir:hover {
+  border-color: var(--color-primary);
+  background: #f3efe6;
+}
+
+.foto-elegir-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.foto-barra {
+  position: absolute;
+  inset: 0.5rem 0.5rem auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.foto-asa,
+.foto-boton {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--color-primary);
+  background: rgb(255 255 255 / 0.92);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
+  pointer-events: auto;
+}
+
+.foto-asa {
+  cursor: grab;
+}
+
+.foto-acciones {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.foto-boton {
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.foto-boton:hover {
+  transform: scale(1.08);
+}
+
+.foto-boton--quitar:hover {
+  color: #fff;
+  background: #b42318;
+}
+
+.foto-posicion {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--color-primary);
+  border-radius: 999px;
+}
+
+.foto-archivo {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  max-width: 70%;
+  overflow: hidden;
+  font-size: 0.72rem;
+  color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+
+.foto-descripcion {
+  padding: 0.7rem 0.8rem 0.85rem;
+}
+
+.foto-descripcion label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-soft);
+}
+
+.foto-descripcion .form-input {
+  padding: 0.5rem 0.7rem;
+  font-size: 0.88rem;
+}
+
+.foto-tarjeta > .field-error {
+  margin: 0.5rem 0.8rem 0;
+}
+
+/* «Quitar» de los días del itinerario: botón con borde, rojo al pasar el cursor. */
+.formset-quitar {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #b42318;
+  background: #fff;
+  border: 1px solid #f1c4bf;
+  border-radius: 999px;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.formset-quitar:hover {
+  color: #fff;
+  background: #b42318;
+}
+
+/* Descripción de la foto: varias líneas, crece con el texto. */
+.foto-descripcion textarea.form-input {
+  min-height: 4.6rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.foto-contador {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.7rem;
+  color: var(--color-text-soft);
+  text-align: right;
+}

@@ -5,7 +5,7 @@
   <div class="formset-fila-cabecera">
     <div class="formset-dia">{% include "crm/_campo.html" with field=f.numero_dia %}</div>
     <div class="formset-titulo">{% include "crm/_campo.html" with field=f.titulo_dia %}</div>
-    <button type="button" class="link link--danger formset-quitar" data-formset-quitar>Quitar</button>
+    <button type="button" class="formset-quitar" data-formset-quitar>Quitar</button>
   </div>
   {% include "crm/_campo.html" with field=f.descripcion_detallada %}
   <span hidden>{{ f.DELETE }}</span>

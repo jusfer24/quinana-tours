@@ -89,21 +89,22 @@
             </div>
           </fieldset>
 
-          <fieldset class="form-section" data-formset="galeria" data-galeria>
-            <legend>Galería de fotos</legend>
-            <p class="muted">Se ven al abrir el tour en el sitio, en el orden indicado.</p>
-            {{ galeria.management_form }}
-            {% for error in galeria.non_form_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-            <ul class="formset-lista formset-lista--fotos" data-formset-lista>
-              {% for f in galeria %}
-                {% include "tours/_fila_foto.html" with f=f %}
-              {% endfor %}
-            </ul>
-            <template data-formset-vacia>{% include "tours/_fila_foto.html" with f=galeria.empty_form %}</template>
-            <button type="button" class="btn btn-secondary btn-sm" data-formset-agregar>+ Agregar foto</button>
-          </fieldset>
         </div>
       </div>
+
+      <fieldset class="form-section form-galeria" data-formset="galeria" data-galeria>
+        <legend>Galería de fotos</legend>
+        <p class="muted">Se ven al abrir el tour en el sitio, en este orden: arrastra las fotos para ordenarlas. JPG, PNG o WebP de hasta 5 MB, mejor horizontales.</p>
+        {{ galeria.management_form }}
+        {% for error in galeria.non_form_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        <ul class="formset-lista formset-lista--fotos" data-formset-lista>
+          {% for f in galeria %}
+            {% include "tours/_fila_foto.html" with f=f %}
+          {% endfor %}
+        </ul>
+        <template data-formset-vacia>{% include "tours/_fila_foto.html" with f=galeria.empty_form %}</template>
+        <button type="button" class="btn btn-secondary btn-sm" data-formset-agregar>+ Agregar foto</button>
+      </fieldset>
 
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Guardar</button>
@@ -136,10 +137,96 @@
           // El día nuevo se numera solo (el siguiente al último visible).
           const numero = fila.querySelector("[name$='-numero_dia']");
           if (numero) numero.value = String(visibles());
-          const orden = fila.querySelector("[name$='-orden']");
-          if (orden) orden.value = String(visibles());
+          numerar();
           const primero = fila.querySelector("input:not([type=hidden]), textarea");
           if (primero) primero.focus();
+        });
+
+        // Galería: el orden es la posición de cada tarjeta (se arrastra o se usan las flechas).
+        function numerar() {
+          if (prefijo !== "galeria") return;
+          lista.querySelectorAll("[data-fila]:not([hidden])").forEach(function (fila, i) {
+            const orden = fila.querySelector("[name$='-orden']");
+            if (orden) orden.value = String(i + 1);
+            const posicion = fila.querySelector("[data-posicion]");
+            if (posicion) posicion.textContent = String(i + 1);
+          });
+        }
+        numerar();
+        // Descripción de las fotos: crece con el texto y muestra cuántos caracteres van.
+        function ajustar(campo) {
+          campo.style.height = "auto";
+          campo.style.height = campo.scrollHeight + 2 + "px";
+          const contador = campo.parentNode.querySelector("[data-contador]");
+          if (contador) contador.textContent = campo.value.length + " / " + campo.maxLength;
+        }
+        lista.querySelectorAll("[data-crece]").forEach(ajustar);
+        lista.addEventListener("input", function (e) {
+          if (e.target.matches && e.target.matches("[data-crece]")) ajustar(e.target);
+        });
+        if (prefijo === "galeria") {
+          let arrastrada = null;
+          // Se arrastra desde la foto, no desde la descripción (ahí se selecciona texto).
+          lista.addEventListener("pointerdown", function (e) {
+            const fila = e.target.closest("[data-fila]");
+            if (fila) fila.draggable = !e.target.closest("input, textarea, .foto-descripcion");
+          });
+          lista.addEventListener("dragstart", function (e) {
+            arrastrada = e.target.closest("[data-fila]");
+            if (!arrastrada) return;
+            arrastrada.classList.add("foto-tarjeta--arrastrando");
+            e.dataTransfer.effectAllowed = "move";
+          });
+          lista.addEventListener("dragover", function (e) {
+            if (!arrastrada) return;
+            e.preventDefault();
+            const destino = e.target.closest("[data-fila]");
+            if (!destino || destino === arrastrada) return;
+            const caja = destino.getBoundingClientRect();
+            const despues = e.clientX > caja.left + caja.width / 2;
+            destino.parentNode.insertBefore(arrastrada, despues ? destino.nextSibling : destino);
+          });
+          lista.addEventListener("dragend", function () {
+            if (arrastrada) arrastrada.classList.remove("foto-tarjeta--arrastrando");
+            arrastrada = null;
+            numerar();
+          });
+          lista.addEventListener("click", function (e) {
+            const boton = e.target.closest("[data-mover]");
+            if (!boton) return;
+            const fila = boton.closest("[data-fila]");
+            const visibles = Array.from(lista.querySelectorAll("[data-fila]:not([hidden])"));
+            const i = visibles.indexOf(fila) + Number(boton.dataset.mover);
+            if (i < 0 || i >= visibles.length) return;
+            const vecina = visibles[i];
+            if (Number(boton.dataset.mover) < 0) lista.insertBefore(fila, vecina);
+            else lista.insertBefore(fila, vecina.nextSibling);
+            numerar();
+            boton.focus();
+          });
+        }
+
+        // Galería: al elegir una foto, su tarjeta muestra la vista previa y el nombre del archivo.
+        lista.addEventListener("change", function (e) {
+          const input = e.target;
+          if (!input.matches || !input.matches("input[type=file]")) return;
+          const fila = input.closest("[data-fila]");
+          const archivo = input.files && input.files[0];
+          const nombre = fila.querySelector("[data-foto-archivo]");
+          if (nombre) nombre.textContent = archivo ? archivo.name : "";
+          if (!archivo || !archivo.type.startsWith("image/")) return;
+          const marco = fila.querySelector(".foto-marco");
+          let img = marco.querySelector(".formset-miniatura");
+          if (!img) {
+            img = document.createElement("img");
+            img.className = "formset-miniatura";
+            img.alt = "";
+            marco.prepend(img);
+          }
+          img.src = URL.createObjectURL(archivo);
+          marco.classList.remove("foto-marco--vacio");
+          const texto = fila.querySelector(".foto-elegir-texto");
+          if (texto) texto.textContent = "Cambiar foto";
         });
 
         lista.addEventListener("click", function (e) {
@@ -149,6 +236,7 @@
           const borrar = fila.querySelector("[name$='-DELETE']");
           if (borrar) borrar.checked = true;
           fila.hidden = true;
+          numerar();
         });
       });
     })();

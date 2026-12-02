@@ -26,7 +26,8 @@
     const figura = form.querySelector(".photo-current");
     const figuraInicial = figura ? figura.innerHTML : "";
 
-    form.querySelectorAll("[data-foto-zona]").forEach(function (zona) {
+    // Las zonas de la galería del tour tienen su propia vista previa (ver tour_form.html).
+    form.querySelectorAll("[data-foto-zona]:not([data-galeria] [data-foto-zona])").forEach(function (zona) {
       const input = zona.querySelector("input[type=file]");
       const nombre = zona.querySelector("[data-foto-archivo]");
       const nombreInicial = nombre.textContent;

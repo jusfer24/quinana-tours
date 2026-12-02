@@ -1,15 +1,47 @@
-{# Una foto de la galería (formset «galeria»). Recibe `f`. #}
-<li class="formset-fila formset-fila--foto" data-fila{% if f.DELETE.value %} hidden{% endif %}>
+{% comment %}
+  Una foto de la galería (formset «galeria»). Recibe `f`.
+  Tarjeta: la foto con botones encima (mover, cambiar, quitar) y la descripción debajo. El orden
+  no se escribe: se arrastra la tarjeta (o se usan las flechas) y el script numera «orden».
+{% endcomment %}
+<li class="foto-tarjeta" data-fila draggable="true"{% if f.DELETE.value %} hidden{% endif %}>
   {% for campo in f.hidden_fields %}{{ campo }}{% endfor %}
-  {% for error in f.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-  {% if f.instance.foto %}<img class="formset-miniatura" src="{{ f.instance.foto.url }}" alt="" loading="lazy" width="160" height="107">{% endif %}
-  <div class="formset-campos">
-    {% include "crm/_campo.html" with field=f.foto %}
-    {% include "crm/_campo.html" with field=f.foto_alt %}
-    <div class="formset-fila-cabecera">
-      <div class="formset-dia">{% include "crm/_campo.html" with field=f.orden %}</div>
-      <button type="button" class="link link--danger formset-quitar" data-formset-quitar>Quitar</button>
-    </div>
-  </div>
   <span hidden>{{ f.DELETE }}</span>
+
+  <div class="foto-marco{% if not f.instance.foto %} foto-marco--vacio{% endif %}">
+    {% if f.instance.foto %}<img class="formset-miniatura" src="{{ f.instance.foto.url }}" alt="" loading="lazy" width="320" height="213">{% endif %}
+
+    <label class="foto-elegir" for="{{ f.foto.auto_id }}">
+      <input type="file" name="{{ f.foto.html_name }}" id="{{ f.foto.auto_id }}" accept="image/jpeg,image/png,image/webp" class="foto-elegir-input" data-foto-input>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg>
+      <span class="foto-elegir-texto">{% if f.instance.foto %}Cambiar foto{% else %}Elegir foto{% endif %}</span>
+    </label>
+
+    <div class="foto-barra">
+      <span class="foto-asa" title="Arrastra para cambiar el orden" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
+      </span>
+      <span class="foto-acciones">
+        <button type="button" class="foto-boton" data-mover="-1" aria-label="Mover antes" title="Mover antes">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button type="button" class="foto-boton" data-mover="1" aria-label="Mover después" title="Mover después">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <button type="button" class="foto-boton foto-boton--quitar" data-formset-quitar aria-label="Quitar esta foto" title="Quitar">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+        </button>
+      </span>
+    </div>
+    <span class="foto-posicion" data-posicion></span>
+    <span class="foto-archivo" data-foto-archivo></span>
+  </div>
+
+  {% for error in f.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  {% for error in f.foto.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  <div class="foto-descripcion">
+    <label for="{{ f.foto_alt.auto_id }}">Descripción</label>
+    {{ f.foto_alt }}
+    <span class="foto-contador" data-contador></span>
+    {% for error in f.foto_alt.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
 </li>

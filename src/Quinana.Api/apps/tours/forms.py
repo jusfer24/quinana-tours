@@ -332,7 +332,8 @@ class FotoTourForm(forms.ModelForm):
         label="Foto",
         help_text=FOTO_AYUDA,
         validators=[FileExtensionValidator(FOTO_FORMATOS), validar_peso_foto],
-        widget=forms.ClearableFileInput(attrs={"class": "form-input", "accept": "image/jpeg,image/png,image/webp"}),
+        # La misma zona de «Elegir una foto o arrastrarla aquí» que la foto de la tarjeta.
+        widget=FotoInput("", attrs={"class": "form-input", "accept": "image/jpeg,image/png,image/webp"}),
         error_messages={
             "required": "Elige una foto.",
             "invalid_image": "El archivo no es una imagen válida. Sube una foto JPG, PNG o WebP.",
@@ -345,8 +346,10 @@ class FotoTourForm(forms.ModelForm):
         fields = ["foto", "foto_alt", "orden"]
         labels = {"foto_alt": "Descripción de la foto", "orden": "Orden"}
         widgets = {
-            "foto_alt": _texto("Ej. Tortuga gigante en la Reserva El Chato"),
-            "orden": forms.NumberInput(attrs={"class": "form-input", "min": "0"}),
+            # Varias líneas: la descripción completa se ve sin desplazarse (crece al escribir).
+            "foto_alt": forms.Textarea(attrs={"class": "form-input", "rows": 3, "maxlength": 250, "placeholder": "Ej. Tortuga gigante en la Reserva El Chato", "data-crece": ""}),
+            # El orden no se escribe: lo pone el script según la posición de la tarjeta.
+            "orden": forms.HiddenInput(),
         }
         error_messages = {"foto_alt": {"required": "Describe la foto: la leen los lectores de pantalla y Google."}}
 
