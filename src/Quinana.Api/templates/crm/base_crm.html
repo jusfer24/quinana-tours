@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% block body_class %}crm{% endblock %}
+{% block header %}{% endblock %}
+
+{% block head_extra %}
+  {# Antes de pintar, para evitar el salto al cargar. #}
+  <script>
+    try { if (localStorage.getItem("crm-menu") === "contraido") document.documentElement.classList.add("crm-contraido"); } catch (e) {}
+  </script>
+{% endblock %}
+
+{% block body %}
+  <div class="crm-shell">
+    <aside class="crm-sidebar">
+      <div class="crm-sidebar-head">
+        <a class="crm-logo" href="{% url 'crm_inicio' %}" title="Quinana Tours · Inicio">
+          <span class="crm-logo-text">Quinana Tours<small>CRM del equipo</small></span>
+          <span class="crm-logo-short" aria-hidden="true">Q</span>
+        </a>
+        <button type="button" class="crm-menu-btn" aria-controls="crm-nav" aria-expanded="false">
+          {% include "crm/_icono.html" with nombre="menu" %}<span class="visually-hidden">Abrir menú</span>
+        </button>
+      </div>
+
+      <nav class="crm-nav" id="crm-nav" aria-label="Menú del panel">
+        <ul class="crm-nav-list">
+          <li>
+            <a class="crm-nav-link" href="{% url 'crm_inicio' %}" title="Inicio"{% if seccion == "inicio" %} aria-current="page"{% endif %}>
+              {% include "crm/_icono.html" with nombre="inicio" %}<span class="crm-nav-label">Inicio</span>
+            </a>
+          </li>
+          <li>
+            <a class="crm-nav-link" href="{% url 'lead_list' %}" title="Cotizaciones"{% if seccion == "cotizaciones" %} aria-current="page"{% endif %}>
+              {% include "crm/_icono.html" with nombre="cotizaciones" %}<span class="crm-nav-label">Cotizaciones</span>
+              {% if cotizaciones_nuevas %}<span class="badge badge--alert" title="Cotizaciones nuevas">{{ cotizaciones_nuevas }}<span class="visually-hidden"> nuevas</span></span>{% endif %}
+            </a>
+          </li>
+
+          <li class="crm-nav-group" aria-hidden="true"><span class="crm-nav-label">Catálogo</span></li>
+          <li>
+            <a class="crm-nav-link" href="{% url 'tour_list' %}" title="Tours"{% if seccion == "tours" %} aria-current="page"{% endif %}>
+              {% include "crm/_icono.html" with nombre="tours" %}<span class="crm-nav-label">Tours</span>
+            </a>
+          </li>
+          <li>
+            <a class="crm-nav-link" href="{% url 'destino_list' %}" title="Destinos"{% if seccion == "destinos" %} aria-current="page"{% endif %}>
+              {% include "crm/_icono.html" with nombre="destinos" %}<span class="crm-nav-label">Destinos</span>
+            </a>
+          </li>
+          <li>
+            <a class="crm-nav-link" href="{% url 'categoria_list' %}" title="Categorías"{% if seccion == "categorias" %} aria-current="page"{% endif %}>
+              {% include "crm/_icono.html" with nombre="categorias" %}<span class="crm-nav-label">Categorías</span>
+            </a>
+          </li>
+
+          <li class="crm-nav-group" aria-hidden="true"><span class="crm-nav-label">Clientes</span></li>
+          <li>
+            <a class="crm-nav-link" href="{% url 'cliente_list' %}" title="Clientes"{% if seccion == "clientes" %} aria-current="page"{% endif %}>
+              {% include "crm/_icono.html" with nombre="clientes" %}<span class="crm-nav-label">Clientes</span>
+            </a>
+          </li>
+          <li>
+            <a class="crm-nav-link" href="{% url 'regalo_list' %}" title="Beneficios"{% if seccion == "regalos" %} aria-current="page"{% endif %}>
+              {% include "crm/_icono.html" with nombre="regalo" %}<span class="crm-nav-label">Beneficios</span>
+            </a>
+          </li>
+
+          <li class="crm-nav-group" aria-hidden="true"><span class="crm-nav-label">Administración</span></li>
+          <li>
+            <a class="crm-nav-link" href="{% url 'equipo_list' %}" title="Equipo"{% if seccion == "equipo" %} aria-current="page"{% endif %}>
+              {% include "crm/_icono.html" with nombre="equipo" %}<span class="crm-nav-label">Equipo</span>
+            </a>
+          </li>
+          {% if user.is_superuser %}
+            <li>
+              <a class="crm-nav-link" href="{% url 'admin:index' %}" title="Admin de Django">
+                {% include "crm/_icono.html" with nombre="admin" %}<span class="crm-nav-label">Admin de Django</span>
+              </a>
+            </li>
+          {% endif %}
+          <li class="crm-nav-mobile-only">
+            <a class="crm-nav-link" href="{{ frontend_url }}" target="_blank" rel="noopener">
+              {% include "crm/_icono.html" with nombre="externo" %}<span class="crm-nav-label">Ver sitio público</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="crm-sidebar-card">
+        <p class="crm-sidebar-card-title">Ecuador a tu medida</p>
+        <p>Mira el sitio como lo ven los viajeros.</p>
+        <a class="crm-sidebar-card-link" href="{{ frontend_url }}" target="_blank" rel="noopener">
+          Ver sitio público {% include "crm/_icono.html" with nombre="externo" %}
+        </a>
+      </div>
+
+      <button type="button" class="crm-collapse-btn" aria-pressed="false" title="Contraer menú">
+        {% include "crm/_icono.html" with nombre="contraer" %}<span class="visually-hidden">Contraer menú</span>
+      </button>
+    </aside>
+
+    <div class="crm-main">
+      <header class="crm-topbar">
+        <form class="crm-search" action="{% url 'lead_list' %}" method="get" role="search">
+          {% include "crm/_icono.html" with nombre="buscar" %}
+          <label class="visually-hidden" for="crm-q">Buscar cotizaciones</label>
+          <input id="crm-q" name="q" type="search" value="{{ request.GET.q }}" placeholder="Buscar clientes por nombre o email…">
+        </form>
+
+        <div class="crm-user">
+          <span class="crm-date">{% now "l j \d\e F" %}</span>
+          <span class="crm-avatar" aria-hidden="true">{{ user.first_name|default:user.get_username|first|upper }}</span>
+          <span class="crm-user-name">
+            <strong>{{ user.get_full_name|default:user.get_username }}</strong>
+            <small>{% if user.is_superuser %}Administración{% else %}Equipo de ventas{% endif %}</small>
+          </span>
+          <form action="{% url 'logout' %}" method="post">
+            {% csrf_token %}
+            <button type="submit" class="crm-icon-btn" title="Cerrar sesión">
+              {% include "crm/_icono.html" with nombre="salir" %}<span class="visually-hidden">Cerrar sesión</span>
+            </button>
+          </form>
+        </div>
+      </header>
+
+      <main class="crm-content">
+        {% include "partials/messages.html" %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <dialog class="ficha-flotante" data-ficha-flotante aria-label="Ficha">
+    <div class="ficha-flotante-barra">
+      <a class="btn btn-secondary btn-sm" href="#" data-ficha-completa>Abrir ficha completa {% include "crm/_icono.html" with nombre="externo" %}</a>
+      <button type="button" class="ficha-flotante-cerrar" data-ficha-cerrar aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="ficha-flotante-cuerpo" data-ficha-cuerpo aria-live="polite"></div>
+  </dialog>
+
+  <script>
+    (function () {
+      const raiz = document.documentElement;
+      const contraer = document.querySelector(".crm-collapse-btn");
+      const menu = document.querySelector(".crm-menu-btn");
+
+      function pintarContraer() {
+        const contraido = raiz.classList.contains("crm-contraido");
+        contraer.setAttribute("aria-pressed", String(contraido));
+        contraer.title = contraido ? "Expandir menú" : "Contraer menú";
+        contraer.querySelector(".visually-hidden").textContent = contraer.title;
+      }
+      contraer.addEventListener("click", function () {
+        const contraido = raiz.classList.toggle("crm-contraido");
+        try { localStorage.setItem("crm-menu", contraido ? "contraido" : "abierto"); } catch (e) {}
+        pintarContraer();
+      });
+      pintarContraer();
+
+      menu.addEventListener("click", function () {
+        const abierto = raiz.classList.toggle("crm-menu-abierto");
+        menu.setAttribute("aria-expanded", String(abierto));
+        menu.querySelector(".visually-hidden").textContent = abierto ? "Cerrar menú" : "Abrir menú";
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && raiz.classList.contains("crm-menu-abierto")) menu.click();
+      });
+    })();
+
+    (function () {
+      const ventana = document.querySelector("[data-ficha-flotante]");
+      if (!ventana) return;
+      const cuerpo = ventana.querySelector("[data-ficha-cuerpo]");
+      const completa = ventana.querySelector("[data-ficha-completa]");
+      let ultimaFila = null;
+
+      async function abrir(url, fila) {
+        ultimaFila = fila;
+        completa.href = url;
+        cuerpo.innerHTML = '<p class="ficha-flotante-cargando">Cargando…</p>';
+        if (!ventana.open) ventana.showModal();
+        const volver = location.pathname + location.search;
+        try {
+          const respuesta = await fetch(url + "?panel=1&volver=" + encodeURIComponent(volver), { credentials: "same-origin" });
+          if (!respuesta.ok) throw new Error(respuesta.status);
+          cuerpo.innerHTML = await respuesta.text();
+          cuerpo.querySelectorAll('form[method="post"]').forEach(function (form) {
+            // Sin «action», un formulario se enviaría a la lista: va a la ficha.
+            if (!form.getAttribute("action")) form.action = url;
+            let next = form.querySelector('input[name="next"]');
+            if (!next) {
+              next = document.createElement("input");
+              next.type = "hidden";
+              next.name = "next";
+              form.append(next);
+            }
+            next.value = volver;
+          });
+          cuerpo.scrollTop = 0;
+        } catch (error) {
+          cuerpo.innerHTML = '<p class="ficha-flotante-cargando">No se pudo cargar la ficha. <a class="link" href="' + url + '">Abrirla en su página</a></p>';
+        }
+      }
+      function cerrar() {
+        ventana.close();
+      }
+      ventana.addEventListener("close", function () {
+        cuerpo.innerHTML = "";
+        ultimaFila?.focus();
+      });
+      ventana.querySelector("[data-ficha-cerrar]").addEventListener("click", cerrar);
+      ventana.addEventListener("click", function (e) {
+        if (e.target === ventana) cerrar();
+      });
+
+      const interactivo = "a, button, input, label, select, textarea, summary, details";
+      document.addEventListener("click", function (e) {
+        const fila = e.target.closest("[data-ficha-url]");
+        if (!fila || ventana.contains(e.target)) return;
+        const enlace = e.target.closest("[data-abrir-ficha]");
+        if (enlace) {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+        } else if (e.target.closest(interactivo)) {
+          return; // casillas, botones y enlaces de la fila hacen lo suyo
+        }
+        abrir(fila.dataset.fichaUrl, fila);
+      });
+      document.addEventListener("keydown", function (e) {
+        const fila = e.target.closest?.("[data-ficha-url]");
+        if (fila && e.target === fila && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          abrir(fila.dataset.fichaUrl, fila);
+        }
+      });
+    })();
+  </script>
+{% endblock %}

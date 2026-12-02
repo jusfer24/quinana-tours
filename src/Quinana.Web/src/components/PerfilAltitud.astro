@@ -1,84 +1,142 @@
 ---
-// Perfil de altitud de Ecuador de oeste a este: Galápagos, Costa, Andes y Amazonía.
-// Cada punto es un enlace que filtra los tours de su región (data-region, ver HomePage).
-// Escala vertical aproximada: nivel del mar en y=260, 6.000 m en y≈26 (0,039 px por metro).
-// La línea se dibuja al entrar en pantalla con la clase perfil-trazo (global.css).
+// Escala: nivel del mar en y=260, 6.000 m en y≈26 (0,039 px por metro).
+import { Image } from "astro:assets";
 import { t, type Lang } from "../i18n/ui";
-import { regions } from "../lib/regions";
+import { medidasDeFotos } from "../lib/fotos";
+import { type Destino, destinoText } from "../lib/tours";
 
 interface Props {
 	lang: Lang;
+	destinos: Destino[];
 }
 
-const { lang } = Astro.props;
+const { lang, destinos } = Astro.props;
 const text = t(lang).profile;
+const facts: Record<string, string> = text.facts;
 
-// Posición de cada región sobre el dibujo (coordenadas del viewBox 1200×300).
-// `side` indica dónde va la etiqueta respecto al punto.
-const stops = {
-	Galápagos: { x: 95, y: 196, side: "top" },
-	Costa: { x: 420, y: 254, side: "top" },
-	Andes: { x: 722, y: 30, side: "right" },
-	Amazonía: { x: 1020, y: 251, side: "top" },
-} as const;
+// foto: dónde va la foto respecto al punto; texto: a qué lado van el nombre y el dato.
+type Parada = { x: number; y: number; foto: "arriba" | "derecha"; texto: "derecha" | "izquierda" };
+const stops: Record<string, Parada> = {
+	Galápagos: { x: 95, y: 196, foto: "arriba", texto: "derecha" },
+	Costa: { x: 420, y: 254, foto: "arriba", texto: "derecha" },
+	Andes: { x: 722, y: 30, foto: "derecha", texto: "derecha" },
+	Amazonía: { x: 1020, y: 251, foto: "arriba", texto: "izquierda" },
+};
+const paradas = destinos.filter((destino) => destino.name in stops);
+const medidas = await medidasDeFotos(paradas.map((destino) => destino.foto));
+
+// Espacio extra arriba del dibujo para las fotos: el viewBox empieza en y = -ARRIBA.
+const ARRIBA = 50;
+// Coordenadas: el nivel del mar está en 260 y crecen hacia abajo.
+const MAR = {
+	olas: 292, // altura de la primera ola
+	separacion: 13, // distancia entre la primera y la segunda ola
+	texto: 334, // altura del texto «Pacífico»
+};
+const ABAJO = Math.max(MAR.texto - 300 + 10, 0);
+const ALTO = 300 + ARRIBA + ABAJO;
+const izquierda = (x: number) => `${(x / 1200) * 100}%`;
+const arriba = (y: number) => `${((y + ARRIBA) / ALTO) * 100}%`;
+// Segundos hasta que la línea llega a cada punto (dibujo de 2,2 s).
+const llegada = (x: number) => (0.25 + (x / 1200) * 2).toFixed(2);
 
 const meters = (m: number) => `${m.toLocaleString(lang === "es" ? "es-EC" : "en-US")} m`;
 const continent =
 	"M300 260C330 258 380 256 420 254C480 252 520 246 560 228C600 205 615 165 640 150C660 142 680 140 690 120C700 95 712 45 722 30C732 45 742 80 752 110C770 150 800 190 840 215C890 242 950 250 1020 251C1080 252 1140 252 1200 252";
 const islands = ["M40 260C60 245 75 200 95 196C115 200 125 240 150 260", "M168 260C178 250 186 240 196 240C206 241 213 252 224 260"];
+// Un solo trazo para que las islas no queden sueltas.
+const sinInicio = (d: string) => d.replace(/^M[\d.]+ [\d.]+/, "");
+const perfilCompleto = `M0 260L40 260${sinInicio(islands[0])}L168 260${sinInicio(islands[1])}L300 260${sinInicio(continent)}`;
+const ola = (y: number) => `M-20 ${y} Q 5 ${y - 5} 30 ${y} T 80 ${y} T 130 ${y} T 180 ${y} T 230 ${y} T 280 ${y} T 330 ${y} T 380 ${y} T 430 ${y}`;
+const olas = [ola(MAR.olas), ola(MAR.olas + MAR.separacion)];
 ---
 
-<figure class="relative" aria-label={text.label}>
-	<div class="relative aspect-[4/1]">
-		<svg class="absolute inset-0 h-full w-full" viewBox="0 0 1200 300" aria-hidden="true">
-			<!-- Referencias de altura -->
-			<g class="text-borde" stroke="currentColor" stroke-dasharray="4 6">
+<figure class="perfil -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label={text.label} data-perfil>
+	<div class="relative min-w-[760px]" style={`aspect-ratio: 1200 / ${ALTO}`}>
+		<svg class="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 -${ARRIBA} 1200 ${ALTO}`} aria-hidden="true">
+			<defs>
+				<linearGradient id="perfil-relleno" x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0" stop-color="#f6b08f" stop-opacity="0.38"></stop>
+					<stop offset="0.55" stop-color="#c2562e" stop-opacity="0.12"></stop>
+					<stop offset="1" stop-color="#0b3533" stop-opacity="0"></stop>
+				</linearGradient>
+				<filter id="perfil-brillo" x="-5%" y="-20%" width="110%" height="140%">
+					<feGaussianBlur stdDeviation="4" result="difuso"></feGaussianBlur>
+					<feMerge><feMergeNode in="difuso"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge>
+				</filter>
+				<linearGradient id="perfil-mar-desvanece" x1="0" y1="0" x2="1" y2="0">
+					<stop offset="0" stop-color="white" stop-opacity="0"></stop>
+					<stop offset="0.25" stop-color="white"></stop>
+					<stop offset="0.75" stop-color="white"></stop>
+					<stop offset="1" stop-color="white" stop-opacity="0"></stop>
+				</linearGradient>
+				<mask id="perfil-mar" maskUnits="userSpaceOnUse" x="-20" y={MAR.olas - 14} width="380" height={MAR.separacion + 28}>
+					<rect x="-20" y={MAR.olas - 14} width="380" height={MAR.separacion + 28} fill="url(#perfil-mar-desvanece)"></rect>
+				</mask>
+			</defs>
+
+			<g stroke="white" stroke-opacity="0.14" stroke-dasharray="3 7">
 				<line x1="0" x2="1200" y1="143" y2="143"></line>
 				<line x1="0" x2="1200" y1="26" y2="26"></line>
 			</g>
-			<g class="fill-musgo text-[13px]" font-family="var(--font-sans)">
-				<text x="1196" y="138" text-anchor="end">{meters(3000)}</text>
-				<text x="1196" y="21" text-anchor="end">{meters(6000)}</text>
+			<g fill="white" fill-opacity="0.45" class="text-[13px]" font-family="var(--font-sans)">
+				<text x="1196" y="137" text-anchor="end">{meters(3000)}</text>
+				<text x="1196" y="20" text-anchor="end">{meters(6000)}</text>
 			</g>
 
-			<!-- Océano Pacífico -->
-			<rect x="0" y="260" width="300" height="40" class="fill-laguna/15"></rect>
-			<text x="230" y="288" text-anchor="middle" class="fill-laguna text-[13px] italic" font-family="var(--font-sans)">{lang === "es" ? "Pacífico" : "Pacific"}</text>
+			<g mask="url(#perfil-mar)" fill="none" stroke="#8fd3c9" stroke-width="1.4" stroke-linecap="round">
+				{olas.map((d, i) => <path class:list={["perfil-ola", i === 1 && "perfil-ola-lenta"]} d={d} stroke-opacity={i === 0 ? 0.55 : 0.3} />)}
+			</g>
+			<text x="150" y={MAR.texto} text-anchor="middle" fill="#8fd3c9" fill-opacity="0.6" class="text-[12px] tracking-[0.2em] uppercase" font-family="var(--font-sans)">
+				{lang === "es" ? "Pacífico" : "Pacific"}
+			</text>
 
-			<!-- Relieve: relleno suave y línea que se dibuja -->
-			<path d={`${continent}V300H300Z`} class="fill-crema"></path>
-			{islands.map((d) => <path d={`${d}Z`} class="fill-crema" />)}
-			<g class="text-selva" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-				{islands.map((d) => <path class="perfil-trazo" pathLength="1" d={d} />)}
-				<path class="perfil-trazo" pathLength="1" d={continent}></path>
+			<g class="perfil-relleno">
+				<path d={`${continent}V300H300Z`} fill="url(#perfil-relleno)"></path>
+				{islands.map((d) => <path d={`${d}Z`} fill="url(#perfil-relleno)" />)}
+			</g>
+			<path class="perfil-nieve" d="M709 52 L722 30 L735 52 L729 47 L722 55 L715 47 Z" fill="white" fill-opacity="0.92"></path>
+			<g fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#perfil-brillo)">
+				<path class="perfil-linea" pathLength="1" d={perfilCompleto}></path>
 			</g>
 		</svg>
 
-		<!-- Paradas: enlaces que filtran los tours de cada región -->
 		<ul>
 			{
-				regions.map((region) => {
-					const stop = stops[region.name];
+				paradas.map((destino) => {
+					const stop = stops[destino.name];
+					const { label, alt } = destinoText(destino, lang);
+					const tamaño = medidas.get(destino.foto ?? "");
 					return (
-						<li class="absolute" style={`left: ${(stop.x / 1200) * 100}%; top: ${(stop.y / 300) * 100}%`}>
-							<a
-								href="#tours"
-								data-region={region.name}
-								class="group absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full p-2"
-							>
-								<span class="h-3.5 w-3.5 rounded-full border-[3px] border-white bg-terracota ring-1 ring-terracota transition-transform group-hover:scale-125" />
+						<li class="absolute" style={`left: ${izquierda(stop.x)}; top: ${arriba(stop.y)}; --llegada: ${llegada(stop.x)}s`}>
+							<a href="#tours" data-region={destino.name} class="perfil-parada group absolute" aria-label={`${label}: ${text.cta}`}>
+								<span class="perfil-punto absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-terracota" />
+								{stop.foto === "arriba" && <span class="perfil-tallo absolute bottom-0 left-0 h-14 w-px -translate-x-1/2 bg-white/50" />}
 								<span
 									class:list={[
-										"absolute hidden w-max text-left sm:block",
-										stop.side === "top" ? "bottom-full left-1/2 -translate-x-1/2 pb-1 text-center" : "top-1/2 left-full -translate-y-1/2 pl-1",
+										"perfil-ficha absolute flex items-center gap-3",
+										stop.foto === "arriba" ? "bottom-14" : "top-0 left-4 -translate-y-1/2",
+										stop.foto === "arriba" && (stop.texto === "derecha" ? "-left-8" : "-right-8 flex-row-reverse text-right"),
 									]}
 								>
-									<span class="block font-display text-base font-bold text-selva group-hover:text-terracota md:text-lg">
-										{region.label[lang]}
+									<span class="perfil-foto relative block h-16 w-16 shrink-0 overflow-hidden rounded-full bg-laguna shadow-lg shadow-black/40 ring-2 ring-white md:h-[4.5rem] md:w-[4.5rem]">
+										{destino.foto && (
+											<Image
+												src={destino.foto}
+												{...tamaño}
+												alt={alt}
+												widths={[144, 216]}
+												sizes="72px"
+												class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+											/>
+										)}
 									</span>
-									<span class="block text-xs text-musgo">{text.facts[region.name]}</span>
+									<span class="block w-max">
+										<span class="block font-display text-lg leading-tight font-bold transition-colors group-hover:text-[#f6b08f]">{label}</span>
+										{facts[destino.name] && <span class="block text-xs text-white/60">{facts[destino.name]}</span>}
+										<span class="perfil-cta mt-0.5 block text-xs font-semibold text-[#f6b08f]">{text.cta} →</span>
+									</span>
 								</span>
-								<span class="sr-only sm:hidden">{region.label[lang]}</span>
 							</a>
 						</li>
 					);
@@ -87,3 +145,151 @@ const islands = ["M40 260C60 245 75 200 95 196C115 200 125 240 150 260", "M168 2
 		</ul>
 	</div>
 </figure>
+<p class="mt-3 flex items-center gap-2 text-xs font-semibold text-white/60 sm:hidden" aria-hidden="true">
+	{text.swipe} <span class="perfil-desliza">→</span>
+</p>
+
+<script>
+	for (const perfil of document.querySelectorAll<HTMLElement>("[data-perfil]")) {
+		if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) continue;
+		perfil.dataset.anim = "esperando";
+		const observador = new IntersectionObserver(
+			([entrada]) => {
+				if (!entrada.isIntersecting) return;
+				perfil.dataset.anim = "visible";
+				observador.disconnect();
+			},
+			{ threshold: 0.35 },
+		);
+		observador.observe(perfil);
+	}
+</script>
+
+<style>
+	.perfil {
+		scrollbar-width: none;
+	}
+	.perfil::-webkit-scrollbar {
+		display: none;
+	}
+
+	.perfil-linea {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 0;
+		transition: stroke-dashoffset 2.2s cubic-bezier(0.45, 0, 0.25, 1);
+	}
+	.perfil-relleno,
+	.perfil-nieve {
+		transition: opacity 1.2s ease;
+	}
+	.perfil-relleno {
+		transition-delay: 0.6s;
+	}
+	.perfil-nieve {
+		transition-delay: 1.4s;
+	}
+	.perfil-punto,
+	.perfil-tallo,
+	.perfil-ficha {
+		transition:
+			opacity 0.5s ease,
+			transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+			scale 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.perfil-tallo {
+		transform-origin: bottom;
+	}
+	[data-anim="esperando"] .perfil-linea {
+		stroke-dashoffset: 1;
+	}
+	[data-anim="esperando"] .perfil-relleno,
+	[data-anim="esperando"] .perfil-nieve,
+	[data-anim="esperando"] .perfil-punto,
+	[data-anim="esperando"] .perfil-ficha {
+		opacity: 0;
+	}
+	[data-anim="esperando"] .perfil-tallo {
+		scale: 1 0;
+	}
+	[data-anim="esperando"] .perfil-ficha {
+		transform: translateY(10px) scale(0.85);
+	}
+	[data-anim="visible"] .perfil-punto {
+		transition-delay: var(--llegada);
+	}
+	[data-anim="visible"] .perfil-tallo {
+		transition-delay: calc(var(--llegada) + 0.1s);
+	}
+	[data-anim="visible"] .perfil-ficha {
+		transition-delay: calc(var(--llegada) + 0.25s);
+	}
+
+	.perfil-desliza {
+		animation: perfil-desliza 1.6s ease-in-out infinite;
+	}
+	@keyframes perfil-desliza {
+		50% {
+			transform: translateX(5px);
+		}
+	}
+	.perfil-ola {
+		animation: perfil-ola 7s linear infinite;
+	}
+	.perfil-ola-lenta {
+		animation-duration: 11s;
+		animation-direction: reverse;
+	}
+	@keyframes perfil-ola {
+		to {
+			transform: translateX(-100px);
+		}
+	}
+	.perfil-punto {
+		box-shadow: 0 0 0 0 rgb(246 176 143 / 0.6);
+		animation: perfil-latido 2.6s ease-out infinite;
+	}
+	@keyframes perfil-latido {
+		to {
+			box-shadow: 0 0 0 12px rgb(246 176 143 / 0);
+		}
+	}
+
+	.perfil-foto {
+		transition:
+			transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+			box-shadow 0.4s ease;
+	}
+	.perfil-parada:hover .perfil-foto,
+	.perfil-parada:focus-visible .perfil-foto {
+		transform: scale(1.12);
+		box-shadow: 0 0 0 4px rgb(246 176 143 / 0.6);
+	}
+	.perfil-cta {
+		opacity: 0;
+		transform: translateY(-3px);
+		transition:
+			opacity 0.3s ease,
+			transform 0.3s ease;
+	}
+	.perfil-parada:hover .perfil-cta,
+	.perfil-parada:focus-visible .perfil-cta {
+		opacity: 1;
+		transform: none;
+	}
+	.perfil-parada:focus-visible {
+		outline: none;
+	}
+	.perfil-parada:focus-visible .perfil-foto {
+		outline: 3px solid #f6b08f;
+		outline-offset: 3px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.perfil *,
+		.perfil *::before,
+		.perfil *::after {
+			transition: none !important;
+			animation: none !important;
+		}
+	}
+</style>

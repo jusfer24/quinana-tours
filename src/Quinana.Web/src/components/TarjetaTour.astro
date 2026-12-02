@@ -1,0 +1,118 @@
+---
+import { Image } from "astro:assets";
+import { t, type Lang } from "../i18n/ui";
+import type { Medidas } from "../lib/fotos";
+import { categoriaLabel, destinoText, formatPrice, type Categoria, type Destino, type Tour } from "../lib/tours";
+import CorazonFavorito from "./CorazonFavorito.astro";
+
+interface Props {
+	lang: Lang;
+	tour: Tour;
+	destino?: Destino;
+	foto?: string | null;
+	medida?: Medidas;
+	categoriaPorSlug: Map<string, Categoria>;
+	posicion?: number;
+	revelar?: boolean;
+	cotizarEn?: string;
+}
+
+const { lang, tour, destino, foto, medida, categoriaPorSlug, posicion = 0, revelar = true, cotizarEn } = Astro.props;
+const cotizarHref = cotizarEn ? `${cotizarEn}?tour=${tour.id}#cotizar` : "#cotizar";
+const text = t(lang);
+// La foto propia lleva su descripción; la del destino es decorativa (alt vacío).
+const alt = tour.foto ? tour.foto_alt : "";
+// Los tours solo existen en español: en /en/ se marcan con lang="es" para lectores de pantalla.
+const tourLang = lang === "es" ? undefined : "es";
+---
+
+<li
+	data-tour
+	data-id={tour.id}
+	data-destino={tour.destination}
+	data-dias={tour.duration_days}
+	data-precio={tour.price_usd}
+	data-categorias={tour.categorias.join(" ")}
+	style={`view-transition-name: tour-${tour.id}; --i: ${posicion % 3}`}
+	class="tarjeta-tour group relative flex flex-col"
+	data-revelar={revelar || undefined}
+>
+	<div class="relative aspect-[3/2] overflow-hidden rounded-xl bg-crema shadow-sm transition-shadow duration-500 group-hover:shadow-xl group-hover:shadow-selva/15">
+		{foto && (
+			<Image
+				src={foto}
+				{...medida}
+				alt={alt}
+				widths={[400, 700]}
+				sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+				class="h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-suave)] group-hover:scale-105"
+			/>
+		)}
+		{tour.categorias.length > 0 && (
+			<ul class="absolute top-3 right-16 left-3 flex flex-wrap gap-1.5" aria-label={text.tours.category}>
+				{tour.categorias.map((slug) => {
+					const categoria = categoriaPorSlug.get(slug);
+					return categoria && (
+						<li class="inline-flex items-center gap-1 rounded-full bg-white/92 px-2.5 py-1 text-xs font-semibold text-selva shadow-sm">
+							{categoria.icono_svg && (
+								<svg
+									class="h-3.5 w-3.5 shrink-0"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2.2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									set:html={categoria.icono_svg}
+								/>
+							)}
+							{categoriaLabel(categoria, lang)}
+						</li>
+					);
+				})}
+			</ul>
+		)}
+		<CorazonFavorito
+			lang={lang}
+			tour={tour.id}
+			class="absolute top-3 right-3 z-10 h-10 w-10 bg-white/92 text-selva shadow-sm hover:scale-110 hover:bg-white"
+		/>
+	</div>
+	<p class="mt-4 flex gap-3 text-sm font-semibold">
+		<span class="text-terracota">{destino ? destinoText(destino, lang).label : tour.destination}</span>
+		<span class="text-musgo">{text.tours.days(tour.duration_days)}</span>
+	</p>
+	<h3 class="mt-1.5 text-xl leading-snug font-bold text-tinta" lang={tourLang}>
+		<button
+			type="button"
+			class="text-left after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:text-terracota focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-offset-4 focus-visible:after:outline-terracota"
+			data-abrir-tour={tour.id}
+			aria-haspopup="dialog"
+		>
+			{tour.title}
+		</button>
+	</h3>
+	<p class="mt-2 line-clamp-3 leading-relaxed text-musgo" lang={tourLang}>
+		{tour.description}
+	</p>
+	<p class="mt-2 flex-1 text-sm font-semibold text-terracota" aria-hidden="true">
+		<span class="inline-block transition-transform group-hover:translate-x-1">{text.tours.details} →</span>
+	</p>
+	<div class="mt-5 flex items-end justify-between gap-3 border-t border-borde pt-4">
+		<p class="text-xs text-musgo">
+			<span class="flex items-baseline gap-2">
+				<span class="font-display text-2xl font-extrabold text-selva">{formatPrice(tour.price_usd)}</span>
+				{tour.precio_anterior && <s class="text-sm">{formatPrice(tour.precio_anterior)}</s>}
+			</span>
+			{text.tours.perPerson}
+		</p>
+		<a
+			href={cotizarHref}
+			data-cotizar-tour={tour.id}
+			class="relative z-10 rounded-full border border-selva px-4 py-2 text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
+		>
+			{text.tours.ask}
+		</a>
+	</div>
+</li>

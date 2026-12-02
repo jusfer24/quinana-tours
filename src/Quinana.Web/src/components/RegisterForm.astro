@@ -1,113 +1,289 @@
 ---
-// Formulario de registro. Estilos en src/styles/auth.css y
-// validación en src/scripts/auth-forms.ts.
+// Sin JavaScript se ve todo en una página; el asistente lo activa el script.
+import { Image } from "astro:assets";
+import { medidasDeFotos } from "../lib/fotos";
+import { categoriaLabel, destinoText, fetchCategorias, fetchDestinos } from "../lib/tours";
+
+const [categorias, destinos] = await Promise.all([fetchCategorias(), fetchDestinos()]);
+const medidas = await medidasDeFotos(destinos.map((d) => d.foto));
+
+const FRECUENCIAS = [
+	{ value: "una_vez_al_ano", label: "Una vez al año", icono: ["M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z", "M4 10h16", "M8 3v4", "M16 3v4"] },
+	{ value: "varias_veces_al_ano", label: "Varias veces al año", icono: ["M17 2l4 4-4 4", "M3 11V9a3 3 0 0 1 3-3h15", "M7 22l-4-4 4-4", "M21 13v2a3 3 0 0 1-3 3H3"] },
+	{ value: "mensual", label: "Cada mes", icono: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2"] },
+	{ value: "ocasional", label: "De vez en cuando", icono: ["M12 3l2.4 5.6L20 9.3l-4.3 3.9 1.2 5.8L12 16l-4.9 3 1.2-5.8L4 9.3l5.6-.7z"] },
+];
+const CANALES = [
+	{ value: "email", label: "Correo electrónico", icono: ["M4 6h16v12H4z", "M4 7l8 6 8-6"] },
+	{ value: "whatsapp", label: "WhatsApp", icono: ["M4 20l1.3-3.9A8 8 0 1 1 8 19z", "M9 9.5c.3 2 2.5 4.2 4.5 4.5l1-1 2 1c-.3 1.2-1.5 2-2.8 1.7-3-.7-5.2-2.9-5.9-5.9C7.5 8.5 8.3 7.3 9.5 7l1 2z"] },
+	{ value: "telefono", label: "Teléfono", icono: ["M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"] },
+	{ value: "redes_sociales", label: "Redes sociales", icono: ["M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M8.6 13.5l6.8 4", "M15.4 6.5l-6.8 4"] },
+];
+const TOTAL = 5;
 ---
 
-<form class="auth-form" id="register-form" novalidate>
-	<div class="auth-field">
-		<label for="register-name">Nombre completo</label>
-		<div class="auth-control">
-			<input
-				class="auth-input"
-				id="register-name"
-				name="full_name"
-				type="text"
-				autocomplete="name"
-				placeholder="Ej. María López"
-				required
-				data-required-msg="Ingresa tu nombre."
-				aria-describedby="register-name-error"
-			/>
-		</div>
-		<p class="auth-error" id="register-name-error" aria-live="polite"></p>
+<form class="auth-form registro" id="register-form" novalidate data-registro>
+	<div class="registro-progreso" aria-hidden="true">
+		<span class="registro-progreso-texto" data-progreso-texto>Paso 1 de {TOTAL}</span>
+		<span class="registro-progreso-barra"><span data-progreso-barra></span></span>
 	</div>
 
-	<div class="auth-field">
-		<label for="register-email">Correo electrónico</label>
-		<div class="auth-control">
-			<input
-				class="auth-input"
-				id="register-email"
-				name="email"
-				type="email"
-				autocomplete="email"
-				placeholder="tucorreo@ejemplo.com"
-				required
-				data-required-msg="Ingresa tu correo electrónico."
-				aria-describedby="register-email-error"
-			/>
+	<fieldset class="registro-paso" data-paso="0">
+		<legend class="registro-pregunta" tabindex="-1">¿Qué tipo de viaje te interesa?</legend>
+		<p class="registro-ayuda">Elige todos los que quieras. Nos sirve para recomendarte paquetes.</p>
+		<div class="registro-opciones registro-opciones--intereses">
+			{
+				categorias.map((categoria) => (
+					<label class="registro-opcion">
+						<input type="checkbox" name="intereses" value={categoria.slug} />
+						<span class="registro-opcion-icono">
+							{categoria.icono_svg && (
+								<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={categoria.icono_svg} />
+							)}
+						</span>
+						<span class="registro-opcion-texto">{categoriaLabel(categoria, "es")}</span>
+						<span class="registro-check" aria-hidden="true">✓</span>
+					</label>
+				))
+			}
 		</div>
-		<p class="auth-error" id="register-email-error" aria-live="polite"></p>
-	</div>
-
-	<div class="auth-field">
-		<label for="register-password">Contraseña</label>
-		<div class="auth-control auth-control--password">
-			<input
-				class="auth-input"
-				id="register-password"
-				name="password"
-				type="password"
-				autocomplete="new-password"
-				placeholder="Mínimo 8 caracteres"
-				minlength="8"
-				required
-				data-required-msg="Crea una contraseña."
-				aria-describedby="register-password-error"
-			/>
-			<button
-				type="button"
-				class="auth-toggle-password"
-				aria-label="Mostrar contraseña"
-				aria-controls="register-password"
-				aria-pressed="false"
-			>
-				Mostrar
-			</button>
+		<div class="registro-navegacion">
+			<span aria-hidden="true"></span>
+			<button type="button" class="registro-omitir" data-omitir>Omitir</button>
+			<button type="button" class="auth-submit registro-siguiente" data-siguiente>Siguiente</button>
 		</div>
-		<p class="auth-error" id="register-password-error" aria-live="polite"></p>
-	</div>
+	</fieldset>
 
-	<div class="auth-field">
-		<label for="register-password-confirm">Confirmar contraseña</label>
-		<div class="auth-control">
-			<input
-				class="auth-input"
-				id="register-password-confirm"
-				name="password_confirm"
-				type="password"
-				autocomplete="new-password"
-				placeholder="Repite tu contraseña"
-				required
-				data-required-msg="Confirma tu contraseña."
-				data-match="register-password"
-				aria-describedby="register-password-confirm-error"
-			/>
+	<fieldset class="registro-paso" data-paso="1">
+		<legend class="registro-pregunta" tabindex="-1">¿Qué destino te llama más?</legend>
+		<p class="registro-ayuda">Elige uno.</p>
+		<div class="registro-opciones registro-opciones--destinos">
+			{
+				destinos.map((destino) => {
+					const { label, tagline } = destinoText(destino, "es");
+					return (
+						<label class="registro-opcion registro-opcion--foto">
+							<input type="radio" name="destino_preferido" value={destino.name} />
+							{destino.foto && (
+								<Image src={destino.foto} {...medidas.get(destino.foto)} alt="" widths={[240, 400]} sizes="200px" class="registro-opcion-foto" />
+							)}
+							<span class="registro-opcion-pie">
+								<span class="registro-opcion-texto">{label}</span>
+								{tagline && <span class="registro-opcion-sub">{tagline}</span>}
+							</span>
+							<span class="registro-check" aria-hidden="true">✓</span>
+						</label>
+					);
+				})
+			}
 		</div>
-		<p class="auth-error" id="register-password-confirm-error" aria-live="polite"></p>
-	</div>
+		<div class="registro-navegacion">
+			<button type="button" class="registro-atras" data-atras>← Atrás</button>
+			<button type="button" class="registro-omitir" data-omitir>Omitir</button>
+			<button type="button" class="auth-submit registro-siguiente" data-siguiente>Siguiente</button>
+		</div>
+	</fieldset>
 
-	<div class="auth-field">
-		<div class="auth-check">
-			<input
-				id="register-terms"
-				type="checkbox"
-				name="terms"
-				required
-				data-required-msg="Debes aceptar los términos para continuar."
-				aria-describedby="register-terms-error"
-			/>
-			<span>
-				<label for="register-terms">Acepto los</label>{" "}
-				<button type="button" class="auth-link" data-open-terms>
-					términos y la política de privacidad
+	<fieldset class="registro-paso" data-paso="2">
+		<legend class="registro-pregunta" tabindex="-1">¿Con qué frecuencia viajas?</legend>
+		<div class="registro-opciones">
+			{
+				FRECUENCIAS.map((opcion) => (
+					<label class="registro-opcion">
+						<input type="radio" name="frecuencia_viaje" value={opcion.value} />
+						<span class="registro-opcion-icono">
+							<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								{opcion.icono.map((d) => <path d={d} />)}
+							</svg>
+						</span>
+						<span class="registro-opcion-texto">{opcion.label}</span>
+						<span class="registro-check" aria-hidden="true">✓</span>
+					</label>
+				))
+			}
+		</div>
+		<div class="registro-navegacion">
+			<button type="button" class="registro-atras" data-atras>← Atrás</button>
+			<button type="button" class="registro-omitir" data-omitir>Omitir</button>
+			<button type="button" class="auth-submit registro-siguiente" data-siguiente>Siguiente</button>
+		</div>
+	</fieldset>
+
+	<fieldset class="registro-paso" data-paso="3">
+		<legend class="registro-pregunta" tabindex="-1">¿Cómo prefieres que te contactemos?</legend>
+		<div class="registro-opciones">
+			{
+				CANALES.map((opcion) => (
+					<label class="registro-opcion">
+						<input type="radio" name="canal_preferido" value={opcion.value} />
+						<span class="registro-opcion-icono">
+							<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								{opcion.icono.map((d) => <path d={d} />)}
+							</svg>
+						</span>
+						<span class="registro-opcion-texto">{opcion.label}</span>
+						<span class="registro-check" aria-hidden="true">✓</span>
+					</label>
+				))
+			}
+		</div>
+		<div class="registro-navegacion">
+			<button type="button" class="registro-atras" data-atras>← Atrás</button>
+			<button type="button" class="registro-omitir" data-omitir>Omitir</button>
+			<button type="button" class="auth-submit registro-siguiente" data-siguiente>Siguiente</button>
+		</div>
+	</fieldset>
+
+	<fieldset class="registro-paso registro-paso--datos" data-paso="4">
+		<legend class="registro-pregunta" tabindex="-1">Crea tu cuenta</legend>
+
+		<div class="auth-field">
+			<label for="register-name">Nombre completo</label>
+			<div class="auth-control">
+				<input
+					class="auth-input"
+					id="register-name"
+					name="full_name"
+					type="text"
+					autocomplete="name"
+					placeholder="Ej. María López"
+					required
+					data-required-msg="Ingresa tu nombre."
+					aria-describedby="register-name-error"
+				/>
+			</div>
+			<p class="auth-error" id="register-name-error" aria-live="polite"></p>
+		</div>
+
+		<div class="auth-field">
+			<label for="register-email">Correo electrónico</label>
+			<div class="auth-control">
+				<input
+					class="auth-input"
+					id="register-email"
+					name="email"
+					type="email"
+					autocomplete="email"
+					placeholder="tucorreo@ejemplo.com"
+					required
+					data-required-msg="Ingresa tu correo electrónico."
+					aria-describedby="register-email-error"
+				/>
+			</div>
+			<p class="auth-error" id="register-email-error" aria-live="polite"></p>
+		</div>
+
+		<div class="auth-field">
+			<label for="register-password">Contraseña</label>
+			<div class="auth-control auth-control--password">
+				<input
+					class="auth-input"
+					id="register-password"
+					name="password"
+					type="password"
+					autocomplete="new-password"
+					placeholder="Mínimo 8 caracteres"
+					minlength="8"
+					required
+					data-required-msg="Crea una contraseña."
+					aria-describedby="register-password-error"
+				/>
+				<button
+					type="button"
+					class="auth-toggle-password"
+					aria-label="Mostrar contraseña"
+					aria-controls="register-password"
+					aria-pressed="false"
+				>
+					Mostrar
 				</button>
-			</span>
+			</div>
+			<p class="auth-error" id="register-password-error" aria-live="polite"></p>
 		</div>
-		<p class="auth-error" id="register-terms-error" aria-live="polite"></p>
-	</div>
 
-	<button type="submit" class="auth-submit">Crear cuenta</button>
+		<div class="auth-field">
+			<label for="register-password-confirm">Confirmar contraseña</label>
+			<div class="auth-control">
+				<input
+					class="auth-input"
+					id="register-password-confirm"
+					name="password_confirm"
+					type="password"
+					autocomplete="new-password"
+					placeholder="Repite tu contraseña"
+					required
+					data-required-msg="Confirma tu contraseña."
+					data-match="register-password"
+					aria-describedby="register-password-confirm-error"
+				/>
+			</div>
+			<p class="auth-error" id="register-password-confirm-error" aria-live="polite"></p>
+		</div>
+
+		<div class="auth-field">
+			<div class="auth-check">
+				<input
+					id="register-terms"
+					type="checkbox"
+					name="terms"
+					required
+					data-required-msg="Debes aceptar los términos para continuar."
+					aria-describedby="register-terms-error"
+				/>
+				<span>
+					<label for="register-terms">Acepto los</label>{" "}
+					<button type="button" class="auth-link" data-open-terms>
+						términos y la política de privacidad
+					</button>
+				</span>
+			</div>
+			<p class="auth-error" id="register-terms-error" aria-live="polite"></p>
+		</div>
+
+		<button type="submit" class="auth-submit" data-busy-label="Creando cuenta…">Crear cuenta</button>
+		<button type="button" class="registro-atras registro-atras--datos" data-atras>← Volver a las preguntas</button>
+	</fieldset>
 
 	<p class="auth-status" role="status" aria-live="polite"></p>
 </form>
+
+<script>
+	const form = document.querySelector<HTMLFormElement>("[data-registro]");
+	if (form) {
+		const pasos = [...form.querySelectorAll<HTMLFieldSetElement>("[data-paso]")];
+		const total = pasos.length;
+		const texto = form.querySelector<HTMLElement>("[data-progreso-texto]")!;
+		const barra = form.querySelector<HTMLElement>("[data-progreso-barra]")!;
+		const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+		let actual = 0;
+
+		form.dataset.asistente = "";
+
+		function ir(destino: number, enfocar = true) {
+			const anterior = actual;
+			actual = Math.max(0, Math.min(total - 1, destino));
+			pasos.forEach((paso, i) => {
+				paso.hidden = i !== actual;
+				paso.classList.toggle("registro-paso--atras", i === actual && actual < anterior);
+			});
+			texto.textContent = `Paso ${actual + 1} de ${total}`;
+			barra.style.width = `${((actual + 1) / total) * 100}%`;
+			if (enfocar) {
+				const foco = actual === total - 1 ? pasos[actual].querySelector<HTMLInputElement>("input") : pasos[actual].querySelector<HTMLElement>("legend");
+				foco?.focus({ preventScroll: true });
+			}
+		}
+
+		form.addEventListener("click", (e) => {
+			const objetivo = e.target as HTMLElement;
+			if (objetivo.closest("[data-siguiente]")) ir(actual + 1);
+			else if (objetivo.closest("[data-atras]")) ir(actual - 1);
+			else if (objetivo.closest("[data-omitir]")) {
+				pasos[actual].querySelectorAll<HTMLInputElement>("input").forEach((input) => (input.checked = false));
+				ir(actual + 1);
+			}
+		});
+		form.addEventListener("reset", () => setTimeout(() => ir(0, false)));
+		ir(0, false);
+	}
+</script>

@@ -3,22 +3,33 @@ import { defineConfig, fontProviders } from 'astro/config';
 
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+import { loadEnv } from 'vite';
 
-// https://astro.build/config
+// Astro descarga y optimiza las fotos del CRM al compilar: hay que autorizar el dominio de la API.
+const env = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '');
+const catalogApi = new URL(env.CATALOG_API_URL || env.PUBLIC_API_URL || 'http://localhost:8000');
+
 export default defineConfig({
-  // Dominio público: lo usan las etiquetas hreflang. Cambiarlo cuando haya dominio propio.
+  // Dominio público para hreflang: cambiarlo cuando haya dominio propio.
   site: 'https://quinana-tours.pages.dev',
 
   integrations: [react()],
 
-  // Sitio bilingüe: español en la raíz (/) e inglés en /en/.
+  image: {
+    remotePatterns: [
+      { protocol: catalogApi.protocol.replace(':', ''), hostname: catalogApi.hostname },
+      { protocol: 'http', hostname: 'localhost' },
+      { protocol: 'http', hostname: '127.0.0.1' },
+    ],
+  },
+
   i18n: {
     locales: ['es', 'en'],
     defaultLocale: 'es',
     routing: { prefixDefaultLocale: false },
   },
 
-  // Fuentes descargadas al compilar y servidas desde el propio sitio (sin Google Fonts).
+  // Sin Google Fonts: se descargan al compilar.
   fonts: [
     {
       provider: fontProviders.fontsource(),
@@ -36,6 +47,15 @@ export default defineConfig({
       styles: ['normal'],
       subsets: ['latin'],
       fallbacks: ['sans-serif'],
+    },
+    {
+      provider: fontProviders.fontsource(),
+      name: 'Instrument Serif',
+      cssVariable: '--font-instrument-serif',
+      weights: ['400'],
+      styles: ['italic'],
+      subsets: ['latin'],
+      fallbacks: ['serif'],
     },
   ],
 

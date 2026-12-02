@@ -1,0 +1,11 @@
+<li class="formset-fila" data-fila{% if f.DELETE.value %} hidden{% endif %}>
+  {% for campo in f.hidden_fields %}{{ campo }}{% endfor %}
+  {% for error in f.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  <div class="formset-fila-cabecera">
+    <div class="formset-dia">{% include "crm/_campo.html" with field=f.numero_dia %}</div>
+    <div class="formset-titulo">{% include "crm/_campo.html" with field=f.titulo_dia %}</div>
+    <button type="button" class="formset-quitar" data-formset-quitar>Quitar</button>
+  </div>
+  {% include "crm/_campo.html" with field=f.descripcion_detallada %}
+  <span hidden>{{ f.DELETE }}</span>
+</li>

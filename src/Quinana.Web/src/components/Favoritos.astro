@@ -1,0 +1,59 @@
+---
+import { t, type Lang } from "../i18n/ui";
+
+interface Props {
+	lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang).tours;
+---
+
+<div
+	class="aviso-favorito fixed bottom-5 left-1/2 z-[60] flex w-[min(100%-2rem,28rem)] -translate-x-1/2 items-center gap-4 rounded-2xl bg-selva px-5 py-4 text-sm text-white shadow-2xl"
+	role="status"
+	data-aviso-favorito
+	hidden
+>
+	<span class="flex-1" data-aviso-texto data-login={text.fav.login} data-error={text.fav.error}></span>
+	<a href="/login" class="shrink-0 rounded-full bg-terracota px-4 py-2 font-semibold hover:bg-terracota-oscuro" data-aviso-entrar>{text.fav.loginCta}</a>
+</div>
+
+<script>
+	import { alCambiarSesion, alternarFavorito, cargarSesion, pintarCorazones, sesionActual } from "../lib/sesion";
+
+	const aviso = document.querySelector<HTMLElement>("[data-aviso-favorito]")!;
+	const avisoTexto = aviso.querySelector<HTMLElement>("[data-aviso-texto]")!;
+	const avisoEntrar = aviso.querySelector<HTMLElement>("[data-aviso-entrar]")!;
+
+	let ocultarAviso: number | undefined;
+	function avisar(clave: "login" | "error") {
+		avisoTexto.textContent = avisoTexto.dataset[clave] ?? "";
+		avisoEntrar.hidden = clave !== "login";
+		aviso.hidden = false;
+		clearTimeout(ocultarAviso);
+		ocultarAviso = window.setTimeout(() => (aviso.hidden = true), 5000);
+	}
+
+	document.addEventListener("click", async (event) => {
+		const boton = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-favorito]");
+		if (!boton?.dataset.favorito) return;
+		event.preventDefault();
+		await cargarSesion();
+		if (!sesionActual().user) return avisar("login");
+		boton.disabled = true;
+		try {
+			await alternarFavorito(Number(boton.dataset.favorito));
+			boton.classList.remove("latido");
+			void boton.offsetWidth;
+			boton.classList.add("latido");
+		} catch {
+			avisar("error");
+		} finally {
+			boton.disabled = false;
+		}
+	});
+
+	alCambiarSesion(() => pintarCorazones());
+	cargarSesion();
+</script>

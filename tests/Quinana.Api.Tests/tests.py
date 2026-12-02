@@ -1,8 +1,3 @@
-"""Pruebas del login y de la protección del CRUD de tours.
-
-Ejecutar con:  python manage.py test
-"""
-
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model

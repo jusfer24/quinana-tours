@@ -1,0 +1,5 @@
+{% if entrega.estado == "usado" %}<span class="badge badge--usado">Usado</span>{% if entrega.cotizacion %} <a class="link link--sm" href="{% url 'lead_detail' entrega.cotizacion_id %}">en {{ entrega.cotizacion.tour }}</a>{% endif %}
+{% elif entrega.estado == "retirado" %}<span class="badge">Retirado</span>
+{% elif entrega.estado == "vencido" %}<span class="badge">Vencido</span>
+{% elif entrega.estado == "leido" %}<span class="badge badge--ok">Leído</span>
+{% else %}<span class="badge badge--alert">Sin leer</span>{% endif %}

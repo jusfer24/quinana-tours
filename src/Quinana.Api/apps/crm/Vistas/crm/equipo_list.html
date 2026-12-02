@@ -1,0 +1,75 @@
+{% extends "crm/base_crm.html" %}
+
+{% block title %}Equipo · CRM Quinana Tours{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h1>Equipo</h1>
+        <p class="muted muted--tight">{{ activos }} persona{{ activos|pluralize }} con acceso al panel.</p>
+      </div>
+      {% if perms.auth.add_user %}
+        <div class="header-actions">
+          <a class="btn btn-primary" href="{% url 'equipo_create' %}">+ Agregar persona</a>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="table-wrapper">
+      <table class="table table--equipo">
+        <thead>
+          <tr>
+            <th scope="col">Persona</th>
+            <th scope="col">Rol</th>
+            <th scope="col">Acceso</th>
+            <th scope="col" class="num">Cotizaciones abiertas</th>
+            <th scope="col" class="num">Ganadas</th>
+            <th scope="col">Último ingreso</th>
+            {% if perms.auth.change_user %}<th scope="col"><span class="visually-hidden">Acciones</span></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for persona in personas %}
+            <tr{% if not persona.is_active %} class="fila-inactiva"{% endif %}>
+              <td>
+                <span class="persona">
+                  <span class="persona-avatar persona-avatar--{{ persona.rol_clave }}" aria-hidden="true">{{ persona.first_name|default:persona.username|first|upper }}</span>
+                  <span>
+                    <strong>{{ persona.get_full_name|default:persona.username }}</strong>{% if persona.pk == user.pk %} <span class="badge">Tú</span>{% endif %}
+                    <span class="cell-sub">{{ persona.email|default:"sin correo" }} · usuario «{{ persona.username }}»</span>
+                  </span>
+                </span>
+              </td>
+              <td><span class="rol rol--{{ persona.rol_clave }}">{{ persona.rol_nombre }}</span></td>
+              <td>{% if persona.is_active %}<span class="badge badge--ok">Activo</span>{% else %}<span class="badge">Sin acceso</span>{% endif %}</td>
+              <td class="num">{% if persona.abiertas %}<a class="link" href="{% url 'lead_list' %}?responsable={{ persona.pk }}&estado=abiertas">{{ persona.abiertas }}</a>{% else %}—{% endif %}</td>
+              <td class="num">{{ persona.ganadas|default:"—" }}</td>
+              <td class="nowrap">{% if persona.last_login %}<span title="{{ persona.last_login|date:'d/m/Y H:i' }}">hace {{ persona.last_login|timesince }}</span>{% else %}<span class="muted">Nunca</span>{% endif %}</td>
+              {% if perms.auth.change_user %}
+                <td class="acciones-celda">
+                  {% if not persona.is_superuser or user.is_superuser %}
+                    <a class="link link--sm" href="{% url 'equipo_update' persona.pk %}">Editar</a>
+                    <span class="muted" aria-hidden="true">·</span>
+                    <a class="link link--sm" href="{% url 'equipo_contrasena' persona.pk %}">Contraseña</a>
+                  {% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="empty">No hay personas en el equipo.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <section class="card roles-ayuda">
+    <h2 class="section-title">Qué puede hacer cada rol</h2>
+    <ul class="roles-lista">
+      {% for clave, nombre, descripcion in roles %}
+        <li><span class="rol rol--{{ clave|default:'consulta' }}">{{ nombre }}</span><span>{{ descripcion }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

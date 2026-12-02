@@ -1,18 +1,12 @@
-// Cliente de la API de Django. Usa la cookie de sesión (credentials: "include") y el
-// token CSRF que Django exige en toda petición que cambia estado.
-//
-// La URL se configura con PUBLIC_API_URL en src/Quinana.Web/.env. En local debe usar
-// "localhost" (no 127.0.0.1), igual que el sitio Astro, para que el navegador envíe
-// la cookie de sesión. En Cloudflare Pages va vacío: el navegador llama a /api/ del mismo
-// sitio y functions/ lo reenvía a Django (ver cloudflare/django-proxy.js).
+// En local usar «localhost», no 127.0.0.1, o el navegador no envía la cookie de sesión.
 
 export const API_URL = import.meta.env.PUBLIC_API_URL ?? "http://localhost:8000";
 
-/** Error de la API. `fields` trae los errores por campo que devuelve Django ({ email: ["..."] }). */
 export class ApiError extends Error {
 	constructor(
 		message: string,
 		readonly fields: Record<string, string[]> = {},
+		readonly status = 0,
 	) {
 		super(message);
 	}
@@ -48,7 +42,23 @@ export async function post<T = unknown>(path: string, body: unknown): Promise<T>
 	if (response.status === 400 && data && typeof data === "object") {
 		const { detail, non_field_errors, ...fields } = data;
 		const message = detail ?? non_field_errors?.[0] ?? "Revisa los datos del formulario.";
-		throw new ApiError(message, fields);
+		throw new ApiError(message, fields, response.status);
 	}
-	throw new ApiError(GENERIC_ERROR);
+	throw new ApiError(GENERIC_ERROR, {}, response.status);
+}
+
+export async function get<T = unknown>(path: string): Promise<T | null> {
+	try {
+		const response = await request(path);
+		return response.ok ? ((await response.json()) as T) : null;
+	} catch {
+		return null;
+	}
+}
+
+export async function del<T = unknown>(path: string): Promise<T> {
+	const response = await request(path, { method: "DELETE", headers: { "X-CSRFToken": await csrfToken() } });
+	const data = response.status === 204 ? null : await response.json().catch(() => null);
+	if (response.ok) return data as T;
+	throw new ApiError(GENERIC_ERROR, {}, response.status);
 }

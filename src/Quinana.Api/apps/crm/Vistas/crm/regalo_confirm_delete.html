@@ -1,0 +1,19 @@
+{% extends "crm/base_crm.html" %}
+
+{% block title %}Retirar beneficio · CRM Quinana Tours{% endblock %}
+
+{% block content %}
+  <div class="card card--narrow card--center">
+    <h1>Retirar beneficio</h1>
+    <p class="muted">
+      ¿Seguro que deseas retirar <strong>«{{ regalo.titulo }}»</strong>? Desaparecerá del círculo de beneficios de
+      {{ regalo.entregas.count }} cliente{{ regalo.entregas.count|pluralize }}. Las cotizaciones que ya lo usaron no cambian.
+    </p>
+
+    <form method="post" class="form-actions form-actions--center">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger">Sí, retirar</button>
+      <a href="{% url 'regalo_detail' regalo.pk %}" class="btn btn-secondary">Cancelar</a>
+    </form>
+  </div>
+{% endblock %}

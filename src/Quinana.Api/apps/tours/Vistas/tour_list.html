@@ -1,44 +1,93 @@
-{% extends "base.html" %}
+{% extends "crm/base_crm.html" %}
 
-{% block title %}Catálogo de tours · Quinana Tours{% endblock %}
+{% block title %}Tours · CRM Quinana Tours{% endblock %}
 
 {% block content %}
   <div class="card">
     <div class="card-header">
-      <h1>Catálogo de experiencias</h1>
-      {% if perms.tours.add_tour %}<a href="{% url 'tour_create' %}" class="btn btn-primary">+ Nuevo tour</a>{% endif %}
+      <div>
+        <h1>Tours</h1>
+        <p class="muted muted--tight">
+          {{ total_tours }} tour{{ total_tours|pluralize }} en el catálogo{% if borradores %} · {{ borradores }} en borrador (no aparece{{ borradores|pluralize:"n" }} en el sitio){% endif %}.
+        </p>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn-secondary" href="{{ frontend_url }}#tours" target="_blank" rel="noopener">
+          Ver en el sitio {% include "crm/_icono.html" with nombre="externo" %}
+        </a>
+        {% if perms.tours.add_tour %}<a href="{% url 'tour_create' %}" class="btn btn-primary">+ Nuevo tour</a>{% endif %}
+      </div>
     </div>
 
-    <div class="table-wrapper">
-      <table class="table">
-        <thead>
-          <tr>
-            <th scope="col">Título</th>
-            <th scope="col">Destino</th>
-            <th scope="col">Duración</th>
-            <th scope="col">Precio (USD)</th>
-            <th scope="col">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for tour in tours %}
-            <tr>
-              <td>{{ tour.title }}</td>
-              <td>{{ tour.destination }}</td>
-              <td>{{ tour.duration_label }}</td>
-              <td>Desde ${{ tour.price_usd }} USD / persona</td>
-              <td class="actions">
+    <form method="get" class="filters filters--tours" role="search" aria-label="Filtrar tours">
+      {% for field in filtro %}
+        <div class="field field--compact field--{{ field.name }}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+        </div>
+      {% endfor %}
+      <div class="filters-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
+        {% if filtro.activo %}<a class="link" href="?{% if filtro.cleaned_data.orden %}orden={{ filtro.cleaned_data.orden }}{% endif %}">Quitar filtros</a>{% endif %}
+      </div>
+    </form>
+
+    <p class="muted muted--tight result-count">
+      {% if filtro.activo %}{{ paginator.count }} de {{ total_tours }} tours coinciden{% else %}{{ paginator.count }} tour{{ paginator.count|pluralize }}{% endif %}{% if is_paginated %} · página {{ page_obj.number }} de {{ paginator.num_pages }}{% endif %}
+    </p>
+
+    {% if tours %}
+      <ul class="catalog-grid">
+        {% for tour in tours %}
+          <li class="catalog-card">
+            <div class="catalog-card-img">
+              {% with foto=tour.foto_visible %}
+                {% if foto %}<img src="{{ foto.url }}" alt="" loading="lazy" width="480" height="320">{% endif %}
+              {% endwith %}
+              {% if not tour.foto %}<span class="catalog-card-tag">Foto del destino</span>{% endif %}
+              {% if tour.categorias.all %}
+                <ul class="catalog-card-cats" aria-label="Tipo de viaje">
+                  {% for categoria in tour.categorias.all %}<li>{% if categoria.icono %}<svg class="cat-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ categoria.icono_svg }}</svg>{% endif %}{{ categoria.nombre }}</li>{% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+            <p class="catalog-card-meta">
+              <span class="catalog-card-dest">{{ tour.destination }}</span>
+              <span>{{ tour.duration_label }}</span>
+              {% if not tour.publicado %}<span class="badge badge--borrador" title="No aparece en el sitio hasta publicarlo">Borrador</span>{% endif %}
+            </p>
+            <h2 class="catalog-card-title">{{ tour.title }}</h2>
+            <p class="catalog-card-desc">{{ tour.description }}</p>
+            <div class="catalog-card-foot">
+              <p class="catalog-card-price">{% if tour.price_usd is not None %}<strong>${{ tour.price_usd|floatformat:"0g" }}</strong> por persona{% else %}<strong>Sin precio</strong>{% endif %}</p>
+              <p class="actions">
                 {% if perms.tours.change_tour %}<a href="{% url 'tour_update' tour.pk %}" class="link">Editar</a>{% endif %}
                 {% if perms.tours.delete_tour %}<a href="{% url 'tour_delete' tour.pk %}" class="link link--danger">Eliminar</a>{% endif %}
-              </td>
-            </tr>
-          {% empty %}
-            <tr>
-              <td colspan="5" class="empty">No hay tours registrados.</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+              </p>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      {% if is_paginated %}
+        <nav class="pagination" aria-label="Páginas">
+          {% if page_obj.has_previous %}<a class="btn btn-secondary btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">← Anterior</a>{% endif %}
+          <span>Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
+          {% if page_obj.has_next %}<a class="btn btn-secondary btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}">Siguiente →</a>{% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <p class="empty">{% if filtro.activo %}Ningún tour coincide con los filtros. <a class="link" href="?">Quitar filtros</a>{% else %}No hay tours registrados.{% endif %}</p>
+    {% endif %}
   </div>
+  <script>
+    (function () {
+      const form = document.querySelector(".filters--tours");
+      if (!form) return;
+      form.querySelectorAll("select").forEach(function (select) {
+        select.addEventListener("change", function () {
+          form.requestSubmit();
+        });
+      });
+    })();
+  </script>
 {% endblock %}

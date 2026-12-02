@@ -1,6 +1,5 @@
 ---
-// Plantilla base de las páginas públicas: encabezado, contenido y pie, en español o inglés
-// según la URL. El acceso (/login) tiene su propio diseño y no usa esta plantilla.
+// El acceso (/login) tiene su propio diseño y no usa esta plantilla.
 import { Font } from "astro:assets";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
@@ -10,9 +9,10 @@ import "../styles/global.css";
 interface Props {
 	title: string;
 	description: string;
+	rutas?: Record<Lang, string>;
 }
 
-const { title, description } = Astro.props;
+const { title, description, rutas = homePath } = Astro.props;
 const lang = langFrom(Astro.currentLocale);
 const site = Astro.site ?? Astro.url;
 ---
@@ -27,21 +27,72 @@ const site = Astro.site ?? Astro.url;
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
 		<meta name="description" content={description} />
-		<!-- Versiones en cada idioma, para que Google muestre la correcta -->
 		{
 			(Object.keys(languages) as Lang[]).map((code) => (
-				<link rel="alternate" hreflang={code} href={new URL(homePath[code], site).href} />
+				<link rel="alternate" hreflang={code} href={new URL(rutas[code], site).href} />
 			))
 		}
-		<link rel="alternate" hreflang="x-default" href={new URL(homePath.en, site).href} />
+		<link rel="alternate" hreflang="x-default" href={new URL(rutas.en, site).href} />
 		<Font cssVariable="--font-bricolage" preload />
 		<Font cssVariable="--font-instrument" preload />
+		<Font cssVariable="--font-instrument-serif" preload />
+		<!-- Antes de pintar; sin JS todo se ve normal. -->
+		<script is:inline>
+			if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+				document.documentElement.classList.add("con-revelar");
+			}
+		</script>
 	</head>
 	<body class="bg-white font-sans text-tinta antialiased">
-		<SiteHeader lang={lang} />
+		<SiteHeader lang={lang} rutas={rutas} />
 		<main>
 			<slot />
 		</main>
 		<SiteFooter lang={lang} />
 	</body>
 </html>
+
+<script>
+	const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+	function contar(el: HTMLElement) {
+		const final = Number(el.dataset.contar);
+		if (reducido || !final) return;
+		const formato = new Intl.NumberFormat(el.dataset.locale || document.documentElement.lang);
+		// Ancho fijo mientras cuenta, para que el título no salte.
+		el.style.minWidth = `${el.getBoundingClientRect().width}px`;
+		const inicio = performance.now() + 250;
+		const paso = (ahora: number) => {
+			const t = Math.min(Math.max((ahora - inicio) / 1800, 0), 1);
+			el.textContent = formato.format(Math.round(final * (1 - Math.pow(1 - t, 4))));
+			if (t < 1) requestAnimationFrame(paso);
+		};
+		el.textContent = formato.format(0);
+		requestAnimationFrame(paso);
+	}
+
+	if (document.documentElement.classList.contains("con-revelar")) {
+		const observador = new IntersectionObserver(
+			(entradas) => {
+				for (const { target, isIntersecting } of entradas) {
+					if (!isIntersecting) continue;
+					const el = target as HTMLElement;
+					if (el.hasAttribute("data-revelar")) el.setAttribute("data-visto", "");
+					el.querySelectorAll<HTMLElement>("[data-contar]").forEach(contar);
+					if (el.hasAttribute("data-contar")) contar(el);
+					observador.unobserve(el);
+				}
+			},
+			{ threshold: 0.15, rootMargin: "0px 0px -8% 0px" },
+		);
+		for (const el of document.querySelectorAll<HTMLElement>("[data-revelar]")) {
+			// Lo que ya está en pantalla al cargar se muestra sin animar (evita un parpadeo).
+			if (el.getBoundingClientRect().top < innerHeight * 0.9) {
+				el.setAttribute("data-visto", "");
+				el.querySelectorAll<HTMLElement>("[data-contar]").forEach(contar);
+				continue;
+			}
+			observador.observe(el);
+		}
+	}
+</script>

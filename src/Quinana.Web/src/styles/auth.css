@@ -1,8 +1,5 @@
-/* Estilos compartidos por los formularios de acceso (inicio de sesión, registro y
-   recuperación), sobre la tarjeta blanca. Las variables de color se definen en
-   src/pages/login.astro. */
+/* Las variables de color se definen en src/pages/login.astro. */
 
-/* ---------- Base (móvil primero) ---------- */
 .auth-form {
 	display: flex;
 	flex-direction: column;
@@ -17,14 +14,12 @@
 	min-width: 0;
 }
 
-/* Etiqueta encima del campo. */
 .auth-field > label {
 	font-size: 0.875rem;
 	font-weight: 600;
 	color: var(--color-text);
 }
 
-/* Contenedor del campo (permite ubicar el botón "Mostrar" dentro). */
 .auth-control {
 	position: relative;
 }
@@ -94,12 +89,10 @@
 	color: var(--color-error);
 }
 
-/* Sin error no ocupa espacio. */
 .auth-error:empty {
 	display: none;
 }
 
-/* Casilla + texto (recordarme, aceptar términos). */
 .auth-check {
 	display: flex;
 	align-items: flex-start;
@@ -127,7 +120,84 @@
 	cursor: pointer;
 }
 
-/* ---------- Botones ---------- */
+.auth-prefs {
+	display: flex;
+	flex-direction: column;
+	gap: 0.9rem;
+	margin: 0;
+	padding: 1rem;
+	border: 1.5px solid var(--color-border);
+	border-radius: 0.75rem;
+}
+
+.auth-prefs-legend {
+	padding: 0 0.4rem;
+	font-size: 0.9rem;
+	font-weight: 700;
+	color: var(--color-text);
+}
+
+.auth-prefs-optional {
+	font-weight: 500;
+	color: var(--color-text-soft);
+}
+
+.auth-prefs-hint {
+	margin: 0;
+	font-size: 0.82rem;
+	line-height: 1.45;
+	color: var(--color-text-soft);
+}
+
+.auth-prefs-label {
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--color-text);
+}
+
+.auth-prefs-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.auth-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.45rem 0.75rem;
+	font-size: 0.85rem;
+	color: var(--color-text);
+	background: var(--color-surface);
+	border: 1.5px solid var(--color-border);
+	border-radius: 999px;
+	cursor: pointer;
+	transition: border-color 0.15s, background-color 0.15s;
+}
+
+.auth-chip:hover {
+	border-color: var(--color-primary);
+}
+
+.auth-chip:has(input:checked) {
+	border-color: var(--color-primary);
+	background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
+}
+
+.auth-chip:has(input:focus-visible) {
+	outline: 3px solid var(--color-focus-ring);
+	outline-offset: 1px;
+}
+
+.auth-chip input {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	margin: 0;
+	accent-color: var(--color-primary);
+	cursor: pointer;
+}
+
 .auth-submit,
 .auth-secondary {
 	display: inline-flex;
@@ -168,7 +238,30 @@
 
 .auth-submit:active,
 .auth-secondary:active {
-	transform: translateY(1px);
+	transform: translateY(1px) scale(0.98);
+}
+
+.auth-submit[aria-busy="true"] {
+	gap: 0.6rem;
+	cursor: progress;
+	opacity: 0.85;
+}
+
+.auth-submit[aria-busy="true"]::before {
+	content: "";
+	width: 1em;
+	height: 1em;
+	flex-shrink: 0;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: auth-spin 0.7s linear infinite;
+}
+
+@keyframes auth-spin {
+	to {
+		transform: rotate(360deg);
+	}
 }
 
 .auth-submit:focus-visible,
@@ -214,17 +307,296 @@
 	border-radius: 2px;
 }
 
-/* "¿Olvidaste tu contraseña?" debajo del campo, alineado a la derecha. */
 .auth-forgot {
 	align-self: flex-end;
 	margin-top: 0.1rem;
 }
 
-/* ---------- Accesibilidad ---------- */
 @media (prefers-reduced-motion: reduce) {
 	.auth-input,
 	.auth-submit,
 	.auth-secondary {
 		transition: none;
 	}
+
+	.auth-submit[aria-busy="true"]::before {
+		animation: none;
+	}
 }
+
+.registro-progreso {
+	display: none;
+}
+.registro[data-asistente] .registro-progreso {
+	display: grid;
+	gap: 0.5rem;
+	margin-bottom: 1.4rem;
+}
+.registro-progreso-texto {
+	font-size: 0.78rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: var(--color-text-soft);
+	text-transform: uppercase;
+}
+.registro-progreso-barra {
+	height: 6px;
+	overflow: hidden;
+	background: var(--color-border);
+	border-radius: 999px;
+}
+.registro-progreso-barra > span {
+	display: block;
+	height: 100%;
+	width: 20%;
+	background: var(--color-accent);
+	border-radius: inherit;
+	transition: width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Bloque (no grid): el <legend> de un fieldset no respeta el gap de la cuadrícula. */
+.registro-paso {
+	display: block;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.registro-paso--datos > * + * {
+	margin-top: 1rem;
+}
+.registro-paso[hidden] {
+	display: none !important;
+}
+.registro[data-asistente] .registro-paso:not([hidden]) {
+	animation: registro-entra 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.registro[data-asistente] .registro-paso--atras:not([hidden]) {
+	animation-name: registro-vuelve;
+}
+@keyframes registro-entra {
+	from {
+		opacity: 0;
+		transform: translateX(28px);
+	}
+}
+@keyframes registro-vuelve {
+	from {
+		opacity: 0;
+		transform: translateX(-28px);
+	}
+}
+.registro-pregunta {
+	float: left; /* así el legend se comporta como un bloque normal dentro del fieldset */
+	width: 100%;
+	margin: 0 0 0.5rem;
+	padding: 0;
+	font-size: 1.4rem;
+	font-weight: 700;
+	line-height: 1.25;
+	color: var(--color-bg);
+	outline: none;
+}
+.registro-paso > :not(.registro-pregunta) {
+	clear: both;
+}
+.registro-ayuda {
+	margin: 0;
+	font-size: 0.9rem;
+	line-height: 1.5;
+	color: var(--color-text-soft);
+}
+
+.registro-opciones {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.6rem;
+	margin-top: 1.1rem;
+}
+.registro-opcion {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	box-sizing: border-box; /* la página de acceso no lo aplica a todo: si no, la altura crecía */
+	min-height: 2.9rem;
+	padding: 0.5rem 0.75rem;
+	font-size: 0.9rem;
+	font-weight: 600;
+	color: var(--color-text);
+	background: var(--color-surface);
+	border: 1.5px solid var(--color-border);
+	border-radius: 14px;
+	cursor: pointer;
+	transition:
+		border-color 0.2s ease,
+		box-shadow 0.2s ease,
+		transform 0.2s ease;
+}
+.registro-opcion:hover {
+	border-color: var(--color-primary);
+	transform: translateY(-1px);
+}
+.registro-opcion input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.registro-opcion:has(input:focus-visible) {
+	outline: 3px solid var(--color-focus-ring, #c2562e);
+	outline-offset: 2px;
+}
+.registro-opcion:has(input:checked) {
+	border-color: var(--color-accent);
+	box-shadow: 0 0 0 3px rgb(194 86 46 / 0.15);
+}
+.registro-opcion-icono {
+	display: grid;
+	flex-shrink: 0;
+	place-items: center;
+	width: 1.9rem;
+	height: 1.9rem;
+	color: var(--color-accent);
+	background: #f6efe6;
+	border-radius: 999px;
+	transition:
+		background-color 0.2s ease,
+		color 0.2s ease;
+}
+.registro-opcion:has(input:checked) .registro-opcion-icono {
+	color: #fff;
+	background: var(--color-accent);
+}
+.registro-opcion-texto {
+	line-height: 1.2;
+}
+.registro-check {
+	position: absolute;
+	top: 0.45rem;
+	right: 0.45rem;
+	display: grid;
+	place-items: center;
+	width: 1.25rem;
+	height: 1.25rem;
+	font-size: 0.7rem;
+	color: #fff;
+	background: var(--color-accent);
+	border-radius: 999px;
+	opacity: 0;
+	transform: scale(0.5);
+	transition:
+		opacity 0.2s ease,
+		transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.registro-opcion:has(input:checked) .registro-check {
+	opacity: 1;
+	transform: none;
+}
+
+.registro-opcion--foto {
+	display: block;
+	min-height: 0;
+	padding: 0;
+	overflow: hidden;
+	aspect-ratio: 16 / 10;
+}
+.registro-opcion-foto {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: transform 0.5s ease;
+}
+.registro-opcion--foto:hover .registro-opcion-foto {
+	transform: scale(1.06);
+}
+.registro-opcion-pie {
+	position: absolute;
+	inset: auto 0 0;
+	display: grid;
+	padding: 1.2rem 0.65rem 0.45rem;
+	color: #fff;
+	background: linear-gradient(to top, rgb(0 0 0 / 0.7), transparent);
+}
+.registro-opcion-sub {
+	font-size: 0.75rem;
+	font-weight: 500;
+	opacity: 0.85;
+}
+.registro-opcion--foto:has(input:checked) {
+	box-shadow: 0 0 0 3px var(--color-accent);
+}
+
+.registro-navegacion {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	gap: 0.75rem;
+	margin-top: 1.5rem;
+}
+.registro-navegacion > :first-child {
+	justify-self: start;
+}
+.registro-navegacion > .registro-siguiente {
+	justify-self: end;
+}
+.registro-siguiente {
+	width: auto;
+	padding-inline: 2rem;
+}
+.registro-omitir,
+.registro-atras {
+	padding: 0.4rem 0.2rem;
+	font: inherit;
+	font-size: 0.9rem;
+	font-weight: 600;
+	color: var(--color-text-soft);
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+.registro-omitir {
+	opacity: 0.55;
+	transition: opacity 0.2s ease;
+}
+.registro-omitir:hover,
+.registro-omitir:focus-visible {
+	opacity: 1;
+}
+.registro-omitir:hover,
+.registro-atras:hover {
+	color: var(--color-primary);
+}
+.registro-atras--datos {
+	justify-self: center;
+}
+.registro:not([data-asistente]) .registro-navegacion,
+.registro:not([data-asistente]) .registro-atras--datos {
+	display: none;
+}
+
+@media (max-width: 420px) {
+	.registro-opciones {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.registro-opciones--destinos {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.registro-paso,
+	.registro-opcion,
+	.registro-check,
+	.registro-progreso-barra > span {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+
+.registro-opcion-icono svg {
+	width: 18px;
+	height: 18px;
+}
+

@@ -35,6 +35,9 @@ __pycache__/
 /src/Quinana.Web/node_modules/
 /src/Quinana.Web/dist/
 /src/Quinana.Web/.astro/
+# Restos de Astro/Vite si se ejecutan dentro del backend por error (Django no los usa).
+/src/Quinana.Api/.astro/
+/src/Quinana.Api/node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

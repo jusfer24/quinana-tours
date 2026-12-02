@@ -1,6 +1,4 @@
 ---
-// Formulario de inicio de sesión. Estilos en src/styles/auth.css y
-// validación en src/scripts/auth-forms.ts.
 ---
 
 <form class="auth-form" id="login-form" novalidate>
@@ -58,7 +56,7 @@
 		<label for="login-remember">Mantener la sesión iniciada</label>
 	</div>
 
-	<button type="submit" class="auth-submit">Ingresar</button>
+	<button type="submit" class="auth-submit" data-busy-label="Ingresando…">Ingresar</button>
 
 	<p class="auth-status" role="status" aria-live="polite"></p>
 </form>

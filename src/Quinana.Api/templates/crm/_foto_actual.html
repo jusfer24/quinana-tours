@@ -1,0 +1,12 @@
+<figure class="photo-current">
+  {% if foto %}
+    <img src="{{ foto.url }}" alt="" width="480" height="320">
+    <figcaption>Foto actual en el sitio.</figcaption>
+  {% elif respaldo %}
+    <img src="{{ respaldo.url }}" alt="" width="480" height="320">
+    <figcaption>{{ nota_respaldo }}</figcaption>
+  {% else %}
+    <div class="photo-current-empty" aria-hidden="true">Sin foto</div>
+    <figcaption>Todavía no hay foto.</figcaption>
+  {% endif %}
+</figure>

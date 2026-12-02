@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//d/Documents/Proyectos/quinana-tours/**)",
+      "PowerShell(.venv/Scripts/pip install \"requests>=2.32\" -q)",
+      "PowerShell(.venv/Scripts/python -c \"import requests;print\\(requests.__version__\\)\")",
+      "PowerShell(.venv/Scripts/python manage.py test integrations.hubspot 2>&1)",
+      "PowerShell(Select-String -Path .env -Pattern '^HUBSPOT_[A-Z_]+' -AllMatches | % { $_.Matches.Value })",
+      "PowerShell($p = Start-Process .venv/Scripts/python -ArgumentList \"manage.py\",\"runserver\",\"8765\",\"--noreload\" -PassThru -NoNewWindow -RedirectStandardError \"$env:TEMP\\\\rs_err.txt\" -RedirectStandardOutput \"$env:TEMP\\\\rs_out.txt\"; Start-Sleep 5; foreach \\($u in \"/admin/\",\"/admin/login/\",\"/api/tours/\",\"/crm/\"\\) { try { $r = Invoke-WebRequest \"http://127.0.0.1:8765$u\" -UseBasicParsing -MaximumRedirection 0 -ErrorAction Stop; \"$u -> $\\($r.StatusCode\\)\" } catch { \"$u -> $\\($_.Exception.Response.StatusCode.value__\\) $\\($_.Exception.Response.Headers['Location']\\)\" } }; Stop-Process $p.Id; Get-Content \"$env:TEMP\\\\rs_err.txt\" | Select-Object -Last 25)",
+      "PowerShell($m = \"C:\\\\Users\\\\User\\\\.claude\\\\projects\\\\d--Documents-Proyectos-quinana-tours\\\\memory\"; Get-ChildItem $m -Name -ErrorAction SilentlyContinue; \"--- MEMORY.md ---\"; Get-Content \"$m\\\\MEMORY.md\" -ErrorAction SilentlyContinue)",
+      "Bash(cat /tmp/qt_deals_pipelines.json | head -c 3000 *)",
+      "Read(//tmp/**)",
+      "Bash(python manage.py test integrations.hubspot)",
+      "Bash(python manage.py test tours accounts crm integrations.hubspot)"
+    ]
+  }
+}

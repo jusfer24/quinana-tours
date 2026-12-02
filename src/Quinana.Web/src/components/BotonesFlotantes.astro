@@ -1,0 +1,289 @@
+---
+import { cotizarPath, t, type Lang } from "../i18n/ui";
+
+interface Props {
+	lang: Lang;
+}
+
+const { lang } = Astro.props;
+const f = t(lang).tours.flotantes;
+const boton =
+	"flotante relative grid h-14 w-14 place-items-center rounded-full shadow-lg shadow-selva/25 transition-transform duration-300 hover:scale-110 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-terracota";
+const insignia =
+	"absolute -top-1 -right-1 grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-extrabold ring-2 ring-white empty:hidden";
+---
+
+<div class="flotantes fixed right-4 bottom-5 z-50 sm:right-6 sm:bottom-6" data-flotantes data-pagina-cotizar={cotizarPath[lang]} hidden>
+	<section
+		id="panel-regalos"
+		class="panel-regalos absolute right-0 bottom-full mb-4 flex max-h-[min(70svh,34rem)] w-[min(calc(100vw-2rem),24rem)] flex-col overflow-hidden rounded-3xl bg-crema shadow-2xl ring-1 ring-borde"
+		aria-labelledby="panel-regalos-titulo"
+		data-panel-regalos
+		hidden
+	>
+		<header class="relative shrink-0 overflow-hidden bg-terracota px-5 pt-5 pb-4 text-white">
+			<svg class="absolute -right-3 -bottom-6 h-28 w-28 -rotate-12 text-white/15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"></path><path d="M3 7h18v4H3z"></path><path d="M12 7v14"></path>
+				<path d="M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7z"></path><path d="M12 7c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"></path>
+			</svg>
+			<h2 id="panel-regalos-titulo" class="text-xl font-extrabold">{f.giftsTitle}</h2>
+			<p class="mt-1 text-sm text-white/85">{f.giftsText}</p>
+			<button type="button" class="absolute top-3 right-3 grid h-9 w-9 place-items-center rounded-full bg-white/15 hover:bg-white/25" data-cerrar-regalos aria-label={f.close}>
+				<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+			</button>
+		</header>
+		<ul class="grid min-h-0 auto-rows-max gap-3 overflow-y-auto overscroll-contain p-4" data-lista-regalos></ul>
+		<p class="px-5 py-8 text-center text-sm text-musgo" data-sin-regalos hidden>{f.giftsEmpty}</p>
+	</section>
+
+	<nav class="flex flex-col items-end gap-3" aria-label={f.label}>
+		<button
+			type="button"
+			class:list={[boton, "flotante-regalo bg-terracota text-white"]}
+			aria-expanded="false"
+			aria-controls="panel-regalos"
+			data-abrir-regalos
+			data-etiqueta={f.gifts}
+			style="--i:0"
+		>
+			<span class="flotante-onda absolute inset-0 rounded-full" aria-hidden="true"></span>
+			<svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"></path><path d="M3 7h18v4H3z"></path><path d="M12 7v14"></path>
+				<path d="M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7z"></path><path d="M12 7c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"></path>
+			</svg>
+			<span class:list={[insignia, "bg-white text-terracota"]} data-insignia-regalos></span>
+			<span class="sr-only" data-regalos-sr data-plantilla={f.unread(9).replace("9", "#")}></span>
+		</button>
+		<a href="#para-ti-favoritos" class:list={[boton, "flotante-atajo bg-white text-terracota"]} data-etiqueta={f.favorites} aria-label={f.favorites} style="--i:1">
+			<svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+				<path d="M12 20.5s-7.5-4.6-9.5-9.2C1.2 8.1 3.3 4.5 6.8 4.5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8-2 4.6-9.5 9.2-9.5 9.2z"></path>
+			</svg>
+			<span class:list={[insignia, "bg-terracota text-white"]} data-insignia-favoritos></span>
+		</a>
+		<a href="#para-ti-recomendados" class:list={[boton, "flotante-atajo bg-selva text-white"]} data-etiqueta={f.recommended} aria-label={f.recommended} style="--i:2">
+			<svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+				<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"></path>
+			</svg>
+			<span class:list={[insignia, "bg-white text-selva"]} data-insignia-recomendados></span>
+		</a>
+	</nav>
+
+	<template data-textos-regalo>
+		<span data-clave="off">{f.off}</span>
+		<span data-clave="anyTour">{f.anyTour}</span>
+		<span data-clave="appliesTo">{f.appliesTo}</span>
+		<span data-clave="validUntil">{f.validUntil}</span>
+		<span data-clave="isNew">{f.isNew}</span>
+		<span data-clave="use">{f.use}</span>
+		<span data-clave="welcomeTitle">{f.welcomeTitle}</span>
+		<span data-clave="welcomeText">{f.welcomeText}</span>
+		<span data-clave="welcomeCta">{f.welcomeCta}</span>
+	</template>
+</div>
+
+<script>
+	import { alCambiarSesion, marcarRegalosLeidos, type Regalo } from "../lib/sesion";
+
+	const raiz = document.querySelector<HTMLElement>("[data-flotantes]");
+	if (raiz) {
+		const $ = <T extends HTMLElement = HTMLElement>(sel: string) => raiz.querySelector<T>(sel)!;
+		const panel = $("[data-panel-regalos]");
+		const abrirBoton = $<HTMLButtonElement>("[data-abrir-regalos]");
+		const lista = $("[data-lista-regalos]");
+		const textos = Object.fromEntries(
+			[...$<HTMLTemplateElement>("template").content.querySelectorAll<HTMLElement>("[data-clave]")].map((e) => [e.dataset.clave!, e.textContent ?? ""]),
+		);
+		const idioma = document.documentElement.lang || "es";
+		let regalos: Regalo[] = [];
+		let bienvenida: number | null = null;
+		let nuevos = new Set<number>();
+
+		const crear = (tag: string, clase = "", texto = "") => {
+			const el = document.createElement(tag);
+			if (clase) el.className = clase;
+			if (texto) el.textContent = texto;
+			return el;
+		};
+		const fecha = (iso: string) =>
+			new Date(`${iso}T12:00:00`).toLocaleDateString(idioma, { day: "numeric", month: "long", year: "numeric" });
+
+		function tarjeta(regalo: Regalo) {
+			const li = crear("li", "regalo-tarjeta relative overflow-hidden rounded-2xl bg-white p-4 shadow-sm ring-1 ring-borde/70");
+			const fila = crear("div", "flex items-start gap-3");
+			if (regalo.descuento) {
+				const sello = crear("p", "flex min-h-16 w-[4.75rem] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl bg-terracota/10 px-1.5 py-2 text-center text-terracota");
+				sello.append(crear("span", "font-display text-2xl leading-none font-extrabold", `${regalo.descuento}%`), crear("span", "text-[0.62rem] leading-tight font-semibold", textos.off));
+				fila.append(sello);
+			}
+			const cuerpo = crear("div", "min-w-0 flex-1");
+			const titulo = crear("h3", "pr-12 font-bold leading-snug text-tinta", regalo.titulo);
+			cuerpo.append(titulo, crear("p", "mt-1 text-sm leading-relaxed whitespace-pre-line text-musgo", regalo.mensaje));
+			fila.append(cuerpo);
+			li.append(fila);
+			if (nuevos.has(regalo.id)) li.append(crear("span", "absolute top-3 right-3 rounded-full bg-terracota px-2 py-0.5 text-[0.65rem] font-bold tracking-wide text-white uppercase", textos.isNew));
+
+			const datos = crear("p", "mt-3 flex flex-wrap gap-1.5 text-xs font-semibold");
+			datos.append(crear("span", "rounded-full bg-crema px-2.5 py-1 text-selva", regalo.tour ? `${textos.appliesTo} ${regalo.tour_titulo}` : textos.anyTour));
+			if (regalo.vence) datos.append(crear("span", "rounded-full bg-crema px-2.5 py-1 text-musgo", `${textos.validUntil} ${fecha(regalo.vence)}`));
+			li.append(datos);
+
+			const usar = crear("a", "mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-terracota hover:underline", `${textos.use} →`) as HTMLAnchorElement;
+			const destino = new URLSearchParams({ regalo: String(regalo.id), ...(regalo.tour ? { tour: String(regalo.tour) } : {}) });
+			usar.href = `${raiz.dataset.paginaCotizar}?${destino}`;
+			usar.addEventListener("click", () => cerrar());
+			li.append(usar);
+			return li;
+		}
+
+		function tarjetaBienvenida(pct: number) {
+			const li = crear("li", "relative overflow-hidden rounded-2xl bg-selva p-4 text-white shadow-sm");
+			const fila = crear("div", "flex items-start gap-3");
+			const sello = crear("p", "grid h-16 w-16 shrink-0 place-content-center rounded-2xl bg-white/15 text-center");
+			sello.append(crear("span", "font-display text-2xl leading-none font-extrabold", `${pct}%`));
+			const cuerpo = crear("div", "min-w-0 flex-1");
+			cuerpo.append(
+				crear("h3", "font-bold leading-snug", textos.welcomeTitle.replace("{n}", String(pct))),
+				crear("p", "mt-1 text-sm leading-relaxed text-white/80", textos.welcomeText.replace("{n}", String(pct))),
+			);
+			fila.append(sello, cuerpo);
+			const cotizar = crear("a", "mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#f6b08f] hover:underline", `${textos.welcomeCta} →`) as HTMLAnchorElement;
+			cotizar.href = raiz.dataset.paginaCotizar ?? "/cotizar/";
+			li.append(fila, cotizar);
+			return li;
+		}
+
+		function pintarLista() {
+			const tarjetas = regalos.map(tarjeta);
+			if (bienvenida) tarjetas.unshift(tarjetaBienvenida(bienvenida));
+			lista.replaceChildren(...tarjetas);
+			lista.hidden = tarjetas.length === 0;
+			$("[data-sin-regalos]").hidden = tarjetas.length > 0;
+		}
+
+		function abrir() {
+			nuevos = new Set(regalos.filter((r) => !r.leido).map((r) => r.id));
+			pintarLista();
+			panel.hidden = false;
+			abrirBoton.setAttribute("aria-expanded", "true");
+			marcarRegalosLeidos().catch(() => {});
+		}
+		function cerrar() {
+			panel.hidden = true;
+			abrirBoton.setAttribute("aria-expanded", "false");
+		}
+		abrirBoton.addEventListener("click", () => (panel.hidden ? abrir() : cerrar()));
+		$("[data-cerrar-regalos]").addEventListener("click", () => {
+			cerrar();
+			abrirBoton.focus();
+		});
+		document.addEventListener("keydown", (e) => {
+			if (e.key === "Escape" && !panel.hidden) {
+				cerrar();
+				abrirBoton.focus();
+			}
+		});
+		document.addEventListener("click", (e) => {
+			if (!panel.hidden && !raiz.contains(e.target as Node)) cerrar();
+		});
+
+		const portada = document.querySelector("[data-oferta]");
+		if (portada) {
+			new IntersectionObserver(([entrada]) => raiz.classList.toggle("en-portada", entrada.isIntersecting), {
+				rootMargin: "0px 0px -35% 0px",
+			}).observe(portada);
+		}
+
+		const numero = (sel: string, n: number) => ($(sel).textContent = n > 0 ? String(n) : "");
+		alCambiarSesion((sesion) => {
+			raiz.hidden = !sesion.user;
+			regalos = sesion.regalos ?? [];
+			bienvenida = sesion.bienvenida ?? null;
+			const sinLeer = regalos.filter((r) => !r.leido).length;
+			numero("[data-insignia-regalos]", sinLeer);
+			numero("[data-insignia-favoritos]", sesion.favoritos.length);
+			numero("[data-insignia-recomendados]", sesion.recomendados.length);
+			abrirBoton.classList.toggle("con-nuevos", sinLeer > 0);
+			const sr = $("[data-regalos-sr]");
+			sr.textContent = sinLeer ? (sr.dataset.plantilla ?? "").replace("#", String(sinLeer)) : "";
+			abrirBoton.setAttribute("aria-label", [abrirBoton.dataset.etiqueta, sr.textContent].filter(Boolean).join(": "));
+			if (!panel.hidden) pintarLista();
+		});
+	}
+</script>
+
+<style>
+	.flotantes:not([hidden]) .flotante {
+		animation: flotante-entra 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+		animation-delay: calc(var(--i) * 0.08s + 0.2s);
+	}
+	@keyframes flotante-entra {
+		from {
+			opacity: 0;
+			transform: translateY(16px) scale(0.6);
+		}
+	}
+	.flotante::before {
+		content: attr(data-etiqueta);
+		position: absolute;
+		right: calc(100% + 0.75rem);
+		top: 50%;
+		translate: 6px -50%;
+		white-space: nowrap;
+		border-radius: 999px;
+		background: var(--color-tinta, #1f2a24);
+		color: white;
+		font-size: 0.8rem;
+		font-weight: 600;
+		padding: 0.35rem 0.8rem;
+		opacity: 0;
+		pointer-events: none;
+		transition:
+			opacity 0.2s,
+			translate 0.2s;
+	}
+	.flotante:hover::before,
+	.flotante:focus-visible::before {
+		opacity: 1;
+		translate: 0 -50%;
+	}
+	.flotante-atajo {
+		transition:
+			opacity 0.35s,
+			translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+			scale 0.3s;
+	}
+	.en-portada .flotante-atajo {
+		opacity: 0;
+		translate: 0 -1rem;
+		pointer-events: none;
+		visibility: hidden;
+	}
+	.flotante-regalo.con-nuevos .flotante-onda {
+		animation: flotante-onda 2s ease-out infinite;
+	}
+	@keyframes flotante-onda {
+		from {
+			box-shadow: 0 0 0 0 rgb(194 86 46 / 0.55);
+		}
+		to {
+			box-shadow: 0 0 0 18px rgb(194 86 46 / 0);
+		}
+	}
+	.panel-regalos:not([hidden]) {
+		animation: panel-entra 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+		transform-origin: bottom right;
+	}
+	@keyframes panel-entra {
+		from {
+			opacity: 0;
+			transform: translateY(12px) scale(0.92);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.flotantes .flotante,
+		.flotante-regalo .flotante-onda,
+		.panel-regalos {
+			animation: none !important;
+		}
+	}
+</style>

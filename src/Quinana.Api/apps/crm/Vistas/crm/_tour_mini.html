@@ -1,0 +1,9 @@
+<li class="tour-mini">
+  {% with foto=tour.foto_visible %}
+    {% if foto %}<img src="{{ foto.url }}" alt="" loading="lazy" width="96" height="64">{% else %}<span class="tour-mini-sin-foto" aria-hidden="true"></span>{% endif %}
+  {% endwith %}
+  <span>
+    {% if perms.tours.change_tour %}<a class="link" href="{% url 'tour_update' tour.pk %}">{{ tour.title }}</a>{% else %}<strong>{{ tour.title }}</strong>{% endif %}
+    <span class="cell-sub">{{ tour.destination }} · {{ tour.duration_label }}{% if tour.price_usd is not None %} · ${{ tour.price_usd|floatformat:"0g" }}{% endif %}</span>
+  </span>
+</li>

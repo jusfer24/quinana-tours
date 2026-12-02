@@ -1,14 +1,11 @@
-"""Modelo (M del patrón MVC) del catálogo de tours.
-
-Las reglas de datos viven aquí y en la base de datos (CheckConstraint), no solo en
-el navegador: un dato inválido no se puede guardar aunque se desactive JavaScript.
-"""
+"""Las reglas también están en la base (CheckConstraint): no dependen del navegador."""
 
 
 
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import (
     MaxValueValidator,
     MinLengthValidator,
@@ -17,18 +14,29 @@ from django.core.validators import (
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.utils import timezone
 
-
-# ==========================================================
-# 1. DESTINO
-# ==========================================================
 
 class Destination(models.Model):
     name = models.CharField("nombre", max_length=100)
+    name_en = models.CharField("nombre en inglés", max_length=100, blank=True)
+    frase = models.CharField("frase", max_length=120, blank=True)
+    frase_en = models.CharField("frase en inglés", max_length=120, blank=True)
+
+    foto = models.ImageField("foto", upload_to="destinos/", blank=True)
+    foto_alt = models.CharField("descripción de la foto", max_length=250, blank=True)
+    foto_alt_en = models.CharField("descripción de la foto en inglés", max_length=250, blank=True)
+    # Las fotos con licencia CC exigen dar crédito: el sitio lo muestra en el pie de página.
+    credito_tema = models.CharField("qué muestra la foto", max_length=100, blank=True)
+    credito_autor = models.CharField("autor de la foto", max_length=100, blank=True)
+    credito_licencia = models.CharField("licencia", max_length=50, blank=True)
+    credito_url = models.URLField("enlace a la foto original", max_length=500, blank=True)
+
+    orden = models.PositiveSmallIntegerField("orden en el sitio", default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["orden", "name"]
         verbose_name = "destino"
         verbose_name_plural = "destinos"
         constraints = [
@@ -41,27 +49,48 @@ class Destination(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def tiene_credito(self):
+        return bool(self.credito_autor and self.credito_url)
 
-# ==========================================================
-# 2. CATEGORIA
-# ==========================================================
 
 class Categoria(models.Model):
+    """slug: clave del filtro del sitio y opción de intereses_de_viaje en HubSpot (ver INTERESES_HUBSPOT)."""
+
     nombre = models.CharField("nombre", max_length=100)
+    nombre_en = models.CharField("nombre en inglés", max_length=100, blank=True)
     slug = models.SlugField("slug", max_length=120, unique=True)
+    # Clave de tours/iconos.py. Sin `choices` en el modelo: sumar un ícono no pide migración.
+    icono = models.CharField("ícono", max_length=30, blank=True)
+    orden = models.PositiveSmallIntegerField("orden en el sitio", default=0)
 
     class Meta:
-        ordering = ["nombre"]
+        ordering = ["orden", "nombre"]
         verbose_name = "categoría"
         verbose_name_plural = "categorías"
 
     def __str__(self):
         return self.nombre
 
+    @property
+    def icono_svg(self):
+        from .iconos import trazo
 
-# ==========================================================
-# 3. TOUR
-# ==========================================================
+        return trazo(self.icono)
+
+
+# Deben existir como opción en HubSpot; si no, la sincronización falla.
+INTERESES_HUBSPOT = {
+    "aventura": "Aventura",
+    "cultural": "Cultural",
+    "playa": "Playa",
+    "crucero": "Crucero",
+    "lujo": "Lujo",
+}
+
+# Cotizaciones de cargar_leads_demo: nunca se envían a HubSpot, que es el portal real.
+DOMINIO_DEMO = "@demo.quinana.test"
+
 
 class Tour(models.Model):
     MAX_DURATION_DAYS = 60
@@ -80,16 +109,13 @@ class Tour(models.Model):
         related_name="tours",
     )
 
-    categoria = models.ForeignKey(
+    categorias = models.ManyToManyField(
         Categoria,
-        on_delete=models.PROTECT,
         related_name="tours",
-        verbose_name="categoría",
-        null=True,
+        verbose_name="categorías",
         blank=True,
     )
 
-    # Usuario administrativo que gestiona el tour.
     managed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -112,15 +138,60 @@ class Tour(models.Model):
         validators=[MinLengthValidator(10)],
     )
 
+    # Puede quedar vacío en un borrador; para publicar es obligatorio (ver clean()).
     price_usd = models.DecimalField(
         "precio (USD)",
         max_digits=10,
         decimal_places=2,
+        null=True,
+        blank=True,
         validators=[
             MinValueValidator(Decimal("0.01")),
             MaxValueValidator(MAX_PRICE_USD),
         ],
     )
+
+    publicado = models.BooleanField(
+        "publicado en el sitio",
+        default=True,
+        help_text="Desmárcalo para guardarlo como borrador: no aparece en el sitio hasta publicarlo.",
+    )
+    subtitulo = models.CharField(
+        "subtítulo",
+        max_length=200,
+        blank=True,
+        help_text="Una línea bajo el título. Ej.: «Full Day – Naturaleza y alta montaña».",
+    )
+    horario = models.CharField(
+        "horario",
+        max_length=200,
+        blank=True,
+        help_text="Ej.: «Salida 07:00 · Retorno 17:00 aprox.».",
+    )
+    precio_anterior = models.DecimalField(
+        "precio anterior (USD)",
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(MAX_PRICE_USD)],
+        help_text="Solo si hay oferta: se muestra tachado junto al precio actual.",
+    )
+    notas_precio = models.CharField(
+        "notas del precio",
+        max_length=300,
+        blank=True,
+        help_text="Ej.: «$355 en compartido / $575 en privado».",
+    )
+    informacion_adicional = models.TextField(
+        "información adicional",
+        blank=True,
+        help_text="Recomendaciones, qué llevar, condiciones, alojamiento u operador local. Un párrafo por línea.",
+    )
+
+    # Sin foto, el sitio usa la del destino.
+    foto = models.ImageField("foto", upload_to="tours/", blank=True)
+    foto_alt = models.CharField("descripción de la foto", max_length=250, blank=True)
 
     seo_title = models.CharField(
         "título SEO",
@@ -144,11 +215,11 @@ class Tour(models.Model):
         ordering = ["-created_at"]
         constraints = [
             models.CheckConstraint(
-                condition=Q(price_usd__gt=0),
+                condition=Q(price_usd__isnull=True) | Q(price_usd__gt=0),
                 name="tour_price_gt_0",
             ),
             models.CheckConstraint(
-                condition=Q(price_usd__lte=Decimal("100000.00")),
+                condition=Q(price_usd__isnull=True) | Q(price_usd__lte=Decimal("100000.00")),
                 name="tour_price_lte_max",
             ),
             models.CheckConstraint(
@@ -164,15 +235,25 @@ class Tour(models.Model):
     def __str__(self):
         return self.title
 
+    def clean(self):
+        super().clean()
+        errores = {}
+        if self.publicado and self.price_usd is None:
+            errores["price_usd"] = "Pon el precio para publicar el tour (o desmarca «Publicado» para dejarlo como borrador)."
+        if self.precio_anterior is not None and self.price_usd is not None and self.precio_anterior <= self.price_usd:
+            errores["precio_anterior"] = "El precio anterior debe ser mayor que el precio actual (es el precio antes de la oferta)."
+        if errores:
+            raise ValidationError(errores)
+
     @property
     def duration_label(self):
         days = self.duration_days
         return f"{days} día" if days == 1 else f"{days} días"
 
+    @property
+    def foto_visible(self):
+        return self.foto or self.destination.foto
 
-# ==========================================================
-# 4. DIA_ITINERARIO
-# ==========================================================
 
 class DiaItinerario(models.Model):
     numero_dia = models.PositiveSmallIntegerField("número de día")
@@ -204,10 +285,6 @@ class DiaItinerario(models.Model):
         return f"{self.tour} - Día {self.numero_dia}"
 
 
-# ==========================================================
-# 5. INCLUSION_EXCLUSION
-# ==========================================================
-
 class InclusionExclusion(models.Model):
     class Tipo(models.TextChoices):
         INCLUYE = "INCLUYE", "Incluye"
@@ -230,16 +307,13 @@ class InclusionExclusion(models.Model):
     )
 
     class Meta:
+        ordering = ["id"]
         verbose_name = "inclusión o exclusión"
         verbose_name_plural = "inclusiones y exclusiones"
 
     def __str__(self):
         return f"{self.get_tipo_display()}: {self.descripcion}"
 
-
-# ==========================================================
-# 6. IMAGEN_TOUR
-# ==========================================================
 
 class ImagenTour(models.Model):
     url_webp = models.URLField("URL de imagen WebP", max_length=500)
@@ -255,9 +329,20 @@ class ImagenTour(models.Model):
         return f"Imagen de {self.tour}"
 
 
-# ==========================================================
-# 7. LEAD_COTIZACION
-# ==========================================================
+class FotoTour(models.Model):
+    tour = models.ForeignKey(Tour, on_delete=models.CASCADE, related_name="galeria", verbose_name="tour")
+    foto = models.ImageField("foto", upload_to="tours/galeria/")
+    foto_alt = models.CharField("descripción de la foto", max_length=250)
+    orden = models.PositiveSmallIntegerField("orden", default=0)
+
+    class Meta:
+        ordering = ["orden", "id"]
+        verbose_name = "foto de la galería"
+        verbose_name_plural = "galería de fotos"
+
+    def __str__(self):
+        return f"Foto de {self.tour}"
+
 
 class LeadCotizacion(models.Model):
 
@@ -293,6 +378,21 @@ class LeadCotizacion(models.Model):
         max_length=100,
         blank=True,
     )
+
+    mensaje = models.TextField("mensaje del cliente", blank=True)
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="cotizaciones", verbose_name="cuenta del viajero",
+    )
+    regalo = models.ForeignKey(
+        "Regalo", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="cotizaciones", verbose_name="beneficio aplicado",
+    )
+    # Se guarda el % de ese momento: si cambia la política, las anteriores no cambian.
+    descuento_bienvenida = models.PositiveSmallIntegerField("descuento de bienvenida (%)", null=True, blank=True)
+
+    created_at = models.DateTimeField("fecha de solicitud", default=timezone.now, editable=False)
 
     estado_embudo = models.CharField(
         "estado comercial",
@@ -352,7 +452,9 @@ class LeadCotizacion(models.Model):
     )
 
     class Meta:
-        ordering = ["-id"]
+        ordering = ["-created_at", "-id"]
+        verbose_name = "cotización"
+        verbose_name_plural = "cotizaciones"
         constraints = [
             models.CheckConstraint(
                 condition=Q(numero_pasajeros__gte=1),
@@ -380,10 +482,49 @@ class LeadCotizacion(models.Model):
     def __str__(self):
         return f"{self.nombre_cliente} - {self.tour}"
 
+    @property
+    def esta_cerrada(self):
+        return self.estado_embudo == self.EstadoEmbudo.CERRADA
 
-# ==========================================================
-# 8. CONTACTO
-# ==========================================================
+    @property
+    def valor_estimado(self):
+        # Un tour en borrador puede no tener precio todavía.
+        return (self.tour.price_usd or Decimal("0")) * self.numero_pasajeros
+
+
+class ActividadLead(models.Model):
+    class Tipo(models.TextChoices):
+        CREACION = "CREACION", "Cotización registrada"
+        NOTA = "NOTA", "Nota"
+        ESTADO = "ESTADO", "Cambio de estado"
+        ASIGNACION = "ASIGNACION", "Asignación"
+        PAGO = "PAGO", "Pago registrado"
+
+    lead = models.ForeignKey(
+        LeadCotizacion,
+        on_delete=models.CASCADE,
+        related_name="actividades",
+    )
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="actividades_crm",
+        verbose_name="autor",
+    )
+    tipo = models.CharField("tipo", max_length=20, choices=Tipo.choices)
+    texto = models.TextField("texto")
+    fecha = models.DateTimeField("fecha", default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["-fecha", "-id"]
+        verbose_name = "actividad de cotización"
+        verbose_name_plural = "actividades de cotizaciones"
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} - {self.lead}"
+
 
 class Contacto(models.Model):
 
@@ -413,9 +554,261 @@ class Contacto(models.Model):
         return f"{self.nombre} ({self.email})"
 
 
-# ==========================================================
-# 9. PASAJERO_DETALLE
-# ==========================================================
+class PerfilViajero(models.Model):
+    """frecuencia_viaje y canal_preferido usan los mismos valores que sus propiedades en HubSpot."""
+
+    class Frecuencia(models.TextChoices):
+        UNA_VEZ_AL_ANO = "una_vez_al_ano", "Una vez al año"
+        VARIAS_VECES_AL_ANO = "varias_veces_al_ano", "Varias veces al año"
+        MENSUAL = "mensual", "Mensual"
+        OCASIONAL = "ocasional", "Ocasional"
+
+    class Canal(models.TextChoices):
+        EMAIL = "email", "Email"
+        TELEFONO = "telefono", "Teléfono"
+        WHATSAPP = "whatsapp", "WhatsApp"
+        REDES_SOCIALES = "redes_sociales", "Redes sociales"
+
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="perfil_viajero",
+        verbose_name="viajero",
+    )
+
+    destino_preferido = models.ForeignKey(
+        Destination,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="perfiles",
+        verbose_name="destino preferido",
+    )
+
+    intereses = models.ManyToManyField(
+        Categoria,
+        related_name="perfiles",
+        verbose_name="intereses de viaje",
+        blank=True,
+    )
+
+    frecuencia_viaje = models.CharField(
+        "frecuencia de viaje",
+        max_length=30,
+        choices=Frecuencia.choices,
+        blank=True,
+    )
+
+    canal_preferido = models.CharField(
+        "canal de contacto preferido",
+        max_length=20,
+        choices=Canal.choices,
+        blank=True,
+    )
+
+    actualizado_en = models.DateTimeField("última actualización", auto_now=True)
+
+    class Meta:
+        verbose_name = "perfil de viajero"
+        verbose_name_plural = "perfiles de viajeros"
+
+    def __str__(self):
+        return f"Perfil de {self.usuario.get_username()}"
+
+    @property
+    def tiene_preferencias(self):
+        """Evita sincronizar perfiles vacíos a HubSpot."""
+        return bool(
+            self.destino_preferido_id
+            or self.frecuencia_viaje
+            or self.canal_preferido
+            or self.intereses.exists()
+        )
+
+    def tours_recomendados(self, limite=6, excluir=()):
+        return recomendar_tours(
+            self.intereses.values_list("pk", flat=True), self.destino_preferido_id, limite, excluir
+        )
+
+
+def recomendar_tours(intereses, destino_id=None, limite=6, excluir=()):
+    """Orden: más intereses en común y, entre ellos, los del destino; luego se completa con el destino."""
+    intereses = list(intereses)
+    publicados = Tour.objects.filter(publicado=True).exclude(pk__in=list(excluir))
+    elegidos = []
+    if intereses:
+        consulta = (
+            publicados.filter(categorias__in=intereses)
+            .annotate(coincidencias=models.Count("categorias", filter=Q(categorias__in=intereses), distinct=True))
+            .distinct()
+        )
+        if destino_id:
+            # El destino preferido no excluye: desempata a favor de sus tours.
+            consulta = consulta.annotate(
+                del_destino=models.Case(
+                    models.When(destination_id=destino_id, then=1),
+                    default=0,
+                    output_field=models.IntegerField(),
+                )
+            ).order_by("-coincidencias", "-del_destino", "-created_at")
+        else:
+            consulta = consulta.order_by("-coincidencias", "-created_at")
+        elegidos = list(consulta[:limite])
+    if len(elegidos) < limite and destino_id:
+        faltan = publicados.filter(destination_id=destino_id).exclude(pk__in=[t.pk for t in elegidos])
+        elegidos += list(faltan.order_by("-created_at")[: limite - len(elegidos)])
+    return elegidos
+
+
+class Favorito(models.Model):
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="favoritos", verbose_name="viajero")
+    tour = models.ForeignKey(Tour, on_delete=models.CASCADE, related_name="favoritos", verbose_name="tour")
+    creado = models.DateTimeField("guardado el", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado"]
+        verbose_name = "favorito"
+        verbose_name_plural = "favoritos"
+        constraints = [models.UniqueConstraint(fields=["usuario", "tour"], name="favorito_unico_por_viajero")]
+
+    def __str__(self):
+        return f"{self.usuario} ♥ {self.tour}"
+
+
+class Regalo(models.Model):
+    titulo = models.CharField("título", max_length=120)
+    mensaje = models.TextField("mensaje", max_length=1000)
+    descuento_pct = models.PositiveSmallIntegerField(
+        "descuento (%)", null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+        help_text="Opcional. Porcentaje de descuento que se aplicará al cotizar.",
+    )
+    tour = models.ForeignKey(
+        Tour, on_delete=models.SET_NULL, null=True, blank=True, related_name="regalos",
+        verbose_name="tour al que aplica", help_text="Opcional. Vacío: aplica a cualquier tour.",
+    )
+    vence = models.DateField("vence el", null=True, blank=True, help_text="Opcional. Después de esta fecha el viajero ya no lo ve.")
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="regalos_creados", verbose_name="creado por",
+    )
+    creado = models.DateTimeField("creado el", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado"]
+        verbose_name = "beneficio"
+        verbose_name_plural = "beneficios"
+
+    def __str__(self):
+        return self.titulo
+
+    @property
+    def vigente(self):
+        return self.vence is None or self.vence >= timezone.localdate()
+
+
+# Se aplica sola en la primera cotización, sin enviarla como regalo.
+DESCUENTO_BIENVENIDA = 10
+
+
+def bienvenida_pendiente(user):
+    if not getattr(user, "is_authenticated", False) or user.is_staff:
+        return None
+    ya_cotizo = LeadCotizacion.objects.filter(Q(usuario=user) | Q(email_cliente__iexact=user.email)).exists()
+    return None if ya_cotizo else DESCUENTO_BIENVENIDA
+
+
+class RegaloEntregadoQuerySet(models.QuerySet):
+    def vigentes(self):
+        return self.filter(Q(regalo__vence__isnull=True) | Q(regalo__vence__gte=timezone.localdate()))
+
+    def activos(self):
+        return self.vigentes().filter(usado__isnull=True, retirado__isnull=True)
+
+
+class RegaloEntregado(models.Model):
+    """Usado o retirado, deja de verse en el sitio."""
+
+    regalo = models.ForeignKey(Regalo, on_delete=models.CASCADE, related_name="entregas", verbose_name="beneficio")
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="regalos", verbose_name="viajero",
+    )
+    entregado = models.DateTimeField("entregado el", auto_now_add=True)
+    leido = models.DateTimeField("leído el", null=True, blank=True)
+    usado = models.DateTimeField("usado el", null=True, blank=True)
+    cotizacion = models.ForeignKey(
+        LeadCotizacion, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="regalos_usados", verbose_name="usado en la cotización",
+    )
+    retirado = models.DateTimeField("retirado el", null=True, blank=True, help_text="El equipo se lo quitó de sus notificaciones.")
+
+    objects = RegaloEntregadoQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-entregado"]
+        verbose_name = "beneficio entregado"
+        verbose_name_plural = "beneficios entregados"
+        constraints = [models.UniqueConstraint(fields=["regalo", "usuario"], name="regalo_unico_por_viajero")]
+
+    def __str__(self):
+        return f"{self.regalo} → {self.usuario}"
+
+    @property
+    def estado(self):
+        if self.usado:
+            return "usado"
+        if self.retirado:
+            return "retirado"
+        if not self.regalo.vigente:
+            return "vencido"
+        return "leido" if self.leido else "sin_leer"
+
+
+class SincronizacionContacto(models.Model):
+    """Cola propia: un viajero puede tener cuenta sin cotizaciones. Aquí hubspot_id es del Contact, no del Deal."""
+
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sincronizacion_hubspot",
+        verbose_name="viajero",
+    )
+
+    estado_sincronizacion = models.CharField(
+        "estado de sincronización",
+        max_length=20,
+        choices=LeadCotizacion.EstadoSincronizacion.choices,
+        default=LeadCotizacion.EstadoSincronizacion.PENDIENTE,
+    )
+
+    hubspot_id = models.CharField(
+        "ID del Contact en HubSpot",
+        max_length=100,
+        blank=True,
+    )
+    fecha_ultima_sincronizacion = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        verbose_name = "sincronización de contacto"
+        verbose_name_plural = "sincronizaciones de contactos"
+        indexes = [models.Index(fields=["estado_sincronizacion"])]
+
+    def __str__(self):
+        return f"{self.usuario.get_username()} → {self.get_estado_sincronizacion_display()}"
+
+
+def marcar_contacto_pendiente(usuario):
+    """Solo toca la base: el registro funciona aunque HubSpot esté caído."""
+    Sync = LeadCotizacion.EstadoSincronizacion
+    fila, creada = SincronizacionContacto.objects.get_or_create(usuario=usuario)
+    if not creada and fila.estado_sincronizacion != Sync.PENDIENTE:
+        fila.estado_sincronizacion = Sync.PENDIENTE
+        fila.save(update_fields=["estado_sincronizacion"])
+    return fila
+
 
 class PasajeroDetalle(models.Model):
     nombre = models.CharField("nombre", max_length=200)
@@ -439,10 +832,6 @@ class PasajeroDetalle(models.Model):
     def __str__(self):
         return f"{self.nombre} - {self.lead}"
 
-
-# ==========================================================
-# 10. PAGO_HITO
-# ==========================================================
 
 class PagoHito(models.Model):
 
@@ -508,10 +897,6 @@ class PagoHito(models.Model):
     def __str__(self):
         return f"{self.tipo_pago} - {self.monto} USD"
 
-
-# ==========================================================
-# 11. EVENTO_COMPORTAMIENTO
-# ==========================================================
 
 class EventoComportamiento(models.Model):
 
