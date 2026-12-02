@@ -14,6 +14,7 @@ import { trackOrigin } from "../lib/attribution";
 import { z } from "zod";
 import { ApiError, post } from "../lib/api";
 import { cargarSesion, EVENTO_REGALO, type RegaloElegido } from "../lib/sesion";
+import SelectorPais, { codigoDe, paisDelNavegador } from "./SelectorPais";
 import type { ui } from "../i18n/ui";
 
 type Texts = (typeof ui)["es"]["quote"] | (typeof ui)["en"]["quote"];
@@ -25,6 +26,15 @@ interface Props {
 }
 
 const MAX_TRAVELERS = 30;
+
+/** Número con su prefijo internacional: «+593 99 123 4567». Si ya empieza con «+», tal cual. */
+function telefonoCompleto(numero: string, pais: string): string {
+	const limpio = numero.trim();
+	if (!limpio) return "";
+	if (limpio.startsWith("+")) return limpio;
+	// Sin el 0 inicial de los números nacionales (099… en Ecuador → +593 99…).
+	return `+${codigoDe(pais)} ${limpio.replace(/^0+/, "")}`;
+}
 
 
 /** Fecha en formato AAAA-MM-DD (hora local), a `days` días de hoy. */
@@ -42,7 +52,7 @@ function buildSchema(errors: Texts["errors"]) {
 		phone: z
 			.string()
 			.trim()
-			.refine((value) => !value || (value.match(/\d/g)?.length ?? 0) >= 7, errors.phone),
+			.refine((value) => !value || (value.match(/\d/g)?.length ?? 0) >= 6, errors.phone),
 		tour: z.string().min(1, errors.tour),
 		travelers: z
 			.number({ error: errors.travelers })
@@ -77,6 +87,10 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 	const [sent, setSent] = useState<{ name: string; email: string } | null>(null);
 	const [regalo, setRegalo] = useState<RegaloElegido | null>(null);
 	const [cuenta, setCuenta] = useState<string | null>(null);
+	// País del WhatsApp: se adivina por el idioma del navegador (después de hidratar, para no
+	// desentonar con el HTML del servidor) y el viajero puede cambiarlo.
+	const [pais, setPais] = useState("US");
+	useEffect(() => setPais(paisDelNavegador()), []);
 	const successRef = useRef<HTMLHeadingElement>(null);
 	const {
 		register,
@@ -139,7 +153,8 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 			await post("/api/cotizaciones/", {
 				nombre: values.name,
 				email: values.email,
-				telefono: values.phone,
+				// +código y número; si el viajero escribió su número con «+», se respeta tal cual.
+				telefono: telefonoCompleto(values.phone, pais),
 				tour: Number(values.tour),
 				pasajeros: values.travelers,
 				fecha: values.date,
@@ -226,22 +241,31 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 					{fieldError("name")}
 				</div>
 
-				<div>
+				<div className="sm:col-span-2">
 					<label htmlFor="quote-email" className="text-sm font-semibold">{text.email}</label>
 					<input {...register("email")} {...a11y("email")} type="email" autoComplete="email" className={inputClass} />
 					{fieldError("email")}
 				</div>
 
-				<div>
+				<div className="sm:col-span-2">
 					<label htmlFor="quote-phone" className="text-sm font-semibold">{text.phone}</label>
-					<input
-						{...register("phone")}
-						{...a11y("phone")}
-						type="tel"
-						autoComplete="tel"
-						placeholder="+1 415 555 0134"
-						className={inputClass}
-					/>
+					<div className="mt-1.5 flex rounded-lg border border-borde bg-white hover:border-selva/50 focus-within:border-selva focus-within:ring-2 focus-within:ring-selva/20 has-[input[aria-invalid=true]]:border-red-600">
+						<SelectorPais
+							lang={lang}
+							valor={pais}
+							onCambio={setPais}
+							textos={{ country: text.country, searchCountry: text.searchCountry, noCountry: text.noCountry }}
+						/>
+						<input
+							{...register("phone")}
+							{...a11y("phone")}
+							type="tel"
+							autoComplete="tel-national"
+							inputMode="tel"
+							placeholder="99 123 4567"
+							className="min-w-0 flex-1 rounded-r-lg bg-transparent px-3.5 py-2.5 text-base text-tinta placeholder:text-musgo/70 focus:outline-none"
+						/>
+					</div>
 					{fieldError("phone") ?? <p className="mt-1 text-xs text-musgo">{text.phoneHint}</p>}
 				</div>
 
