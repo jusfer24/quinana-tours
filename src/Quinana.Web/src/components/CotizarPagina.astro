@@ -1,0 +1,225 @@
+---
+// Página para solicitar una cotización (/cotizar/ y /en/cotizar/). Con sesión es personal:
+// saluda por el nombre, el formulario trae nombre y correo de la cuenta, sus favoritos se eligen
+// con un toque y puede aplicar uno de sus regalos. Llega con ?tour=ID y/o ?regalo=ID (desde una
+// tarjeta, la ventana de un tour o el panel de regalos). Sin sesión es el formulario de siempre.
+import { Image } from "astro:assets";
+import banner from "../assets/destinos/cotopaxi-banner.jpg";
+import { cotizarPath, t, toursPath, type Lang } from "../i18n/ui";
+import Layout from "../layouts/Layout.astro";
+import { destinoText, fetchDestinos, fetchTours } from "../lib/tours";
+import QuoteForm from "./QuoteForm";
+
+interface Props {
+	lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang);
+const p = text.quotePage;
+const [tours, destinos] = await Promise.all([fetchTours(), fetchDestinos()]);
+const destinoLabel = (name: string) => {
+	const destino = destinos.find((d) => d.name === name);
+	return destino ? destinoText(destino, lang).label : name;
+};
+// Datos mínimos de cada tour para las fichas de favoritos (se arman en el navegador).
+const fichas = Object.fromEntries(
+	tours.map((tour) => [tour.id, { titulo: tour.title, destino: destinoLabel(tour.destination), dias: text.tours.days(tour.duration_days) }]),
+);
+---
+
+<Layout title={p.metaTitle} description={p.metaDescription} rutas={cotizarPath}>
+	<section class="relative isolate overflow-hidden bg-selva">
+		<Image src={banner} alt="" widths={[640, 1024, 1600]} sizes="100vw" class="absolute inset-0 -z-20 h-full w-full object-cover" />
+		<div class="absolute inset-0 -z-10 bg-gradient-to-r from-selva via-selva/90 to-selva/40"></div>
+		<div class="mx-auto grid max-w-6xl items-start gap-12 px-4 py-16 text-white sm:px-6 md:py-24 lg:grid-cols-[1fr_minmax(0,32rem)]">
+			<div class="lg:sticky lg:top-28">
+				<p class="font-serif text-xl text-[#f6b08f] italic" data-revelar>{p.eyebrow}</p>
+				<h1 class="mt-2 max-w-xl text-4xl leading-tight font-extrabold tracking-tight md:text-5xl" data-revelar data-titulo data-plantilla={p.titleUser}>
+					{p.title}
+				</h1>
+				<p class="mt-5 max-w-md text-lg leading-relaxed text-white/85" data-revelar style="--i:1">{p.text}</p>
+				<ul class="mt-8 space-y-3">
+					{
+						text.cta.points.map((point, index) => (
+							<li class="flex items-center gap-3 font-semibold" data-revelar style={`--i:${index + 2}`}>
+								<span aria-hidden="true" class="grid size-6 place-items-center rounded-full bg-terracota text-sm">✓</span>
+								{point}
+							</li>
+						))
+					}
+				</ul>
+
+				<!-- Solo con sesión: favoritos y regalos -->
+				<div class="mt-10 space-y-8" data-personal hidden>
+					<section aria-labelledby="cotizar-favoritos">
+						<h2 id="cotizar-favoritos" class="flex items-center gap-2 text-sm font-bold tracking-wide text-white/80 uppercase">
+							<svg class="h-4 w-4 text-[#f6b08f]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.5-9.2C1.2 8.1 3.3 4.5 6.8 4.5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8-2 4.6-9.5 9.2-9.5 9.2z"></path></svg>
+							{p.favorites}
+						</h2>
+						<ul class="mt-3 flex flex-wrap gap-2" data-favoritos></ul>
+						<p class="mt-3 text-sm text-white/70" data-sin-favoritos hidden>
+							{p.favoritesEmpty}
+							<a href={toursPath[lang]} class="ml-1 font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white">{p.seeTours}</a>
+						</p>
+					</section>
+					<section aria-labelledby="cotizar-regalos" data-bloque-regalos hidden>
+						<h2 id="cotizar-regalos" class="flex items-center gap-2 text-sm font-bold tracking-wide text-white/80 uppercase">
+							<svg class="h-4 w-4 text-[#f6b08f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"></path><path d="M3 7h18v4H3z"></path><path d="M12 7v14"></path></svg>
+							{p.gifts}
+						</h2>
+						<ul class="mt-3 grid gap-2.5" data-regalos></ul>
+					</section>
+				</div>
+			</div>
+
+			<div id="cotizar" class="scroll-mt-28">
+				<QuoteForm client:load lang={lang} tours={tours.map((tour) => ({ id: tour.id, title: tour.title }))} text={text.quote} />
+			</div>
+		</div>
+	</section>
+
+	<script type="application/json" id="cotizar-fichas" set:html={JSON.stringify(fichas).replace(/</g, "\\u003c")} />
+	<template data-textos-cotizar>
+		<span data-clave="apply">{p.apply}</span>
+		<span data-clave="applied">{p.applied}</span>
+		<span data-clave="anyTour">{p.anyTour}</span>
+		<span data-clave="off">{p.off}</span>
+	</template>
+</Layout>
+
+<script>
+	import { alCambiarSesion, cargarSesion, EVENTO_REGALO, primerNombre, type Regalo, type RegaloElegido } from "../lib/sesion";
+
+	const fichas = JSON.parse(document.getElementById("cotizar-fichas")?.textContent ?? "{}") as Record<string, { titulo: string; destino: string; dias: string }>;
+	const textos = Object.fromEntries(
+		[...(document.querySelector<HTMLTemplateElement>("[data-textos-cotizar]")?.content.querySelectorAll<HTMLElement>("[data-clave]") ?? [])].map((e) => [e.dataset.clave!, e.textContent ?? ""]),
+	);
+	const titulo = document.querySelector<HTMLElement>("[data-titulo]")!;
+	const personal = document.querySelector<HTMLElement>("[data-personal]")!;
+	const listaFavoritos = document.querySelector<HTMLElement>("[data-favoritos]")!;
+	const listaRegalos = document.querySelector<HTMLElement>("[data-regalos]")!;
+	const params = new URLSearchParams(location.search);
+	let regaloAplicado: number | null = null;
+	let tourElegido = params.get("tour") ?? "";
+
+	const crear = (tag: string, clase = "", texto = "") => {
+		const el = document.createElement(tag);
+		if (clase) el.className = clase;
+		if (texto) el.textContent = texto;
+		return el;
+	};
+
+	// Favoritos: un toque elige el tour en el formulario (QuoteForm escucha [data-cotizar-tour]).
+	function fichaFavorito(id: number) {
+		const ficha = fichas[id];
+		if (!ficha) return null;
+		const li = crear("li");
+		const boton = crear("button", "cotizar-ficha flex items-center gap-2 rounded-full border border-white/25 bg-white/10 py-1.5 pr-4 pl-1.5 text-left text-sm backdrop-blur-sm transition hover:border-white/60 hover:bg-white/20") as HTMLButtonElement;
+		boton.type = "button";
+		boton.dataset.cotizarTour = String(id);
+		boton.setAttribute("aria-pressed", String(String(id) === tourElegido));
+		const corazon = crear("span", "grid h-7 w-7 shrink-0 place-items-center rounded-full bg-terracota text-xs", "♥");
+		corazon.setAttribute("aria-hidden", "true");
+		const textosFicha = crear("span", "leading-tight");
+		textosFicha.append(crear("span", "block font-semibold", ficha.titulo), crear("span", "block text-xs text-white/70", `${ficha.destino} · ${ficha.dias}`));
+		boton.append(corazon, textosFicha);
+		li.append(boton);
+		return li;
+	}
+
+	// Regalos: «Aplicar» lo deja en el formulario (y elige su tour, si es para uno).
+	function fichaRegalo(regalo: Regalo) {
+		const li = crear("li", "cotizar-regalo flex items-center gap-3 rounded-2xl bg-white/95 p-3 text-tinta shadow-lg");
+		li.dataset.regalo = String(regalo.id);
+		const sello = crear("span", "grid h-12 w-12 shrink-0 place-content-center rounded-xl bg-terracota/10 text-center font-display font-extrabold text-terracota");
+		sello.textContent = regalo.descuento ? `${regalo.descuento}%` : "🎁";
+		const cuerpo = crear("span", "min-w-0 flex-1 leading-tight");
+		cuerpo.append(
+			crear("span", "block font-semibold", regalo.titulo),
+			crear("span", "mt-0.5 block truncate text-xs text-musgo", regalo.tour ? regalo.tour_titulo : textos.anyTour),
+		);
+		const boton = crear("button", "shrink-0 rounded-full border border-terracota px-3.5 py-1.5 text-sm font-semibold text-terracota transition-colors hover:bg-terracota hover:text-white aria-pressed:bg-terracota aria-pressed:text-white", textos.apply) as HTMLButtonElement;
+		boton.type = "button";
+		boton.dataset.aplicarRegalo = String(regalo.id);
+		boton.dataset.titulo = regalo.titulo;
+		if (regalo.tour) boton.dataset.cotizarTour = String(regalo.tour);
+		li.append(sello, cuerpo, boton);
+		return li;
+	}
+
+	function aplicar(regalo: RegaloElegido | null) {
+		if (regalo) document.documentElement.dataset.regaloElegido = JSON.stringify(regalo);
+		else delete document.documentElement.dataset.regaloElegido;
+		document.dispatchEvent(new CustomEvent(EVENTO_REGALO, { detail: regalo }));
+	}
+	function pintarAplicado() {
+		for (const boton of listaRegalos.querySelectorAll<HTMLButtonElement>("[data-aplicar-regalo]")) {
+			const activo = Number(boton.dataset.aplicarRegalo) === regaloAplicado;
+			boton.setAttribute("aria-pressed", String(activo));
+			boton.textContent = activo ? `✓ ${textos.applied}` : textos.apply;
+		}
+	}
+	function pintarFavoritoElegido() {
+		for (const boton of listaFavoritos.querySelectorAll<HTMLButtonElement>("[data-cotizar-tour]")) {
+			boton.setAttribute("aria-pressed", String(boton.dataset.cotizarTour === tourElegido));
+		}
+	}
+
+	document.addEventListener(EVENTO_REGALO, (event) => {
+		regaloAplicado = (event as CustomEvent<RegaloElegido | null>).detail?.id ?? null;
+		pintarAplicado();
+	});
+	document.addEventListener("click", (event) => {
+		const objetivo = event.target as HTMLElement;
+		const aplicarBoton = objetivo.closest<HTMLButtonElement>("[data-aplicar-regalo]");
+		if (aplicarBoton) {
+			const id = Number(aplicarBoton.dataset.aplicarRegalo);
+			aplicar(id === regaloAplicado ? null : { id, titulo: aplicarBoton.dataset.titulo ?? "" });
+		}
+		const tour = objetivo.closest<HTMLElement>("[data-cotizar-tour]");
+		if (tour) {
+			tourElegido = tour.dataset.cotizarTour ?? "";
+			pintarFavoritoElegido();
+		}
+	});
+	// Si el viajero cambia el tour en el formulario, la ficha elegida se actualiza.
+	document.addEventListener("change", (event) => {
+		const select = event.target as HTMLElement;
+		if (select.id === "quote-tour") {
+			tourElegido = (select as HTMLSelectElement).value;
+			pintarFavoritoElegido();
+		}
+	});
+
+	let primeraVez = true;
+	alCambiarSesion((sesion) => {
+		personal.hidden = !sesion.user;
+		if (!sesion.user) return;
+		titulo.textContent = (titulo.dataset.plantilla ?? "").replace("{nombre}", primerNombre(sesion.user));
+		const favoritos = sesion.favoritos.map(fichaFavorito).filter((li): li is HTMLLIElement => li !== null);
+		listaFavoritos.replaceChildren(...favoritos);
+		listaFavoritos.hidden = favoritos.length === 0;
+		document.querySelector<HTMLElement>("[data-sin-favoritos]")!.hidden = favoritos.length > 0;
+		const regalos = sesion.regalos ?? [];
+		listaRegalos.replaceChildren(...regalos.map(fichaRegalo));
+		document.querySelector<HTMLElement>("[data-bloque-regalos]")!.hidden = regalos.length === 0;
+		// ?regalo=ID (desde «Usar en mi cotización»): se aplica al llegar.
+		if (primeraVez) {
+			primeraVez = false;
+			const pedido = regalos.find((r) => String(r.id) === params.get("regalo"));
+			if (pedido) aplicar({ id: pedido.id, titulo: pedido.titulo });
+		}
+		pintarAplicado();
+		pintarFavoritoElegido();
+	});
+	cargarSesion();
+</script>
+
+<style>
+	.cotizar-ficha[aria-pressed="true"] {
+		border-color: white;
+		background: rgb(255 255 255 / 0.25);
+		box-shadow: 0 0 0 2px var(--color-terracota);
+	}
+</style>

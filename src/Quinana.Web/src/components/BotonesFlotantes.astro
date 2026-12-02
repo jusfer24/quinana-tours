@@ -5,7 +5,7 @@
 // - Favoritos y Recomendados: llevan a su bloque de la sección «Para ti». Mientras se ve la
 //   portada se ocultan para no tapar su carrusel (solo queda el regalo).
 // Los datos vienen de /api/auth/me/ (lib/sesion.ts); el panel se arma con textContent.
-import { t, type Lang } from "../i18n/ui";
+import { cotizarPath, t, type Lang } from "../i18n/ui";
 
 interface Props {
 	lang: Lang;
@@ -19,7 +19,7 @@ const insignia =
 	"absolute -top-1 -right-1 grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-extrabold ring-2 ring-white empty:hidden";
 ---
 
-<div class="flotantes fixed right-4 bottom-5 z-50 sm:right-6 sm:bottom-6" data-flotantes hidden>
+<div class="flotantes fixed right-4 bottom-5 z-50 sm:right-6 sm:bottom-6" data-flotantes data-pagina-cotizar={cotizarPath[lang]} hidden>
 	<!-- Panel de regalos -->
 	<section
 		id="panel-regalos"
@@ -82,7 +82,6 @@ const insignia =
 		<span data-clave="validUntil">{f.validUntil}</span>
 		<span data-clave="isNew">{f.isNew}</span>
 		<span data-clave="use">{f.use}</span>
-		<span data-clave="useMessage">{f.useMessage}</span>
 	</template>
 </div>
 
@@ -134,9 +133,9 @@ const insignia =
 			li.append(datos);
 
 			const usar = crear("a", "mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-terracota hover:underline", `${textos.use} →`) as HTMLAnchorElement;
-			usar.href = "#cotizar";
-			usar.dataset.cotizarTour = regalo.tour ? String(regalo.tour) : "";
-			usar.dataset.cotizarMensaje = textos.useMessage.replace("{titulo}", regalo.titulo);
+			// En la página de cotizar el regalo queda aplicado (y elegido su tour, si es para uno).
+			const destino = new URLSearchParams({ regalo: String(regalo.id), ...(regalo.tour ? { tour: String(regalo.tour) } : {}) });
+			usar.href = `${raiz.dataset.paginaCotizar}?${destino}`;
 			usar.addEventListener("click", () => cerrar());
 			li.append(usar);
 			return li;

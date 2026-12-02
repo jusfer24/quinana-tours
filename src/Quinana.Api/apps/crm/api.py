@@ -1,6 +1,8 @@
 """API pública para solicitar una cotización desde el sitio Astro (formulario "Solicitar cotización").
 
-No pide sesión: cualquier visitante puede enviarla. Se protege con:
+No pide sesión: cualquier visitante puede enviarla. Con sesión, la cotización queda ligada a
+la cuenta del viajero y puede aplicar uno de sus regalos vigentes ("regalo": id de la entrega).
+Se protege con:
 - CSRF: el sitio pide el token en /api/auth/csrf/ y lo manda en X-CSRFToken (igual que el login).
 - Límite de envíos por IP (DEFAULT_THROTTLE_RATES["cotizaciones"] en settings).
 - Campo trampa "website": invisible para personas; si llega con algo, es un bot y se
@@ -20,7 +22,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from tours.models import Contacto, LeadCotizacion, Tour
+from tours.models import Contacto, LeadCotizacion, RegaloEntregado, Tour
 
 from . import origenes, services
 
@@ -40,6 +42,8 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
     # aquí se traduce a una etiqueta del CRM. Nunca se guarda tal cual lo que venga del
     # navegador: ver crm/origenes.py.
     origen = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    # Regalo del viajero con sesión (id de su RegaloEntregado). Solo uno suyo y vigente.
+    regalo = serializers.IntegerField(required=False, allow_null=True)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -68,6 +72,17 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
             raise serializers.ValidationError("Elige una fecha a partir de mañana.")
         return value
 
+    def validate_regalo(self, value):
+        if value is None:
+            return None
+        usuario = self.context.get("usuario")
+        entrega = None
+        if usuario is not None and usuario.is_authenticated:
+            entrega = RegaloEntregado.objects.vigentes().filter(pk=value, usuario=usuario).select_related("regalo").first()
+        if entrega is None:
+            raise serializers.ValidationError("Ese regalo ya no está disponible.")
+        return entrega.regalo
+
     def validate_telefono(self, value):
         value = value.strip()
         if value and sum(c.isdigit() for c in value) < 7:
@@ -84,6 +99,8 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
             fecha_estimada=data["fecha"],
             mensaje=data.get("mensaje", "").strip(),
             origen_lead=origenes.normalizar(data.get("origen")),
+            usuario=self.context["usuario"] if getattr(self.context.get("usuario"), "is_authenticated", False) else None,
+            regalo=data.get("regalo"),
         )
         telefono = data.get("telefono", "")
         Contacto.objects.create(
@@ -106,7 +123,7 @@ class SolicitudCotizacionView(APIView):
     def post(self, request):
         if request.data.get("website"):
             return Response(status=status.HTTP_201_CREATED)  # bot: se ignora en silencio
-        serializer = SolicitudCotizacionSerializer(data=request.data)
+        serializer = SolicitudCotizacionSerializer(data=request.data, context={"usuario": request.user})
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(status=status.HTTP_201_CREATED)

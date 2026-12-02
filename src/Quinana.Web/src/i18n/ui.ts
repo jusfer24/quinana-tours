@@ -8,6 +8,8 @@ export type Lang = keyof typeof languages;
 export const homePath: Record<Lang, string> = { es: "/", en: "/en/" };
 /** Página con todos los tours y sus filtros. */
 export const toursPath: Record<Lang, string> = { es: "/tours/", en: "/en/tours/" };
+/** Página para solicitar una cotización (la usan los viajeros con sesión). */
+export const cotizarPath: Record<Lang, string> = { es: "/cotizar/", en: "/en/cotizar/" };
 
 export const ui = {
 	es: {
@@ -141,7 +143,6 @@ export const ui = {
 				validUntil: "Válido hasta el",
 				isNew: "Nuevo",
 				use: "Usar en mi cotización",
-				useMessage: "Quiero usar mi regalo: «{titulo}».",
 				close: "Cerrar",
 				unread: (n: number) => (n === 1 ? "1 regalo nuevo" : `${n} regalos nuevos`),
 			},
@@ -228,6 +229,22 @@ export const ui = {
 			login: "Ya tengo cuenta",
 		},
 		// Formulario "Solicitar cotización" (isla React). {name} y {email} se reemplazan al enviar.
+		quotePage: {
+			metaTitle: "Solicita tu cotización | Quinana Tours",
+			metaDescription: "Cuéntanos tu viaje y un experto local te responde en menos de 24 horas con una propuesta a tu medida.",
+			eyebrow: "Tu próximo viaje",
+			title: "Solicita tu cotización",
+			titleUser: "{nombre}, armemos tu próximo viaje",
+			text: "Elige un tour, dinos cuándo y con quién viajas, y un experto local te arma la propuesta.",
+			favorites: "Elige uno de tus favoritos",
+			favoritesEmpty: "Aún no guardas favoritos.",
+			seeTours: "Ver tours",
+			gifts: "Aplica uno de tus regalos",
+			apply: "Aplicar",
+			applied: "Aplicado",
+			anyTour: "En cualquier tour",
+			off: "de descuento",
+		},
 		quote: {
 			title: "Solicita tu cotización",
 			name: "Nombre completo",
@@ -257,7 +274,11 @@ export const ui = {
 				message: "El mensaje puede tener hasta 2000 caracteres.",
 				rateLimit: "Recibimos varias solicitudes desde tu conexión. Inténtalo de nuevo en una hora.",
 				generic: "No pudimos enviar tu solicitud. Revisa tu conexión e inténtalo de nuevo.",
+				regalo: "Ese regalo ya no está disponible.",
 			},
+			giftApplied: "Regalo aplicado",
+			removeGift: "Quitar el regalo",
+			signedInAs: "Con tu cuenta:",
 		},
 		footer: {
 			about: "Turismo receptivo en Ecuador. Te acercamos a Galápagos, los Andes, la Amazonía y la Costa con viajes armados a tu medida.",
@@ -399,7 +420,6 @@ export const ui = {
 				validUntil: "Valid until",
 				isNew: "New",
 				use: "Use it in my quote",
-				useMessage: "I'd like to use my gift: “{titulo}”.",
 				close: "Close",
 				unread: (n: number) => (n === 1 ? "1 new gift" : `${n} new gifts`),
 			},
@@ -484,6 +504,22 @@ export const ui = {
 			register: "Create an account",
 			login: "I have an account",
 		},
+		quotePage: {
+			metaTitle: "Request your quote | Quinana Tours",
+			metaDescription: "Tell us about your trip and a local expert will reply within 24 hours with a tailor-made proposal.",
+			eyebrow: "Your next trip",
+			title: "Request your quote",
+			titleUser: "{nombre}, let's plan your next trip",
+			text: "Pick a tour, tell us when and who you're traveling with, and a local expert will put together your proposal.",
+			favorites: "Pick one of your favorites",
+			favoritesEmpty: "You haven't saved any favorites yet.",
+			seeTours: "See tours",
+			gifts: "Apply one of your gifts",
+			apply: "Apply",
+			applied: "Applied",
+			anyTour: "On any tour",
+			off: "off",
+		},
 		quote: {
 			title: "Request your quote",
 			name: "Full name",
@@ -513,7 +549,11 @@ export const ui = {
 				message: "The message can be up to 2000 characters.",
 				rateLimit: "We received several requests from your connection. Please try again in an hour.",
 				generic: "We could not send your request. Check your connection and try again.",
+				regalo: "That gift is no longer available.",
 			},
+			giftApplied: "Gift applied",
+			removeGift: "Remove gift",
+			signedInAs: "With your account:",
 		},
 		footer: {
 			about: "Inbound travel in Ecuador. We take you to the Galápagos, the Andes, the Amazon and the coast on trips built around you.",

@@ -3,7 +3,7 @@
 // viajeros vuelven a la portada y el equipo entra al panel interno (CRM).
 // En móvil el menú se abre con <details>, sin JavaScript.
 // Con sesión iniciada, el script cambia «Iniciar sesión» por «Hola, {nombre}» (ver lib/sesion.ts).
-import { homePath, t, toursPath, type Lang } from "../i18n/ui";
+import { cotizarPath, homePath, t, toursPath, type Lang } from "../i18n/ui";
 import Logo from "./Logo.astro";
 
 interface Props {
@@ -24,7 +24,7 @@ const links = [
 ];
 ---
 
-<header class="sticky top-0 z-50 border-b border-borde/60 bg-white/95 backdrop-blur-md">
+<header class="sticky top-0 z-50 border-b border-borde/60 bg-white/95 backdrop-blur-md" data-pagina-cotizar={cotizarPath[lang]}>
 	<div class="mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
 		<Logo lang={lang} priority />
 
@@ -132,7 +132,7 @@ const links = [
 
 <script>
 	// Con sesión: cambia «Iniciar sesión» por «Hola, {nombre}» y su menú (favoritos y salir).
-	import { alCambiarSesion, cargarSesion, cerrarSesion, primerNombre } from "../lib/sesion";
+	import { alCambiarSesion, cargarSesion, cerrarSesion, primerNombre, sesionActual } from "../lib/sesion";
 
 	alCambiarSesion(({ user }) => {
 		for (const el of document.querySelectorAll<HTMLElement>("[data-sesion-entrar]")) el.hidden = Boolean(user);
@@ -154,6 +154,21 @@ const links = [
 	document.addEventListener("click", (e) => {
 		if (cuenta?.open && (!cuenta.contains(e.target as Node) || (e.target as HTMLElement).closest("[data-sesion-cerrar-menu]"))) cuenta.open = false;
 	});
+
+	// Con sesión, «Solicitar cotización» / «Consultar» (enlaces a #cotizar) llevan a la página de
+	// cotizar, personalizada, con el tour elegido. Sin sesión siguen al formulario de la portada.
+	const paginaCotizar = document.querySelector<HTMLElement>("[data-pagina-cotizar]")?.dataset.paginaCotizar ?? "/cotizar/";
+	document.addEventListener(
+		"click",
+		(event) => {
+			const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href*="#cotizar"]');
+			if (!link || !sesionActual().user || location.pathname === paginaCotizar) return;
+			event.preventDefault();
+			const tour = link.dataset.cotizarTour || new URL(link.href).searchParams.get("tour");
+			location.href = tour ? `${paginaCotizar}?tour=${encodeURIComponent(tour)}` : paginaCotizar;
+		},
+		{ capture: true },
+	);
 
 	cargarSesion();
 </script>

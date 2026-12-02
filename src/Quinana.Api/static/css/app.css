@@ -3097,3 +3097,13 @@ a.hbar-row:hover,
 }
 
 /* Los filtros envían solos al cambiar (ver tour_list.html); el botón queda para teclado. */
+
+/* Detalle de cotización: cuenta del viajero y regalo aplicado. */
+.lead-regalo {
+  margin: 1rem 0 0;
+  padding: .75rem 1rem;
+  border-radius: .75rem;
+  background: #fbf1ec;
+  color: #7a3517;
+  font-size: .92rem;
+}

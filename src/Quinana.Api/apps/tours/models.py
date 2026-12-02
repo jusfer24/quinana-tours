@@ -435,6 +435,16 @@ class LeadCotizacion(models.Model):
     # Lo que el cliente escribió al pedir la cotización (intereses, dudas, presupuesto).
     mensaje = models.TextField("mensaje del cliente", blank=True)
 
+    # Si la pidió con su cuenta del sitio: el viajero y el regalo que aplicó (si alguno).
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="cotizaciones", verbose_name="cuenta del viajero",
+    )
+    regalo = models.ForeignKey(
+        "Regalo", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="cotizaciones", verbose_name="regalo aplicado",
+    )
+
     # Cuándo llegó la solicitud: ordena el CRM y detecta las que llevan días sin atender.
     created_at = models.DateTimeField("fecha de solicitud", default=timezone.now, editable=False)
 

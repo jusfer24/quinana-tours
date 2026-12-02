@@ -26,6 +26,14 @@ export interface Sesion {
 }
 
 const EVENTO = "quinana:sesion";
+
+/** Regalo aplicado a una cotización (id de la entrega al viajero) y el evento que lo avisa
+ *  entre la página de cotizar y el formulario (QuoteForm). */
+export interface RegaloElegido {
+	id: number;
+	titulo: string;
+}
+export const EVENTO_REGALO = "quinana:regalo";
 let actual: Sesion = { user: null, favoritos: [], recomendados: [], regalos: [] };
 let cargando: Promise<Sesion> | null = null;
 

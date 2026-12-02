@@ -174,7 +174,8 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 
 	<!-- ===================== Solicitar cotización ===================== -->
 	<!-- Formulario en React (QuoteForm) que crea la cotización en el CRM de Django. -->
-	<section id="cotizar" class="relative isolate overflow-hidden bg-selva">
+	<!-- Con sesión se oculta: los viajeros con cuenta cotizan en /cotizar/ (ver SiteHeader). -->
+	<section id="cotizar" class="relative isolate overflow-hidden bg-selva" data-solo-sin-sesion>
 		<Image
 			src={banner}
 			alt={text.cta.imageAlt}
@@ -225,7 +226,6 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 	document.addEventListener("click", (event) => {
 		const link = (event.target as HTMLElement).closest<HTMLElement>("[data-cotizar-tour]");
 		if (link?.dataset.cotizarTour) document.documentElement.dataset.tourElegido = link.dataset.cotizarTour;
-		if (link?.dataset.cotizarMensaje) document.documentElement.dataset.mensajeElegido = link.dataset.cotizarMensaje;
 	});
 
 	// «Ver sus tours» (portada) y los puntos del perfil de altitud: todos los tours de esa región.

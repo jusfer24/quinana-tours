@@ -3,6 +3,8 @@
 // (POST /api/cotizaciones/), que crea la cotización en el CRM.
 // Los textos llegan por props desde src/i18n/ui.ts para servir en español e inglés.
 // Los botones "Consultar" de cada tour ([data-cotizar-tour]) preseleccionan su tour aquí.
+// Con sesión, nombre y correo vienen de la cuenta, y se puede aplicar un regalo: la página lo
+// avisa con el evento «quinana:regalo» (o <html data-regalo-elegido> si el formulario aún no estaba).
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +13,7 @@ import { useForm } from "react-hook-form";
 import { trackOrigin } from "../lib/attribution";
 import { z } from "zod";
 import { ApiError, post } from "../lib/api";
+import { cargarSesion, EVENTO_REGALO, type RegaloElegido } from "../lib/sesion";
 import type { ui } from "../i18n/ui";
 
 type Texts = (typeof ui)["es"]["quote"] | (typeof ui)["en"]["quote"];
@@ -22,6 +25,7 @@ interface Props {
 }
 
 const MAX_TRAVELERS = 30;
+
 
 /** Fecha en formato AAAA-MM-DD (hora local), a `days` días de hoy. */
 function isoDate(days: number): string {
@@ -71,11 +75,14 @@ const inputClass =
 
 export default function QuoteForm({ lang, tours, text }: Props) {
 	const [sent, setSent] = useState<{ name: string; email: string } | null>(null);
+	const [regalo, setRegalo] = useState<RegaloElegido | null>(null);
+	const [cuenta, setCuenta] = useState<string | null>(null);
 	const successRef = useRef<HTMLHeadingElement>(null);
 	const {
 		register,
 		handleSubmit,
 		setValue,
+		getValues,
 		setError,
 		reset,
 		formState: { errors, isSubmitting },
@@ -87,22 +94,41 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 	// "Consultar" en una tarjeta de tour: deja ese tour elegido en el formulario.
 	// El formulario se activa al llegar a él (client:visible), así que el clic suele ocurrir antes:
 	// la página guarda el tour en <html data-tour-elegido> y aquí se lee al activarse.
-	// Un regalo («Usar en mi cotización») además deja escrito el regalo en el mensaje
-	// ([data-cotizar-mensaje], o <html data-mensaje-elegido> si el formulario aún no estaba activo).
 	useEffect(() => {
 		// También desde otra página: /?tour=12#cotizar (p. ej. desde la página de todos los tours).
 		const pendiente = document.documentElement.dataset.tourElegido ?? new URLSearchParams(location.search).get("tour") ?? undefined;
 		if (pendiente) setValue("tour", pendiente, { shouldValidate: true });
-		const mensaje = document.documentElement.dataset.mensajeElegido;
-		if (mensaje) setValue("message", mensaje);
 		function onClick(event: MouseEvent) {
 			const link = (event.target as HTMLElement).closest<HTMLElement>("[data-cotizar-tour]");
 			if (link) setValue("tour", link.dataset.cotizarTour ?? "", { shouldValidate: true });
-			if (link?.dataset.cotizarMensaje) setValue("message", link.dataset.cotizarMensaje);
 		}
 		document.addEventListener("click", onClick);
 		return () => document.removeEventListener("click", onClick);
 	}, [setValue]);
+
+	// Con sesión: nombre y correo de la cuenta (si el viajero aún no escribió otros).
+	useEffect(() => {
+		cargarSesion().then(({ user }) => {
+			if (!user) return;
+			setCuenta(user.email);
+			if (!getValues("name")) setValue("name", user.full_name);
+			if (!getValues("email")) setValue("email", user.email);
+		});
+	}, [getValues, setValue]);
+
+	// Regalo elegido en la página (o antes de que el formulario estuviera activo).
+	useEffect(() => {
+		const pendiente = document.documentElement.dataset.regaloElegido;
+		if (pendiente) setRegalo(JSON.parse(pendiente) as RegaloElegido);
+		const alElegir = (event: Event) => setRegalo((event as CustomEvent<RegaloElegido | null>).detail);
+		document.addEventListener(EVENTO_REGALO, alElegir);
+		return () => document.removeEventListener(EVENTO_REGALO, alElegir);
+	}, []);
+
+	function quitarRegalo() {
+		delete document.documentElement.dataset.regaloElegido;
+		document.dispatchEvent(new CustomEvent(EVENTO_REGALO, { detail: null }));
+	}
 
 	useEffect(() => {
 		if (sent) successRef.current?.focus();
@@ -122,12 +148,19 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 				// De dónde llegó la visita (Instagram, un buscador, directo…). Django lo traduce
 				// a una etiqueta del CRM; ver src/lib/attribution.ts.
 				origen: trackOrigin(),
+				regalo: regalo?.id ?? null,
 			});
 			setSent({ name: values.name.split(" ")[0], email: values.email });
-			reset();
+			reset({ name: values.name, email: values.email, phone: "", tour: "", travelers: 2, date: "", message: "", website: "" });
+			if (regalo) quitarRegalo();
 		} catch (error) {
 			const fields = error instanceof ApiError ? Object.keys(error.fields) : [];
 			const known = fields.filter((field) => field in API_FIELDS);
+			if (fields.includes("regalo")) {
+				quitarRegalo();
+				setError("root", { message: text.errors.regalo });
+				return;
+			}
 			// Errores por campo: se muestran con el texto del idioma de la página.
 			for (const field of known) {
 				const name = API_FIELDS[field];
@@ -180,6 +213,11 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 			<h3 id="quote-title" className="font-display text-2xl font-extrabold text-selva">
 				{text.title}
 			</h3>
+				{cuenta && (
+					<p className="mt-1 text-sm text-musgo">
+						{text.signedInAs} <span className="font-semibold text-tinta">{cuenta}</span>
+					</p>
+				)}
 
 			<div className="mt-5 grid gap-4 sm:grid-cols-2">
 				<div className="sm:col-span-2">
@@ -258,6 +296,30 @@ export default function QuoteForm({ lang, tours, text }: Props) {
 					<input {...register("website")} id="quote-website" type="text" tabIndex={-1} autoComplete="off" />
 				</div>
 			</div>
+
+			{regalo && (
+				<div className="mt-5 flex items-center gap-3 rounded-xl bg-terracota/10 px-4 py-3 text-sm text-terracota-oscuro" role="status">
+					<svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+						<path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+						<path d="M3 7h18v4H3z" />
+						<path d="M12 7v14" />
+					</svg>
+					<p className="flex-1">
+						<span className="font-semibold">{text.giftApplied}:</span> {regalo.titulo}
+					</p>
+					<button
+						type="button"
+						onClick={quitarRegalo}
+						className="grid size-7 place-items-center rounded-full hover:bg-terracota/15"
+						aria-label={text.removeGift}
+						title={text.removeGift}
+					>
+						<svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+							<path d="M6 6l12 12M18 6L6 18" />
+						</svg>
+					</button>
+				</div>
+			)}
 
 			{errors.root && (
 				<p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">

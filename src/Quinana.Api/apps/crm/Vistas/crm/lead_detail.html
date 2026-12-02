@@ -24,6 +24,13 @@
           <div><dt>Valor estimado</dt><dd>${{ lead.valor_estimado|floatformat:"2g" }} USD<span class="cell-sub">${{ lead.tour.price_usd|floatformat:"2g" }} × {{ lead.numero_pasajeros }} pax</span></dd></div>
         </dl>
 
+        {% if lead.regalo or lead.usuario %}
+          <p class="lead-regalo">
+            {% if lead.usuario %}Pedida con su cuenta del sitio ({{ lead.usuario.email }}).{% endif %}
+            {% if lead.regalo %}<strong>Regalo aplicado:</strong> {{ lead.regalo.titulo }}{% if lead.regalo.descuento_pct %} · {{ lead.regalo.descuento_pct }}% de descuento{% endif %}{% endif %}
+          </p>
+        {% endif %}
+
         {% if lead.mensaje %}
           <h2 class="section-title">Mensaje del cliente</h2>
           <blockquote class="quote">{{ lead.mensaje|linebreaksbr }}</blockquote>
