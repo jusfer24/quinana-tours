@@ -16,7 +16,9 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from tours.models import Favorito, Tour
+from django.db.models import Count
+from django.utils import timezone
+from tours.models import Categoria, Favorito, RegaloEntregado, Tour, recomendar_tours
 
 from .serializers import (
     LoginSerializer,
@@ -48,11 +50,45 @@ def favoritos_de(user):
 
 
 def recomendados_para(user, favoritos=()):
-    """Ids de 3 tours recomendados por sus preferencias (sin los que ya tiene en favoritos)."""
+    """Ids de 3 tours recomendados (sin los que ya tiene en favoritos).
+
+    Se basan en sus preferencias y en sus favoritos: los tipos de viaje de lo que guardó se
+    suman a sus intereses y, si no eligió destino, cuenta el destino que más guardó. Así las
+    recomendaciones aparecen (y cambian) desde el primer «me gusta».
+    """
     perfil = perfil_de(user)
-    if perfil is None:
+    intereses = set(perfil.intereses.values_list("pk", flat=True)) if perfil else set()
+    destino = perfil.destino_preferido_id if perfil else None
+    if favoritos:
+        intereses |= set(Categoria.objects.filter(tours__in=favoritos).values_list("pk", flat=True))
+        if destino is None:
+            mas_guardado = (
+                Tour.objects.filter(pk__in=favoritos).values("destination_id")
+                .annotate(n=Count("pk")).order_by("-n").first()
+            )
+            destino = mas_guardado and mas_guardado["destination_id"]
+    if not intereses and destino is None:
         return []
-    return [tour.pk for tour in perfil.tours_recomendados(limite=RECOMENDADOS, excluir=favoritos)]
+    return [tour.pk for tour in recomendar_tours(intereses, destino, limite=RECOMENDADOS, excluir=favoritos)]
+
+
+def regalos_de(user):
+    """Regalos vigentes del viajero, los más nuevos primero."""
+    entregas = RegaloEntregado.objects.vigentes().filter(usuario=user).select_related("regalo", "regalo__tour")
+    return [
+        {
+            "id": e.pk,
+            "titulo": e.regalo.titulo,
+            "mensaje": e.regalo.mensaje,
+            "descuento": e.regalo.descuento_pct,
+            "tour": e.regalo.tour_id if e.regalo.tour and e.regalo.tour.publicado else None,
+            "tour_titulo": e.regalo.tour.title if e.regalo.tour and e.regalo.tour.publicado else "",
+            "vence": e.regalo.vence.isoformat() if e.regalo.vence else None,
+            "leido": e.leido is not None,
+            "fecha": e.entregado.isoformat(),
+        }
+        for e in entregas
+    ]
 
 
 class CsrfView(APIView):
@@ -151,6 +187,7 @@ class MeView(APIView):
             "perfil": datos_perfil(perfil_de(user)),
             "favoritos": favoritos,
             "recomendados": recomendados_para(user, favoritos),
+            "regalos": regalos_de(user),
         })
 
 
@@ -207,3 +244,21 @@ class FavoritoView(APIView):
     def delete(self, request, tour_id):
         Favorito.objects.filter(usuario=request.user, tour_id=tour_id).delete()
         return FavoritosView().respuesta(request)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class RegalosLeidosView(APIView):
+    """POST /api/auth/regalos/leidos/ {"ids": [..]}: marca como leídos regalos del viajero.
+
+    Sin "ids", marca todos. Responde con la lista de regalos actualizada.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        entregas = RegaloEntregado.objects.filter(usuario=request.user, leido__isnull=True)
+        ids = request.data.get("ids")
+        if isinstance(ids, list):
+            entregas = entregas.filter(pk__in=[i for i in ids if isinstance(i, int)])
+        entregas.update(leido=timezone.now())
+        return Response({"regalos": regalos_de(request.user)})

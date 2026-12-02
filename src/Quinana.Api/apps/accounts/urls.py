@@ -4,6 +4,7 @@ from .views import (
     CsrfView,
     FavoritosView,
     FavoritoView,
+    RegalosLeidosView,
     LoginView,
     LogoutView,
     MeView,
@@ -22,4 +23,5 @@ urlpatterns = [
     path("perfil/", PerfilViajeroView.as_view(), name="api_perfil"),
     path("favoritos/", FavoritosView.as_view(), name="api_favoritos"),
     path("favoritos/<int:tour_id>/", FavoritoView.as_view(), name="api_favorito"),
+    path("regalos/leidos/", RegalosLeidosView.as_view(), name="api_regalos_leidos"),
 ]

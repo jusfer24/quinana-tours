@@ -55,6 +55,17 @@ class FavoritosYRecomendacionesTests(TestCase):
     def test_sin_preferencias_no_hay_recomendaciones(self):
         self.assertEqual(self.client.get("/api/auth/me/").json()["recomendados"], [])
 
+    def test_el_primer_me_gusta_ya_trae_recomendaciones(self):
+        # Sin preferencias: cuentan los tipos de viaje y el destino de lo que guardó.
+        respuesta = self.client.post("/api/auth/favoritos/", {"tour": self.isla_aventura_playa.pk}, format="json")
+        self.assertEqual(respuesta.json()["recomendados"], [self.isla_playa.pk, self.andes_aventura.pk])
+
+    def test_los_favoritos_suman_intereses_a_las_preferencias(self):
+        self.perfil([self.playa])
+        self.assertNotIn(self.andes_aventura.pk, self.client.get("/api/auth/me/").json()["recomendados"])
+        self.client.post("/api/auth/favoritos/", {"tour": self.isla_aventura_playa.pk}, format="json")
+        self.assertIn(self.andes_aventura.pk, self.client.get("/api/auth/me/").json()["recomendados"])
+
     def test_solo_destino_completa_con_sus_tours(self):
         self.perfil([], self.andes)
         self.assertEqual(sorted(self.client.get("/api/auth/me/").json()["recomendados"]), sorted([self.andes_aventura.pk, self.andes_otro.pk]))

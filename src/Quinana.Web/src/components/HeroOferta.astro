@@ -176,8 +176,9 @@ const destellos = Array.from({ length: 12 }, (_, i) => ({
 
 		<!-- ============ Derecha: regalo, tarjetas y controles ============ -->
 		<div class="flex min-w-0 flex-col gap-6 xl:items-end">
-			<!-- Círculo del regalo: texto girando alrededor del botón -->
-			<div class="flex flex-row-reverse items-center justify-start gap-4">
+			<!-- Círculo del regalo: texto girando alrededor del botón. Es la invitación a crear
+			     cuenta: con sesión se oculta (data-solo-sin-sesion, ver SiteHeader). -->
+			<div class="flex flex-row-reverse items-center justify-start gap-4" data-solo-sin-sesion>
 				<div class="oferta-flota relative grid h-32 w-32 shrink-0 place-items-center rounded-full border border-white/20 bg-black/25 backdrop-blur-md md:h-40 md:w-40">
 					<svg class="oferta-anillo absolute inset-0 h-full w-full text-white" viewBox="0 0 200 200" aria-hidden="true">
 						<defs>

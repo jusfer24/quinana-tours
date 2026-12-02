@@ -691,37 +691,44 @@ class PerfilViajero(models.Model):
         )
 
     def tours_recomendados(self, limite=6, excluir=()):
-        """Tours publicados que encajan con el viajero, los que más primero.
+        """Tours publicados que encajan con el viajero (ver recomendar_tours)."""
+        return recomendar_tours(
+            self.intereses.values_list("pk", flat=True), self.destino_preferido_id, limite, excluir
+        )
 
-        Orden: los que comparten más intereses (y, entre ellos, los de su destino preferido);
-        si no alcanzan, se completa con tours de su destino preferido. `excluir`: ids que no
-        se recomiendan (p. ej. los que ya tiene en favoritos).
-        """
-        intereses = list(self.intereses.values_list("pk", flat=True))
-        publicados = Tour.objects.filter(publicado=True).exclude(pk__in=list(excluir))
-        elegidos = []
-        if intereses:
-            consulta = (
-                publicados.filter(categorias__in=intereses)
-                .annotate(coincidencias=models.Count("categorias", filter=Q(categorias__in=intereses), distinct=True))
-                .distinct()
-            )
-            if self.destino_preferido_id:
-                # El destino preferido no excluye: desempata a favor de sus tours.
-                consulta = consulta.annotate(
-                    del_destino=models.Case(
-                        models.When(destination_id=self.destino_preferido_id, then=1),
-                        default=0,
-                        output_field=models.IntegerField(),
-                    )
-                ).order_by("-coincidencias", "-del_destino", "-created_at")
-            else:
-                consulta = consulta.order_by("-coincidencias", "-created_at")
-            elegidos = list(consulta[:limite])
-        if len(elegidos) < limite and self.destino_preferido_id:
-            faltan = publicados.filter(destination_id=self.destino_preferido_id).exclude(pk__in=[t.pk for t in elegidos])
-            elegidos += list(faltan.order_by("-created_at")[: limite - len(elegidos)])
-        return elegidos
+
+def recomendar_tours(intereses, destino_id=None, limite=6, excluir=()):
+    """Tours publicados que encajan con unos intereses (ids de categoría) y un destino.
+
+    Orden: los que comparten más intereses (y, entre ellos, los del destino); si no alcanzan,
+    se completa con tours del destino. `excluir`: ids que no se recomiendan (p. ej. los que
+    el viajero ya tiene en favoritos).
+    """
+    intereses = list(intereses)
+    publicados = Tour.objects.filter(publicado=True).exclude(pk__in=list(excluir))
+    elegidos = []
+    if intereses:
+        consulta = (
+            publicados.filter(categorias__in=intereses)
+            .annotate(coincidencias=models.Count("categorias", filter=Q(categorias__in=intereses), distinct=True))
+            .distinct()
+        )
+        if destino_id:
+            # El destino preferido no excluye: desempata a favor de sus tours.
+            consulta = consulta.annotate(
+                del_destino=models.Case(
+                    models.When(destination_id=destino_id, then=1),
+                    default=0,
+                    output_field=models.IntegerField(),
+                )
+            ).order_by("-coincidencias", "-del_destino", "-created_at")
+        else:
+            consulta = consulta.order_by("-coincidencias", "-created_at")
+        elegidos = list(consulta[:limite])
+    if len(elegidos) < limite and destino_id:
+        faltan = publicados.filter(destination_id=destino_id).exclude(pk__in=[t.pk for t in elegidos])
+        elegidos += list(faltan.order_by("-created_at")[: limite - len(elegidos)])
+    return elegidos
 
 
 # ==========================================================
@@ -741,6 +748,75 @@ class Favorito(models.Model):
 
     def __str__(self):
         return f"{self.usuario} ♥ {self.tour}"
+
+
+# ==========================================================
+# 8b3. REGALO (beneficios que el equipo envía a los viajeros desde el CRM)
+# ==========================================================
+
+class Regalo(models.Model):
+    """Un regalo o beneficio: descuento, tour al que aplica, mensaje y vencimiento.
+
+    Se entrega a uno, varios o todos los viajeros (RegaloEntregado); el viajero lo ve en el
+    círculo de regalos del sitio como una notificación.
+    """
+
+    titulo = models.CharField("título", max_length=120)
+    mensaje = models.TextField("mensaje", max_length=1000)
+    descuento_pct = models.PositiveSmallIntegerField(
+        "descuento (%)", null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+        help_text="Opcional. Porcentaje de descuento que se aplicará al cotizar.",
+    )
+    tour = models.ForeignKey(
+        Tour, on_delete=models.SET_NULL, null=True, blank=True, related_name="regalos",
+        verbose_name="tour al que aplica", help_text="Opcional. Vacío: aplica a cualquier tour.",
+    )
+    vence = models.DateField("vence el", null=True, blank=True, help_text="Opcional. Después de esta fecha el viajero ya no lo ve.")
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="regalos_creados", verbose_name="creado por",
+    )
+    creado = models.DateTimeField("creado el", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado"]
+        verbose_name = "regalo"
+        verbose_name_plural = "regalos"
+
+    def __str__(self):
+        return self.titulo
+
+    @property
+    def vigente(self):
+        return self.vence is None or self.vence >= timezone.localdate()
+
+
+class RegaloEntregadoQuerySet(models.QuerySet):
+    def vigentes(self):
+        return self.filter(Q(regalo__vence__isnull=True) | Q(regalo__vence__gte=timezone.localdate()))
+
+
+class RegaloEntregado(models.Model):
+    """Un regalo en la bandeja de un viajero: cuándo lo leyó."""
+
+    regalo = models.ForeignKey(Regalo, on_delete=models.CASCADE, related_name="entregas", verbose_name="regalo")
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="regalos", verbose_name="viajero",
+    )
+    entregado = models.DateTimeField("entregado el", auto_now_add=True)
+    leido = models.DateTimeField("leído el", null=True, blank=True)
+
+    objects = RegaloEntregadoQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-entregado"]
+        verbose_name = "regalo entregado"
+        verbose_name_plural = "regalos entregados"
+        constraints = [models.UniqueConstraint(fields=["regalo", "usuario"], name="regalo_unico_por_viajero")]
+
+    def __str__(self):
+        return f"{self.regalo} → {self.usuario}"
 
 
 # ==========================================================

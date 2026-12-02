@@ -17,6 +17,7 @@ import RutaViaje from "./RutaViaje.astro";
 import TourDetalle from "./TourDetalle.astro";
 import CorazonFavorito from "./CorazonFavorito.astro";
 import ParaTi from "./ParaTi.astro";
+import BotonesFlotantes from "./BotonesFlotantes.astro";
 import QuoteForm from "./QuoteForm";
 
 interface Props {
@@ -92,6 +93,7 @@ const selectClass =
 
 	<!-- ===================== Para ti: recomendados y favoritos (solo con sesión) ===================== -->
 	<ParaTi lang={lang} />
+	<BotonesFlotantes lang={lang} />
 
 	<!-- ===================== Tours (CRUD de Django) ===================== -->
 	<section id="tours" class="mx-auto max-w-6xl px-4 pt-24 sm:px-6 md:pt-32">
@@ -331,7 +333,7 @@ const selectClass =
 						))
 					}
 				</ul>
-				<p class="mt-10 text-sm text-white/80">
+				<p class="mt-10 text-sm text-white/80" data-solo-sin-sesion>
 					{text.cta.accountPrompt}
 					<a href="/login#registro" class="ml-1 font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white">
 						{text.cta.register}
@@ -361,6 +363,7 @@ const selectClass =
 	document.addEventListener("click", (event) => {
 		const link = (event.target as HTMLElement).closest<HTMLElement>("[data-cotizar-tour]");
 		if (link?.dataset.cotizarTour) document.documentElement.dataset.tourElegido = link.dataset.cotizarTour;
+		if (link?.dataset.cotizarMensaje) document.documentElement.dataset.mensajeElegido = link.dataset.cotizarMensaje;
 	});
 
 	// ---------- Filtro de tours ----------

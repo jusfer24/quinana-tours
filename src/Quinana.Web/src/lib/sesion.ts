@@ -5,15 +5,28 @@
 // (/api/auth/favoritos/) y cada cambio vuelve a avisar con los favoritos y las 3 recomendaciones.
 import { del, get, post } from "./api";
 
+export interface Regalo {
+	id: number;
+	titulo: string;
+	mensaje: string;
+	descuento: number | null;
+	tour: number | null;
+	tour_titulo: string;
+	vence: string | null;
+	leido: boolean;
+	fecha: string;
+}
+
 export interface Sesion {
 	user: { email: string; full_name: string } | null;
 	favoritos: number[];
 	recomendados: number[];
+	regalos: Regalo[];
 	perfil?: { intereses: string[]; destino_preferido: string | null } | null;
 }
 
 const EVENTO = "quinana:sesion";
-let actual: Sesion = { user: null, favoritos: [], recomendados: [] };
+let actual: Sesion = { user: null, favoritos: [], recomendados: [], regalos: [] };
 let cargando: Promise<Sesion> | null = null;
 
 function avisar(sesion: Sesion) {
@@ -27,7 +40,7 @@ export function sesionActual(): Sesion {
 
 export function cargarSesion(): Promise<Sesion> {
 	cargando ??= get<Sesion>("/api/auth/me/").then((datos) => {
-		const sesion: Sesion = { favoritos: [], recomendados: [], ...(datos ?? {}), user: datos?.user ?? null };
+		const sesion: Sesion = { favoritos: [], recomendados: [], regalos: [], ...(datos ?? {}), user: datos?.user ?? null };
 		avisar(sesion);
 		return sesion;
 	});
@@ -49,6 +62,14 @@ export async function alternarFavorito(tourId: number): Promise<boolean> {
 		: await post<Pick<Sesion, "favoritos" | "recomendados">>("/api/auth/favoritos/", { tour: tourId });
 	avisar({ ...actual, ...datos });
 	return true;
+}
+
+/** Marca como leídos los regalos que no lo estaban (al abrir el panel de regalos). */
+export async function marcarRegalosLeidos() {
+	const ids = actual.regalos.filter((r) => !r.leido).map((r) => r.id);
+	if (!actual.user || ids.length === 0) return;
+	const datos = await post<Pick<Sesion, "regalos">>("/api/auth/regalos/leidos/", { ids });
+	avisar({ ...actual, ...datos });
 }
 
 export async function cerrarSesion() {

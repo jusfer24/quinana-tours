@@ -21,7 +21,7 @@ const para = text.forYou;
 	<h2 id="para-ti-titulo" class="mt-1 text-4xl font-extrabold tracking-tight text-selva md:text-5xl" data-plantilla={para.title("{nombre}")}></h2>
 	<p class="mt-4 max-w-2xl text-lg leading-relaxed text-musgo">{para.text}</p>
 
-	<div class="mt-10" data-bloque-recomendados>
+	<div id="para-ti-recomendados" class="mt-10 scroll-mt-28" data-bloque-recomendados>
 		<h3 class="flex items-center gap-2 text-sm font-bold tracking-wide text-musgo uppercase">
 			<svg class="h-4 w-4 text-terracota" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"></path></svg>
 			{para.recommended}
@@ -30,7 +30,7 @@ const para = text.forYou;
 		<p class="mt-6 rounded-2xl bg-crema px-6 py-5 text-musgo" data-sin-recomendados hidden>{para.noPrefs}</p>
 	</div>
 
-	<div class="mt-16">
+	<div id="para-ti-favoritos" class="mt-16 scroll-mt-28">
 		<h3 class="flex items-center gap-2 text-sm font-bold tracking-wide text-musgo uppercase">
 			<svg class="h-4 w-4 text-terracota" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.5-9.2C1.2 8.1 3.3 4.5 6.8 4.5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8-2 4.6-9.5 9.2-9.5 9.2z"></path></svg>
 			{para.favorites}

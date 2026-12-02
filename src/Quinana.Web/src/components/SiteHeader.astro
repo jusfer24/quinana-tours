@@ -24,7 +24,7 @@ const links = [
 
 <header class="sticky top-0 z-50 border-b border-borde/60 bg-white/95 backdrop-blur-md">
 	<div class="mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-		<Logo lang={lang} />
+		<Logo lang={lang} priority />
 
 		<nav aria-label={lang === "es" ? "Principal" : "Main"} class="hidden lg:block">
 			<ul class="flex items-center gap-8 text-sm font-medium text-tinta">
@@ -135,6 +135,8 @@ const links = [
 	alCambiarSesion(({ user }) => {
 		for (const el of document.querySelectorAll<HTMLElement>("[data-sesion-entrar]")) el.hidden = Boolean(user);
 		for (const el of document.querySelectorAll<HTMLElement>("[data-sesion-usuario]")) el.hidden = !user;
+		// Lo que solo tiene sentido sin cuenta (p. ej. el regalo de bienvenida de la portada).
+		for (const el of document.querySelectorAll<HTMLElement>("[data-solo-sin-sesion]")) el.hidden = Boolean(user);
 		if (!user) return;
 		const nombre = primerNombre(user);
 		for (const el of document.querySelectorAll("[data-sesion-nombre]")) el.textContent = nombre;
