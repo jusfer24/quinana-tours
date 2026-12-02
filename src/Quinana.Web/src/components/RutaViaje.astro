@@ -11,7 +11,7 @@ interface Props {
 const { steps } = Astro.props;
 // Cuándo llega la furgoneta a cada parada (s). En escritorio las paradas están equiespaciadas:
 // la 2.ª a mitad del recorrido; con la curva ease-in-out, a mitad de tiempo.
-const DURACION = 3.6;
+const DURACION = 5.5;
 const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DURACION : 0);
 ---
 
@@ -114,8 +114,10 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 
 	/* ---------- Furgoneta ---------- */
 	/* Su centro (2.25rem) coincide con el centro de cada parada (1.25rem desde su borde). */
+	/* z-index: pasa por encima de las paradas, no por debajo. */
 	.ruta-van {
 		left: -1rem;
+		z-index: 10;
 	}
 	.ruta-rueda {
 		transform-box: fill-box;
@@ -170,12 +172,17 @@ const llegada = (i: number) => (steps.length > 1 ? (i / (steps.length - 1)) * DU
 			left: -1rem;
 		}
 		to {
-			left: calc((200% + 4rem) / 3 - 1rem);
+			left: var(--estacionada);
 		}
 	}
-	/* Sin animación (estado final): la furgoneta ya está en la última parada. */
+	/* Al final se estaciona justo a la derecha de la última parada (no encima: taparía su número).
+	   Centro de la parada = (200% + 4rem) / 3 + 1.25rem; + 1.25rem de radio + 0.5rem de aire. */
+	.ruta-pista {
+		--estacionada: calc((200% + 4rem) / 3 + 3rem);
+	}
+	/* Sin animación (estado final): la furgoneta ya está estacionada. */
 	.ruta-van {
-		left: calc((200% + 4rem) / 3 - 1rem);
+		left: var(--estacionada);
 	}
 	[data-viaje="esperando"] .ruta-van {
 		left: -1rem;

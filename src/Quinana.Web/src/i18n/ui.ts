@@ -32,7 +32,6 @@ export const ui = {
 			favorites: "Mis favoritos",
 			logout: "Cerrar sesión",
 		},
-		logoTagline: "Ecuador a tu medida",
 		hero: {
 			imageAlt: "Laguna del Quilotoa, un lago de cráter turquesa rodeado de montañas en los Andes de Ecuador",
 			// Portada (HeroOferta.astro): cada tarjeta de destino cambia el fondo. El descuento solo
@@ -314,7 +313,6 @@ export const ui = {
 			favorites: "My favorites",
 			logout: "Sign out",
 		},
-		logoTagline: "Ecuador, your way",
 		hero: {
 			imageAlt: "Quilotoa Lagoon, a turquoise crater lake surrounded by mountains in the Ecuadorian Andes",
 			h1: "Tailor-made tours across Ecuador",

@@ -1,5 +1,5 @@
 ---
-import { Image } from "astro:assets";
+import { Font, Image } from "astro:assets";
 import LoginForm from "../components/LoginForm.astro";
 import RecoverForm from "../components/RecoverForm.astro";
 import RegisterForm from "../components/RegisterForm.astro";
@@ -58,6 +58,9 @@ const slides = [
 		<title>Acceso · Quinana Tours</title>
 		<meta name="description" content="Inicia sesión o crea tu cuenta en Quinana Tours." />
 		<meta name="robots" content="noindex" />
+		<!-- Mismas fuentes que el resto del sitio (astro.config.mjs) -->
+		<Font cssVariable="--font-bricolage" preload />
+		<Font cssVariable="--font-instrument" preload />
 	</head>
 	<body>
 		<main class="access-page" data-view="welcome">
@@ -140,7 +143,7 @@ const slides = [
 							<LoginForm />
 							<p class="staff-entry">
 								¿Eres del equipo Quinana?
-								<button type="button" class="auth-link" data-go="staff">Ingresar al panel (CRM)</button>
+								<button type="button" class="auth-link" data-go="staff">Ingresar al panel</button>
 							</p>
 						</div>
 						<div role="tabpanel" id="panel-register" aria-labelledby="tab-register" hidden>
@@ -322,7 +325,7 @@ const slides = [
 	body {
 		margin: 0;
 		min-height: 100%;
-		font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+		font-family: var(--font-instrument), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 		color: var(--color-text);
 		background: var(--color-page);
 	}
@@ -449,6 +452,12 @@ const slides = [
 	}
 
 	/* Marca fija en la esquina superior izquierda. */
+	.brand,
+	.welcome h1,
+	.panel-title {
+		font-family: var(--font-bricolage), system-ui, sans-serif;
+	}
+
 	.brand {
 		position: absolute;
 		top: 1.4rem;
