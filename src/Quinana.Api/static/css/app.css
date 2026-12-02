@@ -3599,3 +3599,133 @@ button.link.link--sm {
   margin-top: 0.35rem;
 }
 
+
+/* ======================================================================
+   Equipo (crm/equipo_*.html)
+   ====================================================================== */
+.persona {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.persona > span:last-child {
+  display: grid;
+}
+.persona-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  font-weight: 800;
+  color: #fff;
+  background: var(--color-text-soft);
+  border-radius: 999px;
+}
+.persona-avatar--super,
+.persona-avatar--administracion {
+  background: var(--color-primary);
+}
+.persona-avatar--ventas {
+  background: var(--color-accent);
+}
+.persona-avatar--catalogo {
+  background: #2f6f8f;
+}
+.rol {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-text-soft);
+  background: #efebe2;
+  border-radius: 999px;
+}
+.rol--super,
+.rol--administracion {
+  color: var(--color-primary);
+  background: var(--color-success-soft);
+}
+.rol--ventas {
+  color: var(--color-accent-hover);
+  background: var(--color-accent-soft);
+}
+.rol--catalogo {
+  color: #24566f;
+  background: #e3eff5;
+}
+.fila-inactiva td {
+  opacity: 0.6;
+}
+.roles-ayuda {
+  margin-top: 1.25rem;
+}
+.roles-lista {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.roles-lista li {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  align-items: start;
+  gap: 0.75rem;
+  font-size: 0.92rem;
+  color: var(--color-text-soft);
+}
+.roles-lista .rol {
+  justify-self: start;
+}
+@media (max-width: 600px) {
+  .roles-lista li {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+}
+.roles-opciones {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+@media (min-width: 700px) {
+  .roles-opciones {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.para-opcion--fija {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.check-acceso {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.85rem 1rem;
+  border: 1.5px solid var(--color-border);
+  border-radius: 0.9rem;
+  cursor: pointer;
+}
+.check-acceso input {
+  flex-shrink: 0;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--color-primary);
+}
+.check-acceso > span {
+  display: grid;
+  gap: 0.15rem;
+}
+.check-acceso .muted {
+  margin: 0;
+}
+.equipo-form .form-actions {
+  align-items: center;
+  margin-top: 1.5rem;
+}
+.equipo-form-clave {
+  margin-left: auto;
+}

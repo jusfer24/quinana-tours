@@ -5,6 +5,7 @@ from django.urls import include, path
 from tours.urls import categoria_urlpatterns, destino_urlpatterns
 
 from .views import InicioView, LeadCreateView, LeadDetailView, LeadEmbudoView, LeadListView
+from .views_equipo import EquipoListView, MiembroContrasenaView, MiembroCreateView, MiembroUpdateView
 from .views_clientes import (
     ClienteDetailView,
     ClienteListView,
@@ -28,6 +29,10 @@ urlpatterns = [
     path("regalos/<int:pk>/", RegaloDetailView.as_view(), name="regalo_detail"),
     path("regalos/<int:pk>/retirar/", RegaloDeleteView.as_view(), name="regalo_delete"),
     path("regalos/entregas/<int:pk>/", RegaloEntregaAccionView.as_view(), name="regalo_entrega_accion"),
+    path("equipo/", EquipoListView.as_view(), name="equipo_list"),
+    path("equipo/nueva/", MiembroCreateView.as_view(), name="equipo_create"),
+    path("equipo/<int:pk>/", MiembroUpdateView.as_view(), name="equipo_update"),
+    path("equipo/<int:pk>/contrasena/", MiembroContrasenaView.as_view(), name="equipo_contrasena"),
     path("catalogo/tours/", include("tours.urls")),
     path("catalogo/destinos/", include(destino_urlpatterns)),
     path("catalogo/categorias/", include(categoria_urlpatterns)),

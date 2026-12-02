@@ -75,9 +75,9 @@
 
           <li class="crm-nav-group" aria-hidden="true"><span class="crm-nav-label">Administración</span></li>
           <li>
-            <span class="crm-nav-link crm-nav-link--soon" aria-disabled="true" title="Equipo">
+            <a class="crm-nav-link" href="{% url 'equipo_list' %}" title="Equipo"{% if seccion == "equipo" %} aria-current="page"{% endif %}>
               {% include "crm/_icono.html" with nombre="equipo" %}<span class="crm-nav-label">Equipo</span>
-            </span>
+            </a>
           </li>
           {% if user.is_superuser %}
             <li>

@@ -1,0 +1,56 @@
+{% extends "crm/base_crm.html" %}
+{% comment %}
+  Agregar o editar una persona del equipo: sus datos, su usuario para entrar y su rol.
+{% endcomment %}
+
+{% block title %}{% if persona %}{{ persona.get_full_name|default:persona.username }}{% else %}Agregar persona{% endif %} · Equipo · CRM Quinana Tours{% endblock %}
+
+{% block content %}
+  <a class="back-link back-link--light" href="{% url 'equipo_list' %}">← Equipo</a>
+
+  <form method="post" class="card card--narrow equipo-form" novalidate>
+    {% csrf_token %}
+    <h1>{% if persona %}{{ persona.get_full_name|default:persona.username }}{% else %}Agregar persona{% endif %}</h1>
+    <p class="muted">{% if persona %}Cambia sus datos, su rol o si puede entrar al panel. La contraseña se cambia aparte.{% else %}Tendrá acceso al panel con el usuario y la contraseña que pongas aquí: compártelos con ella por un medio seguro.{% endif %}</p>
+    {% for error in form.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+
+    <div class="form form--grid">
+      {% include "crm/_campo.html" with field=form.first_name %}
+      {% include "crm/_campo.html" with field=form.last_name %}
+      {% include "crm/_campo.html" with field=form.email %}
+      {% include "crm/_campo.html" with field=form.username %}
+      {% if form.password1 %}
+        {% include "crm/_campo.html" with field=form.password1 %}
+        {% include "crm/_campo.html" with field=form.password2 %}
+      {% endif %}
+    </div>
+
+    <h2 class="section-title section-title--espacio">Rol</h2>
+    {% if form.es_uno_mismo %}<p class="muted muted--tight">No puedes cambiar tu propio rol ni quitarte el acceso: pídeselo a otra persona de Administración.</p>{% endif %}
+    {% for error in form.rol.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    <div class="roles-opciones" role="radiogroup" aria-label="Rol">
+      {% for opcion in form.rol %}
+        <label class="para-opcion{% if form.rol.field.disabled %} para-opcion--fija{% endif %}">
+          {{ opcion.tag }}
+          <span>
+            <strong>{{ opcion.choice_label }}</strong>
+            <span class="muted">{% for clave, nombre, descripcion in roles %}{% if clave == opcion.data.value %}{{ descripcion }}{% endif %}{% endfor %}</span>
+          </span>
+        </label>
+      {% endfor %}
+    </div>
+
+    {% if form.is_active %}
+      <label class="check-acceso">
+        {{ form.is_active }}
+        <span><strong>{{ form.is_active.label }}</strong><span class="muted">{{ form.is_active.help_text }}</span></span>
+      </label>
+    {% endif %}
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% if persona %}Guardar cambios{% else %}Agregar al equipo{% endif %}</button>
+      <a href="{% url 'equipo_list' %}" class="btn btn-secondary">Cancelar</a>
+      {% if persona %}<a href="{% url 'equipo_contrasena' persona.pk %}" class="link link--sm equipo-form-clave">Cambiar contraseña</a>{% endif %}
+    </div>
+  </form>
+{% endblock %}
