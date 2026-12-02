@@ -56,3 +56,21 @@ export async function post<T = unknown>(path: string, body: unknown): Promise<T>
 	}
 	throw new ApiError(GENERIC_ERROR, {}, response.status);
 }
+
+/** GET con la sesión (sin CSRF: no cambia estado). Devuelve null si falla. */
+export async function get<T = unknown>(path: string): Promise<T | null> {
+	try {
+		const response = await request(path);
+		return response.ok ? ((await response.json()) as T) : null;
+	} catch {
+		return null;
+	}
+}
+
+/** DELETE con la sesión y el token CSRF. */
+export async function del<T = unknown>(path: string): Promise<T> {
+	const response = await request(path, { method: "DELETE", headers: { "X-CSRFToken": await csrfToken() } });
+	const data = response.status === 204 ? null : await response.json().catch(() => null);
+	if (response.ok) return data as T;
+	throw new ApiError(GENERIC_ERROR, {}, response.status);
+}

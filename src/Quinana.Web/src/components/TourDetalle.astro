@@ -6,8 +6,10 @@
 // en tarjetas por tema y un pie con el precio y el botón para cotizar.
 // Los datos van en un JSON y la ventana se arma al abrirla, siempre con textContent (el texto del
 // CRM nunca se interpreta como HTML). Las fotos se optimizan a WebP con getImage al compilar.
-// El botón de cotizar es un [data-cotizar-tour]: QuoteForm preselecciona el tour.
+// El botón de cotizar es un [data-cotizar-tour]: QuoteForm preselecciona el tour. El corazón
+// guarda el tour en favoritos (ParaTi.astro).
 import { getImage } from "astro:assets";
+import CorazonFavorito from "./CorazonFavorito.astro";
 import { t, type Lang } from "../i18n/ui";
 import { medidasDeFotos } from "../lib/fotos";
 import { categoriaLabel, destinoText, formatPrice, type Categoria, type Destino, type Tour } from "../lib/tours";
@@ -171,6 +173,8 @@ const etiquetas = {
 						<span class="text-xs text-musgo">{m.perPerson}</span>
 					</p>
 				</div>
+				<div class="flex items-center gap-2">
+				<CorazonFavorito lang={lang} class="h-12 w-12 shrink-0 border border-borde bg-white text-selva hover:border-terracota hover:text-terracota" />
 				<a
 					href="#cotizar"
 					class="tour-detalle-cotizar group flex items-center gap-3 rounded-full bg-selva py-2 pr-2 pl-5 font-semibold text-white transition-colors hover:bg-selva-claro"
@@ -182,6 +186,7 @@ const etiquetas = {
 						<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg>
 					</span>
 				</a>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -220,6 +225,8 @@ const etiquetas = {
 </dialog>
 
 <script>
+	import { pintarCorazones } from "../lib/sesion";
+
 	type Dia = { dia: number; titulo: string; descripcion: string };
 	type Foto = { src: string; grande: string; mini: string; alt: string };
 	type DatosTour = {
@@ -472,6 +479,8 @@ const etiquetas = {
 			mostrar("[data-info-bloque]", Boolean(tour.info.trim()));
 
 			$("[data-cerrar-y-cotizar]").dataset.cotizarTour = String(tour.id);
+			$("[data-favorito]").dataset.favorito = String(tour.id);
+			pintarCorazones(dialogo!);
 			$("[data-desplazable]").scrollTop = 0;
 			visor.hidden = true;
 			ultimoDisparador = disparador;

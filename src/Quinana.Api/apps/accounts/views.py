@@ -16,6 +16,7 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from tours.models import Favorito, Tour
 
 from .serializers import (
     LoginSerializer,
@@ -36,6 +37,22 @@ def user_data(user):
 def perfil_de(user):
     """Perfil del viajero, o None si todavía no respondió las preferencias."""
     return getattr(user, "perfil_viajero", None)
+
+
+RECOMENDADOS = 3
+
+
+def favoritos_de(user):
+    """Ids de los tours publicados que el viajero guardó, los últimos primero."""
+    return list(user.favoritos.filter(tour__publicado=True).values_list("tour_id", flat=True))
+
+
+def recomendados_para(user, favoritos=()):
+    """Ids de 3 tours recomendados por sus preferencias (sin los que ya tiene en favoritos)."""
+    perfil = perfil_de(user)
+    if perfil is None:
+        return []
+    return [tour.pk for tour in perfil.tours_recomendados(limite=RECOMENDADOS, excluir=favoritos)]
 
 
 class CsrfView(APIView):
@@ -128,7 +145,13 @@ class MeView(APIView):
         user = request.user
         if not user.is_authenticated:
             return Response({"user": None})
-        return Response({"user": user_data(user), "perfil": datos_perfil(perfil_de(user))})
+        favoritos = favoritos_de(user)
+        return Response({
+            "user": user_data(user),
+            "perfil": datos_perfil(perfil_de(user)),
+            "favoritos": favoritos,
+            "recomendados": recomendados_para(user, favoritos),
+        })
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -149,3 +172,38 @@ class PerfilViajeroView(APIView):
         serializer.is_valid(raise_exception=True)
         perfil = guardar_preferencias(request.user, serializer.validated_data)
         return Response({"perfil": datos_perfil(perfil)})
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class FavoritosView(APIView):
+    """Favoritos del viajero con sesión: GET la lista; POST {"tour": id} guarda uno.
+
+    Responde siempre con los ids de sus favoritos y las 3 recomendaciones actualizadas.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def respuesta(self, request, codigo=status.HTTP_200_OK):
+        favoritos = favoritos_de(request.user)
+        return Response({"favoritos": favoritos, "recomendados": recomendados_para(request.user, favoritos)}, status=codigo)
+
+    def get(self, request):
+        return self.respuesta(request)
+
+    def post(self, request):
+        tour = Tour.objects.filter(pk=request.data.get("tour"), publicado=True).first()
+        if tour is None:
+            return Response({"detail": "Ese tour no existe."}, status=status.HTTP_400_BAD_REQUEST)
+        _, creado = Favorito.objects.get_or_create(usuario=request.user, tour=tour)
+        return self.respuesta(request, status.HTTP_201_CREATED if creado else status.HTTP_200_OK)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class FavoritoView(APIView):
+    """DELETE /api/auth/favoritos/<tour_id>/: quita un tour de los favoritos."""
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, tour_id):
+        Favorito.objects.filter(usuario=request.user, tour_id=tour_id).delete()
+        return FavoritosView().respuesta(request)

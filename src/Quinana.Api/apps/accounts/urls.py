@@ -2,6 +2,8 @@ from django.urls import path
 
 from .views import (
     CsrfView,
+    FavoritosView,
+    FavoritoView,
     LoginView,
     LogoutView,
     MeView,
@@ -18,4 +20,6 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="api_logout"),
     path("me/", MeView.as_view(), name="api_me"),
     path("perfil/", PerfilViajeroView.as_view(), name="api_perfil"),
+    path("favoritos/", FavoritosView.as_view(), name="api_favoritos"),
+    path("favoritos/<int:tour_id>/", FavoritoView.as_view(), name="api_favorito"),
 ]

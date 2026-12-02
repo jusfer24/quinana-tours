@@ -15,6 +15,8 @@ import AntesDeViajar from "./AntesDeViajar.astro";
 import PerfilAltitud from "./PerfilAltitud.astro";
 import RutaViaje from "./RutaViaje.astro";
 import TourDetalle from "./TourDetalle.astro";
+import CorazonFavorito from "./CorazonFavorito.astro";
+import ParaTi from "./ParaTi.astro";
 import QuoteForm from "./QuoteForm";
 
 interface Props {
@@ -87,6 +89,9 @@ const selectClass =
 			</div>
 		</div>
 	</section>
+
+	<!-- ===================== Para ti: recomendados y favoritos (solo con sesión) ===================== -->
+	<ParaTi lang={lang} />
 
 	<!-- ===================== Tours (CRUD de Django) ===================== -->
 	<section id="tours" class="mx-auto max-w-6xl px-4 pt-24 sm:px-6 md:pt-32">
@@ -173,6 +178,7 @@ const selectClass =
 						return (
 							<li
 								data-tour
+								data-id={tour.id}
 								data-destino={tour.destination}
 								data-dias={tour.duration_days}
 								data-precio={tour.price_usd}
@@ -193,7 +199,7 @@ const selectClass =
 										/>
 									)}
 									{tour.categorias.length > 0 && (
-										<ul class="absolute top-3 left-3 flex flex-wrap gap-1.5" aria-label={text.tours.category}>
+										<ul class="absolute top-3 right-16 left-3 flex flex-wrap gap-1.5" aria-label={text.tours.category}>
 											{tour.categorias.map((slug) => {
 												const categoria = categoriaPorSlug.get(slug);
 												return categoria && (
@@ -217,6 +223,11 @@ const selectClass =
 											})}
 										</ul>
 									)}
+									<CorazonFavorito
+										lang={lang}
+										tour={tour.id}
+										class="absolute top-3 right-3 z-10 h-10 w-10 bg-white/92 text-selva shadow-sm hover:scale-110 hover:bg-white"
+									/>
 								</div>
 								<p class="mt-4 flex gap-3 text-sm font-semibold">
 									<span class="text-terracota">{destino ? destinoText(destino, lang).label : tour.destination}</span>

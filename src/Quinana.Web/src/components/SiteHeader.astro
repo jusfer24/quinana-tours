@@ -2,6 +2,7 @@
 // Encabezado fijo del sitio público. "Iniciar sesión" lleva al acceso (/login): los
 // viajeros vuelven a la portada y el equipo entra al panel interno (CRM).
 // En móvil el menú se abre con <details>, sin JavaScript.
+// Con sesión iniciada, el script cambia «Iniciar sesión» por «Hola, {nombre}» (ver lib/sesion.ts).
 import { homePath, t, type Lang } from "../i18n/ui";
 import Logo from "./Logo.astro";
 
@@ -43,9 +44,30 @@ const links = [
 			<a href={homePath[other]} hreflang={other} lang={other} class="text-sm font-medium text-musgo hover:text-terracota">
 				{text.switchTo}
 			</a>
-			<a href="/login" class="text-sm font-semibold text-selva hover:text-terracota">
+			<a href="/login" class="text-sm font-semibold text-selva hover:text-terracota" data-sesion-entrar>
 				{text.login}
 			</a>
+			<!-- Con sesión: «Hola, Ana» y su menú (lo rellena el script de abajo) -->
+			<details class="cuenta relative" data-sesion-usuario hidden>
+				<summary
+					class="flex cursor-pointer list-none items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm font-semibold text-selva transition-colors hover:bg-crema [&::-webkit-details-marker]:hidden"
+					aria-label={text.account}
+				>
+					<span class="grid h-8 w-8 place-items-center rounded-full bg-terracota font-display text-sm font-extrabold text-white" data-sesion-inicial></span>
+					<span>{text.hello}, <span data-sesion-nombre></span></span>
+					<svg class="h-3.5 w-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+				</summary>
+				<div class="absolute right-0 mt-2 w-56 rounded-2xl border border-borde bg-white p-2 text-sm shadow-xl">
+					<p class="truncate px-3 pt-1 pb-2 text-xs text-musgo" data-sesion-correo></p>
+					<a href={`${home}#para-ti`} class="flex items-center gap-2 rounded-lg px-3 py-2 font-medium text-tinta hover:bg-crema" data-sesion-cerrar-menu>
+						<svg class="h-4 w-4 text-terracota" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z"></path></svg>
+						{text.favorites}
+					</a>
+					<button type="button" class="w-full rounded-lg px-3 py-2 text-left font-medium text-tinta hover:bg-crema" data-sesion-salir>
+						{text.logout}
+					</button>
+				</div>
+			</details>
 			<a
 				href={`${home}#cotizar`}
 				class="hidden rounded-full bg-terracota px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-terracota-oscuro md:inline-block"
@@ -83,9 +105,17 @@ const links = [
 					<a
 						href="/login"
 						class="rounded-full border border-selva px-4 py-2 text-center text-sm font-semibold text-selva sm:hidden"
+						data-sesion-entrar
 					>
 						{text.login}
 					</a>
+					<div class="flex flex-col gap-1 sm:hidden" data-sesion-usuario hidden>
+						<p class="px-3 text-sm font-semibold text-selva">{text.hello}, <span data-sesion-nombre></span></p>
+						<a href={`${home}#para-ti`} class="rounded-lg px-3 py-2 text-sm font-medium text-tinta hover:bg-crema">{text.favorites}</a>
+						<button type="button" class="rounded-lg px-3 py-2 text-left text-sm font-medium text-tinta hover:bg-crema" data-sesion-salir>
+							{text.logout}
+						</button>
+					</div>
 					<a
 						href={`${home}#cotizar`}
 						class="rounded-full bg-terracota px-4 py-2 text-center text-sm font-semibold text-white"
@@ -97,3 +127,29 @@ const links = [
 		</details>
 	</div>
 </header>
+
+<script>
+	// Con sesión: cambia «Iniciar sesión» por «Hola, {nombre}» y su menú (favoritos y salir).
+	import { alCambiarSesion, cargarSesion, cerrarSesion, primerNombre } from "../lib/sesion";
+
+	alCambiarSesion(({ user }) => {
+		for (const el of document.querySelectorAll<HTMLElement>("[data-sesion-entrar]")) el.hidden = Boolean(user);
+		for (const el of document.querySelectorAll<HTMLElement>("[data-sesion-usuario]")) el.hidden = !user;
+		if (!user) return;
+		const nombre = primerNombre(user);
+		for (const el of document.querySelectorAll("[data-sesion-nombre]")) el.textContent = nombre;
+		for (const el of document.querySelectorAll("[data-sesion-inicial]")) el.textContent = nombre.charAt(0).toUpperCase();
+		for (const el of document.querySelectorAll("[data-sesion-correo]")) el.textContent = user.email;
+	});
+
+	for (const boton of document.querySelectorAll("[data-sesion-salir]")) {
+		boton.addEventListener("click", () => cerrarSesion().catch(() => location.reload()));
+	}
+	// El menú de la cuenta se cierra al elegir una opción o al tocar fuera.
+	const cuenta = document.querySelector<HTMLDetailsElement>("details.cuenta");
+	document.addEventListener("click", (e) => {
+		if (cuenta?.open && (!cuenta.contains(e.target as Node) || (e.target as HTMLElement).closest("[data-sesion-cerrar-menu]"))) cuenta.open = false;
+	});
+
+	cargarSesion();
+</script>

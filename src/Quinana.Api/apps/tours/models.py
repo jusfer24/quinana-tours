@@ -690,22 +690,57 @@ class PerfilViajero(models.Model):
             or self.intereses.exists()
         )
 
-    def tours_recomendados(self, limite=6):
-        """Tours que comparten etiquetas con los intereses del viajero, los que más primero."""
+    def tours_recomendados(self, limite=6, excluir=()):
+        """Tours publicados que encajan con el viajero, los que más primero.
+
+        Orden: los que comparten más intereses (y, entre ellos, los de su destino preferido);
+        si no alcanzan, se completa con tours de su destino preferido. `excluir`: ids que no
+        se recomiendan (p. ej. los que ya tiene en favoritos).
+        """
         intereses = list(self.intereses.values_list("pk", flat=True))
-        if not intereses:
-            return Tour.objects.none()
-        consulta = Tour.objects.filter(categorias__in=intereses)
-        if self.destino_preferido_id:
-            # El destino preferido no excluye: solo pesa si además hay tours de otros destinos.
-            del_destino = consulta.filter(destination_id=self.destino_preferido_id)
-            if del_destino.exists():
-                consulta = del_destino
-        return (
-            consulta.annotate(coincidencias=models.Count("categorias", filter=Q(categorias__in=intereses)))
-            .order_by("-coincidencias", "-created_at")
-            .distinct()[:limite]
-        )
+        publicados = Tour.objects.filter(publicado=True).exclude(pk__in=list(excluir))
+        elegidos = []
+        if intereses:
+            consulta = (
+                publicados.filter(categorias__in=intereses)
+                .annotate(coincidencias=models.Count("categorias", filter=Q(categorias__in=intereses), distinct=True))
+                .distinct()
+            )
+            if self.destino_preferido_id:
+                # El destino preferido no excluye: desempata a favor de sus tours.
+                consulta = consulta.annotate(
+                    del_destino=models.Case(
+                        models.When(destination_id=self.destino_preferido_id, then=1),
+                        default=0,
+                        output_field=models.IntegerField(),
+                    )
+                ).order_by("-coincidencias", "-del_destino", "-created_at")
+            else:
+                consulta = consulta.order_by("-coincidencias", "-created_at")
+            elegidos = list(consulta[:limite])
+        if len(elegidos) < limite and self.destino_preferido_id:
+            faltan = publicados.filter(destination_id=self.destino_preferido_id).exclude(pk__in=[t.pk for t in elegidos])
+            elegidos += list(faltan.order_by("-created_at")[: limite - len(elegidos)])
+        return elegidos
+
+
+# ==========================================================
+# 8b2. FAVORITO (tours que el viajero guarda en el sitio)
+# ==========================================================
+
+class Favorito(models.Model):
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="favoritos", verbose_name="viajero")
+    tour = models.ForeignKey(Tour, on_delete=models.CASCADE, related_name="favoritos", verbose_name="tour")
+    creado = models.DateTimeField("guardado el", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado"]
+        verbose_name = "favorito"
+        verbose_name_plural = "favoritos"
+        constraints = [models.UniqueConstraint(fields=["usuario", "tour"], name="favorito_unico_por_viajero")]
+
+    def __str__(self):
+        return f"{self.usuario} ♥ {self.tour}"
 
 
 # ==========================================================

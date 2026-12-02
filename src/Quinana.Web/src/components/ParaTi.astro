@@ -1,0 +1,123 @@
+---
+// «Para ti»: solo para viajeros con sesión. Muestra 3 tours recomendados por sus
+// preferencias y sus favoritos. El sitio es estático: el script copia las tarjetas de la
+// lista de tours (#tour-list, li[data-id]) según los ids que devuelve /api/auth/me/.
+//
+// También maneja todos los corazones ([data-favorito]) de la página: sin sesión, invita a
+// iniciar sesión.
+import { t, type Lang } from "../i18n/ui";
+
+interface Props {
+	lang: Lang;
+}
+
+const { lang } = Astro.props;
+const text = t(lang).tours;
+const para = text.forYou;
+---
+
+<section id="para-ti" class="para-ti relative mx-auto max-w-6xl scroll-mt-24 px-4 pt-24 sm:px-6 md:pt-32" hidden aria-labelledby="para-ti-titulo">
+	<p class="font-serif text-xl text-terracota italic">{para.eyebrow}</p>
+	<h2 id="para-ti-titulo" class="mt-1 text-4xl font-extrabold tracking-tight text-selva md:text-5xl" data-plantilla={para.title("{nombre}")}></h2>
+	<p class="mt-4 max-w-2xl text-lg leading-relaxed text-musgo">{para.text}</p>
+
+	<div class="mt-10" data-bloque-recomendados>
+		<h3 class="flex items-center gap-2 text-sm font-bold tracking-wide text-musgo uppercase">
+			<svg class="h-4 w-4 text-terracota" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"></path></svg>
+			{para.recommended}
+		</h3>
+		<ul class="mt-6 grid gap-x-6 gap-y-12 md:grid-cols-2 lg:grid-cols-3" data-recomendados></ul>
+		<p class="mt-6 rounded-2xl bg-crema px-6 py-5 text-musgo" data-sin-recomendados hidden>{para.noPrefs}</p>
+	</div>
+
+	<div class="mt-16">
+		<h3 class="flex items-center gap-2 text-sm font-bold tracking-wide text-musgo uppercase">
+			<svg class="h-4 w-4 text-terracota" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.5-9.2C1.2 8.1 3.3 4.5 6.8 4.5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.5 0 5.6 3.6 4.3 6.8-2 4.6-9.5 9.2-9.5 9.2z"></path></svg>
+			{para.favorites}
+			<span class="rounded-full bg-crema px-2 py-0.5 text-xs text-selva empty:hidden" data-cuantos-favoritos></span>
+		</h3>
+		<ul class="mt-6 grid gap-x-6 gap-y-12 md:grid-cols-2 lg:grid-cols-3" data-favoritos></ul>
+		<p class="mt-6 rounded-2xl border border-dashed border-borde px-6 py-5 text-musgo" data-sin-favoritos hidden>{para.favoritesEmpty}</p>
+	</div>
+</section>
+
+<!-- Aviso para quien toca un corazón sin sesión (o si falla el guardado) -->
+<div
+	class="aviso-favorito fixed bottom-5 left-1/2 z-[60] flex w-[min(100%-2rem,28rem)] -translate-x-1/2 items-center gap-4 rounded-2xl bg-selva px-5 py-4 text-sm text-white shadow-2xl"
+	role="status"
+	data-aviso-favorito
+	hidden
+>
+	<span class="flex-1" data-aviso-texto data-login={text.fav.login} data-error={text.fav.error}></span>
+	<a href="/login" class="shrink-0 rounded-full bg-terracota px-4 py-2 font-semibold hover:bg-terracota-oscuro" data-aviso-entrar>{text.fav.loginCta}</a>
+</div>
+
+<script>
+	import { alCambiarSesion, alternarFavorito, cargarSesion, pintarCorazones, primerNombre, sesionActual } from "../lib/sesion";
+
+	const seccion = document.getElementById("para-ti") as HTMLElement;
+	const titulo = seccion.querySelector<HTMLElement>("#para-ti-titulo")!;
+	const listaRecomendados = seccion.querySelector<HTMLElement>("[data-recomendados]")!;
+	const listaFavoritos = seccion.querySelector<HTMLElement>("[data-favoritos]")!;
+	const aviso = document.querySelector<HTMLElement>("[data-aviso-favorito]")!;
+	const avisoTexto = aviso.querySelector<HTMLElement>("[data-aviso-texto]")!;
+	const avisoEntrar = aviso.querySelector<HTMLElement>("[data-aviso-entrar]")!;
+
+	// Copia de la tarjeta de un tour (sin la animación de entrada ni el filtro de la lista).
+	function tarjeta(id: number) {
+		const original = document.querySelector<HTMLElement>(`#tour-list > li[data-id="${id}"]`);
+		if (!original) return null;
+		const copia = original.cloneNode(true) as HTMLElement;
+		for (const attr of ["data-tour", "data-revelar", "data-visto", "hidden", "style"]) copia.removeAttribute(attr);
+		return copia;
+	}
+	function llenar(lista: HTMLElement, ids: number[]) {
+		lista.replaceChildren(...ids.map(tarjeta).filter((el): el is HTMLElement => el !== null));
+		return lista.children.length;
+	}
+
+	alCambiarSesion((sesion) => {
+		pintarCorazones();
+		seccion.hidden = !sesion.user;
+		if (!sesion.user) return;
+		titulo.textContent = (titulo.dataset.plantilla ?? "").replace("{nombre}", primerNombre(sesion.user));
+		const recomendados = llenar(listaRecomendados, sesion.recomendados);
+		seccion.querySelector<HTMLElement>("[data-sin-recomendados]")!.hidden = recomendados > 0;
+		const favoritos = llenar(listaFavoritos, sesion.favoritos);
+		seccion.querySelector<HTMLElement>("[data-sin-favoritos]")!.hidden = favoritos > 0;
+		seccion.querySelector<HTMLElement>("[data-cuantos-favoritos]")!.textContent = favoritos ? String(favoritos) : "";
+		pintarCorazones(seccion);
+	});
+
+	let ocultarAviso: number | undefined;
+	function avisar(clave: "login" | "error") {
+		avisoTexto.textContent = avisoTexto.dataset[clave] ?? "";
+		avisoEntrar.hidden = clave !== "login";
+		aviso.hidden = false;
+		clearTimeout(ocultarAviso);
+		ocultarAviso = window.setTimeout(() => (aviso.hidden = true), 5000);
+	}
+
+	// Un solo manejador para todos los corazones (tarjetas, copias en «Para ti» y la ventana del tour).
+	document.addEventListener("click", async (event) => {
+		const boton = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-favorito]");
+		if (!boton?.dataset.favorito) return;
+		event.preventDefault();
+		event.stopPropagation();
+		await cargarSesion();
+		if (!sesionActual().user) return avisar("login");
+		boton.disabled = true;
+		try {
+			await alternarFavorito(Number(boton.dataset.favorito));
+			boton.classList.remove("latido");
+			void boton.offsetWidth;
+			boton.classList.add("latido");
+		} catch {
+			avisar("error");
+		} finally {
+			boton.disabled = false;
+		}
+	});
+
+	cargarSesion();
+</script>

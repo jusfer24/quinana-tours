@@ -160,12 +160,14 @@ class RecomendacionesTests(Base):
         self.assertEqual(len(recomendados), 2)
 
     def test_prioriza_el_destino_preferido_cuando_hay_coincidencias(self):
-        self.crear_tour("Aventura en Andes", self.otro_destino, ["aventura"])
+        # Primero los del destino preferido; después, para completar, los de otros destinos
+        # con los mismos intereses (así se llega a las 3 recomendaciones del sitio).
+        otro = self.crear_tour("Aventura en Andes", self.otro_destino, ["aventura"])
         esperado = self.crear_tour("Aventura en Galápagos", self.destino, ["aventura"])
         usuario = get_user_model().objects.create_user(username="c@c.com", password=PASSWORD)
         perfil = PerfilViajero.objects.create(usuario=usuario, destino_preferido=self.destino)
         perfil.intereses.set([self.categorias["aventura"]])
-        self.assertEqual(list(perfil.tours_recomendados()), [esperado])
+        self.assertEqual(list(perfil.tours_recomendados()), [esperado, otro])
 
     def test_tiene_preferencias(self):
         usuario = get_user_model().objects.create_user(username="d@d.com", password=PASSWORD)
