@@ -30,13 +30,13 @@
         <h2 class="section-title">{% include "crm/_icono.html" with nombre="clientes" %} Clientes <span class="badge">{{ entregas|length }}</span></h2>
         <div class="table-wrapper">
           <table class="table">
-            <thead><tr><th scope="col">Cliente</th><th scope="col">Leído</th><th scope="col">Usado en</th></tr></thead>
+            <thead><tr><th scope="col">Cliente</th><th scope="col">Estado</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
             <tbody>
               {% for entrega in entregas %}
                 <tr>
                   <td><a class="link" href="{% url 'cliente_detail' entrega.usuario_id %}">{{ entrega.usuario.first_name|default:entrega.usuario.email }}</a><span class="cell-sub">{{ entrega.usuario.email }}</span></td>
-                  <td class="nowrap">{% if entrega.leido %}<span class="badge badge--ok">Leído</span> <span class="cell-sub">{{ entrega.leido|date:"d M Y" }}</span>{% else %}<span class="badge badge--alert">Sin leer</span>{% endif %}</td>
-                  <td>{% if entrega.cotizacion %}<a class="link" href="{% url 'lead_detail' entrega.cotizacion.pk %}">{{ entrega.cotizacion.tour }}</a><span class="cell-sub">{{ entrega.cotizacion.created_at|date:"d M Y" }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                  <td>{% include "crm/_estado_regalo.html" %}</td>
+                  <td class="acciones-celda">{% include "crm/_accion_regalo.html" with volver=request.get_full_path %}</td>
                 </tr>
               {% empty %}
                 <tr><td colspan="3" class="empty">No se envió a ningún cliente.</td></tr>
@@ -54,6 +54,7 @@
           <div><dt>Enviado a</dt><dd>{{ entregas|length }} cliente{{ entregas|length|pluralize }}</dd></div>
           <div><dt>Lo leyeron</dt><dd>{{ n_leidos }}</dd></div>
           <div><dt>Lo usaron al cotizar</dt><dd>{{ n_usados }}</dd></div>
+          {% if n_retirados %}<div><dt>Retirado a</dt><dd>{{ n_retirados }}</dd></div>{% endif %}
         </dl>
       </section>
       {% if perms.tours.delete_regalo %}

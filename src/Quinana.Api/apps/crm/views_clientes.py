@@ -11,13 +11,16 @@ Ver listas y fichas: personal (is_staff). Crear o retirar regalos: permisos del 
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db import transaction
-from django.db.models import Count, Q
-from django.shortcuts import redirect
+from django.db.models import Count, Prefetch, Q
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, ListView
 
 from accounts.views import favoritos_de, recomendados_para
-from tours.models import DESCUENTO_BIENVENIDA, LeadCotizacion, Regalo, RegaloEntregado, Tour, bienvenida_pendiente
+from tours.models import DESCUENTO_BIENVENIDA, Favorito, LeadCotizacion, Regalo, RegaloEntregado, Tour, bienvenida_pendiente
 
 from .forms_clientes import ClienteFiltroForm, RegaloForm, clientes
 from .mixins import StaffRequiredMixin
@@ -35,8 +38,14 @@ class ClienteListView(StaffRequiredMixin, ListView):
         return self._filtro
 
     def get_queryset(self):
+        # Con el detalle de cada número (favoritos, cotizaciones y regalos) para verlo al tocarlo.
         return self.get_filtro().filtrar(
-            clientes().select_related("perfil_viajero__destino_preferido").prefetch_related("perfil_viajero__intereses")
+            clientes().select_related("perfil_viajero__destino_preferido").prefetch_related(
+                "perfil_viajero__intereses",
+                Prefetch("favoritos", queryset=Favorito.objects.select_related("tour")),
+                Prefetch("cotizaciones", queryset=LeadCotizacion.objects.select_related("tour", "regalo").order_by("-created_at")),
+                Prefetch("regalos", queryset=RegaloEntregado.objects.select_related("regalo", "cotizacion__tour").order_by("-entregado")),
+            )
         )
 
     def get_context_data(self, **kwargs):
@@ -71,7 +80,7 @@ class ClienteDetailView(StaffRequiredMixin, DetailView):
             # Sus cotizaciones: las que pidió con su cuenta y las de su mismo correo.
             "cotizaciones": LeadCotizacion.objects.filter(Q(usuario=cliente) | Q(email_cliente__iexact=cliente.email))
             .select_related("tour", "regalo").order_by("-created_at"),
-            "regalos": cliente.regalos.select_related("regalo__tour").order_by("-entregado"),
+            "regalos": cliente.regalos.select_related("regalo__tour", "cotizacion__tour").order_by("-entregado"),
             "bienvenida": bienvenida_pendiente(cliente),
         })
         return context
@@ -89,7 +98,7 @@ class RegaloListView(StaffRequiredMixin, ListView):
         return Regalo.objects.select_related("tour", "creado_por").annotate(
             n_entregas=Count("entregas", distinct=True),
             n_leidos=Count("entregas", filter=Q(entregas__leido__isnull=False), distinct=True),
-            n_usados=Count("cotizaciones", distinct=True),
+            n_usados=Count("entregas", filter=Q(entregas__usado__isnull=False), distinct=True),
         ).order_by("-creado")
 
 
@@ -139,17 +148,14 @@ class RegaloDetailView(StaffRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        entregas = list(self.object.entregas.select_related("usuario").order_by("usuario__first_name", "usuario__email"))
-        # Cotizaciones pedidas con este regalo, por viajero.
-        usados = {}
-        for lead in self.object.cotizaciones.select_related("tour").order_by("-created_at"):
-            usados.setdefault(lead.usuario_id, lead)
-        for entrega in entregas:
-            entrega.cotizacion = usados.get(entrega.usuario_id)
+        entregas = list(
+            self.object.entregas.select_related("usuario", "regalo", "cotizacion__tour").order_by("usuario__first_name", "usuario__email")
+        )
         context.update({
             "entregas": entregas,
             "n_leidos": sum(1 for e in entregas if e.leido),
-            "n_usados": len(usados),
+            "n_usados": sum(1 for e in entregas if e.usado),
+            "n_retirados": sum(1 for e in entregas if e.retirado),
         })
         return context
 
@@ -166,3 +172,32 @@ class RegaloDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
     def get_success_url(self):
         messages.success(self.request, f"Regalo «{self.object.titulo}» retirado.")
         return reverse("regalo_list")
+
+
+class RegaloEntregaAccionView(StaffRequiredMixin, PermissionRequiredMixin, View):
+    """Retira un regalo de las notificaciones de un cliente, o se lo vuelve a activar (POST).
+
+    Un regalo ya usado en una cotización no se toca: queda como registro de esa cotización.
+    """
+
+    permission_required = "tours.add_regalo"
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        entrega = get_object_or_404(RegaloEntregado.objects.select_related("regalo", "usuario"), pk=pk)
+        accion = request.POST.get("accion")
+        nombre = entrega.usuario.first_name or entrega.usuario.email
+        if entrega.usado:
+            messages.error(request, "Ese regalo ya se usó en una cotización: no se puede cambiar.")
+        elif accion == "retirar":
+            entrega.retirado = timezone.now()
+            entrega.save(update_fields=["retirado"])
+            messages.success(request, f"«{entrega.regalo.titulo}» ya no aparece en las notificaciones de {nombre}.")
+        elif accion == "reactivar":
+            entrega.retirado = None
+            entrega.save(update_fields=["retirado"])
+            messages.success(request, f"«{entrega.regalo.titulo}» vuelve a aparecer en las notificaciones de {nombre}.")
+        siguiente = request.POST.get("next", "")
+        if not url_has_allowed_host_and_scheme(siguiente, allowed_hosts={request.get_host()}):
+            siguiente = reverse("cliente_detail", args=[entrega.usuario_id])
+        return redirect(siguiente)

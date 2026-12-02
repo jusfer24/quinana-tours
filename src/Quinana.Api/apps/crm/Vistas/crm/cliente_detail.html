@@ -107,11 +107,10 @@
                   {% if entrega.regalo.descuento_pct %}{{ entrega.regalo.descuento_pct }}% · {% endif %}{{ entrega.regalo.tour|default:"Cualquier tour" }}
                 </span>
                 <span class="regalo-estado">
-                  {% if not entrega.regalo.vigente %}<span class="badge">Vencido</span>
-                  {% elif entrega.leido %}<span class="badge badge--ok">Leído</span>
-                  {% else %}<span class="badge badge--alert">Sin leer</span>{% endif %}
+                  {% include "crm/_estado_regalo.html" %}
                   <span class="muted">Enviado el {{ entrega.entregado|date:"d M Y" }}</span>
                 </span>
+                {% include "crm/_accion_regalo.html" with volver=request.get_full_path %}
               </li>
             {% endfor %}
           </ul>

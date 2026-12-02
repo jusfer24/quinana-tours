@@ -49,6 +49,16 @@ class CotizarConCuentaTests(TestCase):
         self.assertEqual(lead.usuario, self.ana)
         self.assertEqual(lead.regalo, self.regalo)
 
+    def test_el_regalo_usado_sale_de_sus_notificaciones_y_no_se_repite(self):
+        self.client.force_login(self.ana)
+        self.post(regalo=self.entrega.pk)
+        self.entrega.refresh_from_db()
+        self.assertIsNotNone(self.entrega.usado)
+        self.assertEqual(self.entrega.cotizacion, LeadCotizacion.objects.get())
+        titulos = [r["titulo"] for r in self.client.get("/api/auth/me/").json()["regalos"]]
+        self.assertNotIn("10% de bienvenida", titulos)
+        self.assertEqual(self.post(regalo=self.entrega.pk).status_code, 400)
+
     def test_no_aplica_regalos_vencidos_ajenos_ni_sin_sesion(self):
         self.client.force_login(self.ana)
         for entrega in (self.entrega_vencida, self.entrega_de_luis):

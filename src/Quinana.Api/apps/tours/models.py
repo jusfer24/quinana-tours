@@ -823,9 +823,14 @@ class RegaloEntregadoQuerySet(models.QuerySet):
     def vigentes(self):
         return self.filter(Q(regalo__vence__isnull=True) | Q(regalo__vence__gte=timezone.localdate()))
 
+    def activos(self):
+        """Los que el viajero todavía ve y puede usar: vigentes, sin usar y sin retirar."""
+        return self.vigentes().filter(usado__isnull=True, retirado__isnull=True)
+
 
 class RegaloEntregado(models.Model):
-    """Un regalo en la bandeja de un viajero: cuándo lo leyó."""
+    """Un regalo en la bandeja de un viajero: cuándo lo leyó, si lo usó (y en qué cotización) o si
+    el equipo se lo retiró. Usado o retirado, deja de verse en el sitio."""
 
     regalo = models.ForeignKey(Regalo, on_delete=models.CASCADE, related_name="entregas", verbose_name="regalo")
     usuario = models.ForeignKey(
@@ -833,6 +838,12 @@ class RegaloEntregado(models.Model):
     )
     entregado = models.DateTimeField("entregado el", auto_now_add=True)
     leido = models.DateTimeField("leído el", null=True, blank=True)
+    usado = models.DateTimeField("usado el", null=True, blank=True)
+    cotizacion = models.ForeignKey(
+        LeadCotizacion, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="regalos_usados", verbose_name="usado en la cotización",
+    )
+    retirado = models.DateTimeField("retirado el", null=True, blank=True, help_text="El equipo se lo quitó de sus notificaciones.")
 
     objects = RegaloEntregadoQuerySet.as_manager()
 
@@ -844,6 +855,17 @@ class RegaloEntregado(models.Model):
 
     def __str__(self):
         return f"{self.regalo} → {self.usuario}"
+
+    @property
+    def estado(self):
+        """usado, retirado, vencido, leido o sin_leer (para el CRM)."""
+        if self.usado:
+            return "usado"
+        if self.retirado:
+            return "retirado"
+        if not self.regalo.vigente:
+            return "vencido"
+        return "leido" if self.leido else "sin_leer"
 
 
 # ==========================================================

@@ -48,7 +48,7 @@ class LeadFiltradoMixin:
         return self._filtro
 
     def leads_filtrados(self):
-        queryset = LeadCotizacion.objects.select_related("tour", "responsable")
+        queryset = LeadCotizacion.objects.select_related("tour", "responsable", "regalo")
         return self.get_filtro().filtrar(queryset, self.request.user)
 
     def get_context_data(self, **kwargs):

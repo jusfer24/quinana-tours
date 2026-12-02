@@ -123,12 +123,12 @@ class RegalosTests(Base):
 
     def test_detalle_cuenta_leidos_y_usados(self):
         regalo = Regalo.objects.create(titulo="Traslado", mensaje="Gratis.")
-        RegaloEntregado.objects.create(regalo=regalo, usuario=self.ana, leido=timezone.now())
-        RegaloEntregado.objects.create(regalo=regalo, usuario=self.luis)
-        LeadCotizacion.objects.create(
+        lead = LeadCotizacion.objects.create(
             nombre_cliente="Ana", email_cliente="ana@example.com", tour=self.tour, numero_pasajeros=2,
             fecha_estimada=timezone.localdate() + timedelta(days=30), usuario=self.ana, regalo=regalo,
         )
+        RegaloEntregado.objects.create(regalo=regalo, usuario=self.ana, leido=timezone.now(), usado=timezone.now(), cotizacion=lead)
+        RegaloEntregado.objects.create(regalo=regalo, usuario=self.luis)
         self.entrar(self.vendedor)
         respuesta = self.client.get(reverse("regalo_detail", args=[regalo.pk]))
         self.assertEqual((respuesta.context["n_leidos"], respuesta.context["n_usados"]), (1, 1))
@@ -150,3 +150,61 @@ class RegalosTests(Base):
         self.assertEqual(self.client.post(reverse("regalo_delete", args=[regalo.pk])).status_code, 403)
         self.vendedor.user_permissions.add(Permission.objects.get(codename="add_regalo"))
         self.assertEqual(self.client.get(reverse("regalo_create")).status_code, 200)
+
+
+class RegalosUsadosYRetiradosTests(Base):
+    def setUp(self):
+        self.regalo = Regalo.objects.create(titulo="Traslado gratis", mensaje="Al aeropuerto.")
+        self.entrega = RegaloEntregado.objects.create(regalo=self.regalo, usuario=self.ana)
+
+    def accion(self, accion, entrega=None):
+        return self.client.post(reverse("regalo_entrega_accion", args=[(entrega or self.entrega).pk]), {"accion": accion})
+
+    def regalos_en_el_sitio(self, user):
+        self.client.force_login(user)
+        return [r["titulo"] for r in self.client.get("/api/auth/me/").json()["regalos"]]
+
+    def test_retirar_lo_quita_de_sus_notificaciones_y_reactivar_lo_devuelve(self):
+        self.entrar()
+        respuesta = self.accion("retirar")
+        self.assertRedirects(respuesta, reverse("cliente_detail", args=[self.ana.pk]))
+        self.entrega.refresh_from_db()
+        self.assertIsNotNone(self.entrega.retirado)
+        self.assertEqual(self.regalos_en_el_sitio(self.ana), [])
+        self.entrar()
+        self.accion("reactivar")
+        self.assertEqual(self.regalos_en_el_sitio(self.ana), ["Traslado gratis"])
+
+    def test_un_regalo_usado_no_se_puede_cambiar(self):
+        self.entrega.usado = timezone.now()
+        self.entrega.save()
+        self.entrar()
+        self.accion("retirar")
+        self.entrega.refresh_from_db()
+        self.assertIsNone(self.entrega.retirado)
+
+    def test_vuelve_a_la_pagina_de_origen(self):
+        self.entrar()
+        respuesta = self.client.post(
+            reverse("regalo_entrega_accion", args=[self.entrega.pk]),
+            {"accion": "retirar", "next": reverse("cliente_list") + "?q=ana"},
+        )
+        self.assertRedirects(respuesta, reverse("cliente_list") + "?q=ana", fetch_redirect_response=False)
+        respuesta = self.client.post(
+            reverse("regalo_entrega_accion", args=[self.entrega.pk]), {"accion": "reactivar", "next": "https://otro.sitio/"}
+        )
+        self.assertRedirects(respuesta, reverse("cliente_detail", args=[self.ana.pk]))
+
+    def test_piden_permiso(self):
+        self.entrar(self.vendedor)
+        self.assertEqual(self.accion("retirar").status_code, 403)
+        self.assertEqual(self.client.get(reverse("regalo_entrega_accion", args=[self.entrega.pk])).status_code, 403)
+
+    def test_la_lista_muestra_el_detalle_de_cada_numero(self):
+        self.entrar()
+        respuesta = self.client.get(reverse("cliente_list"))
+        self.assertContains(respuesta, "Favoritos de Ana Pérez")
+        self.assertContains(respuesta, "Regalos de Ana Pérez")
+        self.assertContains(respuesta, "Traslado gratis")
+        self.assertContains(respuesta, f'id="accion-regalo-{self.entrega.pk}"')
+

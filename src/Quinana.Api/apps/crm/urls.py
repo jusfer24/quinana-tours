@@ -11,6 +11,7 @@ from .views_clientes import (
     RegaloCreateView,
     RegaloDeleteView,
     RegaloDetailView,
+    RegaloEntregaAccionView,
     RegaloListView,
 )
 
@@ -26,6 +27,7 @@ urlpatterns = [
     path("regalos/nuevo/", RegaloCreateView.as_view(), name="regalo_create"),
     path("regalos/<int:pk>/", RegaloDetailView.as_view(), name="regalo_detail"),
     path("regalos/<int:pk>/retirar/", RegaloDeleteView.as_view(), name="regalo_delete"),
+    path("regalos/entregas/<int:pk>/", RegaloEntregaAccionView.as_view(), name="regalo_entrega_accion"),
     path("catalogo/tours/", include("tours.urls")),
     path("catalogo/destinos/", include(destino_urlpatterns)),
     path("catalogo/categorias/", include(categoria_urlpatterns)),

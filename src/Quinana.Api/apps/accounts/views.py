@@ -73,8 +73,8 @@ def recomendados_para(user, favoritos=()):
 
 
 def regalos_de(user):
-    """Regalos vigentes del viajero, los más nuevos primero."""
-    entregas = RegaloEntregado.objects.vigentes().filter(usuario=user).select_related("regalo", "regalo__tour")
+    """Regalos que el viajero todavía puede usar (vigentes, sin usar ni retirar), los más nuevos primero."""
+    entregas = RegaloEntregado.objects.activos().filter(usuario=user).select_related("regalo", "regalo__tour")
     return [
         {
             "id": e.pk,

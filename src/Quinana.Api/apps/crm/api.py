@@ -79,10 +79,10 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
         usuario = self.context.get("usuario")
         entrega = None
         if usuario is not None and usuario.is_authenticated:
-            entrega = RegaloEntregado.objects.vigentes().filter(pk=value, usuario=usuario).select_related("regalo").first()
+            entrega = RegaloEntregado.objects.activos().filter(pk=value, usuario=usuario).select_related("regalo").first()
         if entrega is None:
             raise serializers.ValidationError("Ese regalo ya no está disponible.")
-        return entrega.regalo
+        return entrega
 
     def validate_telefono(self, value):
         value = value.strip()
@@ -106,9 +106,16 @@ class SolicitudCotizacionSerializer(serializers.Serializer):
             mensaje=data.get("mensaje", "").strip(),
             origen_lead=origenes.normalizar(data.get("origen")),
             usuario=usuario,
-            regalo=data.get("regalo"),
+            regalo=data["regalo"].regalo if data.get("regalo") else None,
             descuento_bienvenida=bienvenida,
         )
+        # El regalo aplicado queda usado en esta cotización: sale de sus notificaciones.
+        if entrega := data.get("regalo"):
+            ahora = timezone.now()
+            entrega.usado = ahora
+            entrega.leido = entrega.leido or ahora
+            entrega.cotizacion = lead
+            entrega.save(update_fields=["usado", "leido", "cotizacion"])
         telefono = data.get("telefono", "")
         Contacto.objects.create(
             lead=lead,
