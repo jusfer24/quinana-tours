@@ -13,6 +13,8 @@ export interface Tour {
 	duration_label: string;
 	description: string;
 	price_usd: string;
+	/** Muestra «Pagar ahora» (precio fijo, ver PagoDirecto). */
+	pago_en_linea: boolean;
 	/** Foto propia del tour (URL absoluta) o null si usa la de su destino. */
 	foto: string | null;
 	foto_alt: string;

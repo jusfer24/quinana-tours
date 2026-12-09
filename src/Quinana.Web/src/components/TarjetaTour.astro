@@ -107,12 +107,24 @@ const tourLang = lang === "es" ? undefined : "es";
 			</span>
 			{text.tours.perPerson}
 		</p>
-		<a
-			href={cotizarHref}
-			data-cotizar-tour={tour.id}
-			class="relative z-10 rounded-full border border-selva px-4 py-2 text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
-		>
-			{text.tours.ask}
-		</a>
+		<div class="relative z-10 flex flex-col items-stretch gap-2">
+			<a
+				href={cotizarHref}
+				data-cotizar-tour={tour.id}
+				class="rounded-full border border-selva px-4 py-2 text-center text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
+			>
+				{text.tours.ask}
+			</a>
+			{tour.pago_en_linea && (
+				<button
+					type="button"
+					data-pagar-tour={tour.id}
+					aria-haspopup="dialog"
+					class="rounded-full bg-terracota px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-terracota-oscuro"
+				>
+					{text.tours.pay}
+				</button>
+			)}
+		</div>
 	</div>
 </li>

@@ -41,3 +41,12 @@ services:
         sync: false
       - key: HUBSPOT_PROP_CANAL_ORIGEN
         sync: false
+      # PAYPAL_ENTORNO: sandbox para probar, live para cobrar de verdad.
+      - key: PAGOS_PASARELA
+        value: paypal
+      - key: PAYPAL_ENTORNO
+        value: sandbox
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_SECRET
+        sync: false

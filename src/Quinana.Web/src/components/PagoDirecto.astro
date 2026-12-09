@@ -1,0 +1,31 @@
+---
+// «Pagar ahora»: monta la isla PagoDirecto solo si algún tour tiene pago en línea. La isla se
+// activa cuando el navegador está libre (client:idle); si el clic llega antes, se guarda el tour
+// en <html data-pagar-tour> y la isla lo abre al activarse.
+import { t, type Lang } from "../i18n/ui";
+import type { Tour } from "../lib/tours";
+import PagoDirecto from "./PagoDirecto";
+
+interface Props {
+	lang: Lang;
+	tours: Tour[];
+	/** Página con el formulario de cotización (si el pago en línea no está disponible). */
+	cotizarEn: string;
+}
+
+const { lang, tours, cotizarEn } = Astro.props;
+const pagables = tours.filter((tour) => tour.pago_en_linea).map(({ id, title, price_usd }) => ({ id, title, price_usd }));
+---
+
+{
+	pagables.length > 0 && (
+		<PagoDirecto client:idle lang={lang} tours={pagables} text={t(lang).payment} cotizarEn={cotizarEn} />
+	)
+}
+
+<script>
+	document.addEventListener("click", (event) => {
+		const boton = (event.target as HTMLElement).closest<HTMLElement>("[data-pagar-tour]");
+		if (boton?.dataset.pagarTour) document.documentElement.dataset.pagarTour = boton.dataset.pagarTour;
+	});
+</script>

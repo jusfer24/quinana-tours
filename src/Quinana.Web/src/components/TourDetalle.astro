@@ -47,6 +47,7 @@ const datos = await Promise.all(
 			precio: formatPrice(tour.price_usd),
 			anterior: tour.precio_anterior ? formatPrice(tour.precio_anterior) : "",
 			notas: tour.notas_precio,
+			pagoEnLinea: tour.pago_en_linea,
 			descripcion: tour.description,
 			categorias: tour.categorias
 				.map((slug) => categorias.find((c) => c.slug === slug))
@@ -156,7 +157,7 @@ const etiquetas = {
 			</div>
 
 			<!-- Pie: precio y cotizar -->
-			<div class="flex items-center justify-between gap-3 border-t border-borde bg-white px-5 py-4 sm:px-7">
+			<div class="flex flex-wrap items-center justify-between gap-3 border-t border-borde bg-white px-5 py-4 sm:px-7">
 				<div>
 					<p class="text-xs font-semibold tracking-wide text-musgo uppercase">{m.from}</p>
 					<p class="flex items-baseline gap-2">
@@ -165,7 +166,7 @@ const etiquetas = {
 						<span class="text-xs text-musgo">{m.perPerson}</span>
 					</p>
 				</div>
-				<div class="flex items-center gap-2">
+				<div class="flex flex-wrap items-center justify-end gap-2">
 				<CorazonFavorito lang={lang} class="h-12 w-12 shrink-0 border border-borde bg-white text-selva hover:border-terracota hover:text-terracota" />
 				<a
 					href="#cotizar"
@@ -179,6 +180,15 @@ const etiquetas = {
 						<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg>
 					</span>
 				</a>
+				<button
+					type="button"
+					class="rounded-full bg-terracota px-5 py-3.5 font-semibold text-white transition-colors hover:bg-terracota-oscuro"
+					data-pagar-tour
+					aria-haspopup="dialog"
+					hidden
+				>
+					{m.pay}
+				</button>
 				</div>
 			</div>
 		</div>
@@ -225,7 +235,7 @@ const etiquetas = {
 	type Foto = { src: string; grande: string; mini: string; alt: string };
 	type DatosTour = {
 		id: number; titulo: string; subtitulo: string; destino: string; dias: string; horario: string; salida: string;
-		precio: string; anterior: string; notas: string; descripcion: string; categorias: string[];
+		precio: string; anterior: string; notas: string; pagoEnLinea: boolean; descripcion: string; categorias: string[];
 		itinerario: Dia[]; incluye: string[]; noIncluye: string[]; info: string; fotos: Foto[];
 	};
 
@@ -469,6 +479,9 @@ const etiquetas = {
 			const cotizar = $<HTMLAnchorElement>("[data-cerrar-y-cotizar]");
 			cotizar.dataset.cotizarTour = String(tour.id);
 			if (cotizar.dataset.cotizarEn) cotizar.href = `${cotizar.dataset.cotizarEn}?tour=${tour.id}#cotizar`;
+			const pagar = $("[data-pagar-tour]");
+			pagar.dataset.pagarTour = String(tour.id);
+			pagar.hidden = !tour.pagoEnLinea;
 			$("[data-favorito]").dataset.favorito = String(tour.id);
 			pintarCorazones(dialogo!);
 		}
@@ -504,6 +517,7 @@ const etiquetas = {
 			if (e.target === dialogo) cerrar();
 		});
 		$("[data-cerrar-y-cotizar]").addEventListener("click", cerrar);
+		$("[data-pagar-tour]").addEventListener("click", cerrar); // PagoDirecto abre su propia ventana
 		dialogo.addEventListener("keydown", (e) => {
 			if ((e.target as HTMLElement).closest("summary, a, input, textarea")) return;
 			if (e.key === "ArrowLeft") verFoto(actual - 1);

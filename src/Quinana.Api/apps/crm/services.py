@@ -151,6 +151,12 @@ def agregar_nota(lead, texto, autor):
 
 
 @transaction.atomic
+def anotar_pago_en_linea(lead, texto):
+    """Rastro en el historial de un pago hecho por el viajero en el sitio (sin autor del equipo)."""
+    _registrar(lead, None, ActividadLead.Tipo.PAGO, texto)
+
+
+@transaction.atomic
 def registrar_pago(lead, pago, autor):
     pago.lead = lead
     pago.save()

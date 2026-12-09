@@ -159,7 +159,7 @@ La versión original (`facade_Hubspot.py`, en `dev`) tenía la idea correcta, pe
 | Nombre de archivo `facade_Hubspot.py`, mezcla de inglés y mayúsculas | `fachada.py`, como el resto de archivos en español y minúsculas |
 | Docstrings de varias líneas | Comentarios de una línea, según el CLAUDE.md |
 
-> Al fusionar `dev` en esta rama hay que **borrar** `facade_Hubspot.py`: lo reemplaza `fachada.py`.
+> Al fusionar `dev` en esta rama se borró `facade_Hubspot.py`: lo reemplaza `fachada.py`.
 
 ---
 

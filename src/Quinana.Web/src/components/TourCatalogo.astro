@@ -6,6 +6,7 @@ import { categoriaLabel, destinoText, fetchCategorias, fetchDestinos, fetchTours
 import Favoritos from "./Favoritos.astro";
 import TarjetaTour from "./TarjetaTour.astro";
 import TourDetalle from "./TourDetalle.astro";
+import PagoDirecto from "./PagoDirecto.astro";
 
 interface Props {
 	lang: Lang;
@@ -189,6 +190,7 @@ const selectClass =
 		</div>
 		</div>
 		<TourDetalle lang={lang} tours={tours} destinos={destinos} categorias={todasLasCategorias} cotizarEn={home} />
+		<PagoDirecto lang={lang} tours={tours} cotizarEn={home} />
 	</section>
 	<Favoritos lang={lang} />
 </Layout>

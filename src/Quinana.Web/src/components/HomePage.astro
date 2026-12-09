@@ -2,7 +2,7 @@
 import { Image } from "astro:assets";
 import banner from "../assets/destinos/cotopaxi-banner.jpg";
 import quilotoa from "../assets/quilotoa.jpg";
-import { t, toursPath, type Lang } from "../i18n/ui";
+import { homePath, t, toursPath, type Lang } from "../i18n/ui";
 import Layout from "../layouts/Layout.astro";
 import HeroOferta from "./HeroOferta.astro";
 import { medidasDeFotos } from "../lib/fotos";
@@ -11,6 +11,7 @@ import AntesDeViajar from "./AntesDeViajar.astro";
 import PerfilAltitud from "./PerfilAltitud.astro";
 import RutaViaje from "./RutaViaje.astro";
 import TourDetalle from "./TourDetalle.astro";
+import PagoDirecto from "./PagoDirecto.astro";
 import Favoritos from "./Favoritos.astro";
 import TarjetaTour from "./TarjetaTour.astro";
 import ParaTi from "./ParaTi.astro";
@@ -143,6 +144,7 @@ const [tituloAntes, tituloDespues = ""] = text.profile.title.split(alturaTexto);
 			}
 		</template>
 		<TourDetalle lang={lang} tours={tours} destinos={destinos} categorias={todasLasCategorias} />
+		<PagoDirecto lang={lang} tours={tours} cotizarEn={homePath[lang]} />
 	</section>
 
 	<section id="como-funciona" class="mt-24 bg-crema md:mt-32">

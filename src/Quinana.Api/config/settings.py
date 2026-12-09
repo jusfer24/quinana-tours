@@ -28,6 +28,15 @@ HUBSPOT_ENVIO_INMEDIATO = os.getenv("HUBSPOT_ENVIO_INMEDIATO", "True").lower() !
 # En producción render.yaml pone DJANGO_DEBUG=False.
 DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() == 'true'
 
+# Pagos en línea (integrations/pagos). PAGOS_PASARELA elige el Adapter (ver registro.py):
+# "paypal" o "simulada" (aprueba todo, solo para desarrollo). Sin credenciales el sitio sigue
+# igual: «Pagar ahora» avisa que no está disponible y la cotización funciona como siempre.
+PAGOS_PASARELA = os.getenv("PAGOS_PASARELA", "paypal")
+PAGOS_PERMITIR_SIMULADA = DEBUG
+PAYPAL_CLIENT_ID = os.getenv("PAYPAL_CLIENT_ID", "")
+PAYPAL_SECRET = os.getenv("PAYPAL_SECRET", "")
+PAYPAL_ENTORNO = os.getenv("PAYPAL_ENTORNO", "sandbox")  # sandbox o live
+
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
@@ -65,7 +74,8 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
-    'DEFAULT_THROTTLE_RATES': {'cotizaciones': '10/hour'},
+    # Capturas con más margen: el comprador puede reintentar con otra tarjeta.
+    'DEFAULT_THROTTLE_RATES': {'cotizaciones': '10/hour', 'pagos': '20/hour', 'pagos_captura': '60/hour'},
 }
 
 
@@ -82,6 +92,7 @@ INSTALLED_APPS = [
     "accounts",
     "crm",
     "integrations.hubspot",
+    "integrations.pagos",
 ]
 
 MIDDLEWARE = [

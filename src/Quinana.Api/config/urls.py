@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/destinos/", PublicDestinationListView.as_view(), name="api_destinos"),
     path("api/categorias/", PublicCategoriaListView.as_view(), name="api_categorias"),
     path("api/cotizaciones/", SolicitudCotizacionView.as_view(), name="api_cotizaciones"),
+    path("api/pagos/", include("integrations.pagos.urls")),
 ]
 
 # Solo en local; en producción ver MEDIA_ROOT.

@@ -57,12 +57,13 @@ class PublicTourSerializer(serializers.ModelSerializer):
     incluye = serializers.SerializerMethodField()
     no_incluye = serializers.SerializerMethodField()
     galeria = PublicFotoTourSerializer(many=True, read_only=True)
+    pago_en_linea = serializers.BooleanField(source="se_puede_pagar_en_linea", read_only=True)
 
     class Meta:
         model = Tour
         fields = [
             "id", "title", "subtitulo", "destination", "duration_days", "duration_label", "horario", "description",
-            "price_usd", "precio_anterior", "notas_precio", "foto", "foto_alt", "categorias",
+            "price_usd", "precio_anterior", "notas_precio", "pago_en_linea", "foto", "foto_alt", "categorias",
             "itinerario", "incluye", "no_incluye", "informacion_adicional", "galeria",
         ]
 
