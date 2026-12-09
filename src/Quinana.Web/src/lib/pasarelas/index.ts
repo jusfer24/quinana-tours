@@ -48,3 +48,24 @@ export function cargarConfig(): Promise<ConfigPago> {
 export function cargarPasarela(nombre: string): Promise<PasarelaNavegador> {
 	return PASARELAS[nombre]();
 }
+
+// Django retoma la cotización de esta orden si el viajero cerró la pasarela y vuelve a intentar.
+const claveOrden = (tour: number) => `quinana:pago:${tour}`;
+
+export const ordenPendiente = {
+	leer(tour: number): string {
+		try {
+			return sessionStorage.getItem(claveOrden(tour)) ?? "";
+		} catch {
+			return "";
+		}
+	},
+	guardar(tour: number, orden: string | null) {
+		try {
+			if (orden) sessionStorage.setItem(claveOrden(tour), orden);
+			else sessionStorage.removeItem(claveOrden(tour));
+		} catch {
+			// sin sessionStorage (modo privado estricto) solo se pierde el reintento sin duplicar
+		}
+	},
+};

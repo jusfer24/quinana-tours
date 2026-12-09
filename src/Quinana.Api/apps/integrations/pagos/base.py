@@ -56,3 +56,7 @@ class PasarelaPago(ABC):
     @abstractmethod
     def capturar_orden(self, orden_id: str) -> ResultadoCaptura:
         """Cobra una orden aprobada por el comprador. Llamarla dos veces no cobra dos veces."""
+
+    # A PayPal le basta el id; una pasarela que necesite más (p. ej. el client_secret de Stripe) lo sobrescribe.
+    def retomar_orden(self, orden_id: str) -> OrdenCreada:
+        return OrdenCreada(id=orden_id)

@@ -9,14 +9,17 @@ La cotización sigue en «Nueva»: el equipo confirma la disponibilidad para esa
 """
 
 import logging
+import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from crm import services as crm_services
-from tours.models import EventoComportamiento, PagoHito
+from tours.models import EventoComportamiento, LeadCotizacion, PagoHito
 
 from .base import EstadoCaptura
 
@@ -32,7 +35,15 @@ ESTADOS = {
 }
 
 
+# PayPal da por vencida una orden sin aprobar a las 3 h: pasado eso no se retoma.
+VIGENCIA_ORDEN = timedelta(hours=3)
+
+
 class PagoNoEncontrado(Exception):
+    pass
+
+
+class OrdenReemplazada(Exception):
     pass
 
 
@@ -60,10 +71,49 @@ def resumen_de(lead):
     return resumen(lead.tour, lead.numero_pasajeros, lead.descuento_bienvenida, lead.regalo)
 
 
-def iniciar_pago(lead, pasarela):
-    """Debe llamarse dentro de la transacción que creó la cotización: si la pasarela falla,
-    no queda ni la cotización ni el pago (ni se gasta el beneficio)."""
+def _tiene_cobro(lead):
+    # Una captura en revisión ya movió dinero: su referencia pasa a ser la de la captura.
+    en_revision = Q(estado_transaccion=Estado.PENDIENTE) & ~Q(token_referencia=F("orden_externa"))
+    return lead.pagos.filter(Q(estado_transaccion__in=[Estado.APROBADA, Estado.REEMBOLSADA]) | en_revision).exists()
+
+
+def pago_retomable(orden_id, tour_id):
+    """Último pago en línea de la cotización de esa orden, si el viajero puede retomarlo (cerró la
+    ventana de la pasarela o la tarjeta fue rechazada) en vez de crear otra cotización."""
+    if not orden_id:
+        return None
+    pago = (
+        PagoHito.objects.select_related("lead")
+        .filter(
+            orden_externa=orden_id,
+            lead__tour_id=tour_id,
+            lead__estado_embudo=LeadCotizacion.EstadoEmbudo.NUEVA,
+            lead__created_at__gte=timezone.now() - VIGENCIA_ORDEN,
+        )
+        .first()
+    )
+    if pago is None or _tiene_cobro(pago.lead):
+        return None
+    return pago.lead.pagos.exclude(orden_externa="").select_related("lead__tour", "lead__regalo").first()
+
+
+def _anular(previo, total):
+    previo.estado_transaccion = Estado.FALLIDA
+    previo.save(update_fields=["estado_transaccion"])
+    crm_services.anotar_pago_en_linea(
+        previo.lead, f"Orden {previo.orden_externa} anulada: el viajero cambió los datos (nuevo total ${total} {MONEDA})."
+    )
+
+
+def iniciar_pago(lead, pasarela, previo=None):
+    """Debe llamarse dentro de la transacción que creó (o retomó) la cotización: si la pasarela
+    falla, no queda ni la cotización ni el pago (ni se gasta el beneficio)."""
     total = resumen_de(lead).total
+    if previo is not None:
+        if (previo.pasarela, previo.estado_transaccion, previo.monto) == (pasarela.nombre, Estado.PENDIENTE, total):
+            return previo, pasarela.retomar_orden(previo.orden_externa)
+        if previo.estado_transaccion == Estado.PENDIENTE:
+            _anular(previo, total)
     pago = PagoHito.objects.create(
         lead=lead,
         monto=total,
@@ -74,7 +124,8 @@ def iniciar_pago(lead, pasarela):
     orden = pasarela.crear_orden(
         monto=total,
         moneda=MONEDA,
-        referencia=f"pago-{pago.pk}",
+        # El sufijo evita que dos entornos con las mismas credenciales sandbox compartan referencia.
+        referencia=f"pago-{pago.pk}-{uuid.uuid4().hex[:8]}",
         descripcion=f"{lead.tour.title} · {lead.numero_pasajeros} pax · {lead.fecha_estimada:%Y-%m-%d}",
     )
     pago.orden_externa = pago.token_referencia = orden.id
@@ -98,6 +149,9 @@ def confirmar_pago(pasarela, orden_id):
             raise PagoNoEncontrado(orden_id)
         if pago.estado_transaccion == Estado.APROBADA:
             return pago
+        # Sin esto, aprobar una orden anulada en otra pestaña cobraría dos veces la misma cotización.
+        if pago.lead.pagos.filter(pk__gt=pago.pk).exclude(orden_externa="").exists():
+            raise OrdenReemplazada(orden_id)
 
         resultado = pasarela.capturar_orden(orden_id)
         if resultado.referencia:

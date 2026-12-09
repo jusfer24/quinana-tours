@@ -14,7 +14,7 @@ import type { ui } from "../i18n/ui";
 import { ApiError, post } from "../lib/api";
 import { trackOrigin } from "../lib/attribution";
 import { isoDate, telefonoCompleto } from "../lib/formulario";
-import { cargarConfig, cargarPasarela, type ConfigPago, type EstadoPago } from "../lib/pasarelas";
+import { cargarConfig, cargarPasarela, ordenPendiente, type ConfigPago, type EstadoPago } from "../lib/pasarelas";
 import { cargarSesion, recargarSesion, type Regalo } from "../lib/sesion";
 import { formatPrice } from "../lib/tours";
 import SelectorPais, { paisDelNavegador } from "./SelectorPais";
@@ -181,6 +181,7 @@ export default function PagoDirecto({ lang, tours, text, cotizarEn }: Props) {
 			website: values.website,
 			origen: trackOrigin(),
 			regalo: values.regalo ? Number(values.regalo) : null,
+			orden_previa: ordenPendiente.leer(tour.id),
 		};
 		try {
 			setResumen(await post<Resumen>("/api/pagos/resumen/", payload));
@@ -211,7 +212,10 @@ export default function PagoDirecto({ lang, tours, text, cotizarEn }: Props) {
 					textos: { simulated: text.simulated },
 					crearOrden: async () => {
 						setError(null);
-						const { orden } = await post<{ orden: string }>("/api/pagos/ordenes/", payloadRef.current);
+						const tourId = Number(payloadRef.current.tour);
+						const payload = { ...payloadRef.current, orden_previa: ordenPendiente.leer(tourId) };
+						const { orden } = await post<{ orden: string }>("/api/pagos/ordenes/", payload);
+						ordenPendiente.guardar(tourId, orden);
 						return orden;
 					},
 					alAprobar: async (ordenId) => {
@@ -222,6 +226,7 @@ export default function PagoDirecto({ lang, tours, text, cotizarEn }: Props) {
 								setError(text.errors.declined);
 							} else {
 								const p = payloadRef.current;
+								ordenPendiente.guardar(Number(p.tour), null);
 								setResultado({ estado, nombre: String(p.nombre).split(" ")[0], email: String(p.email) });
 								setPaso("listo");
 								recargarSesion().catch(() => {}); // la bienvenida y el beneficio ya se usaron

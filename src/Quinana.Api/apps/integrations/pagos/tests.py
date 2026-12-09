@@ -380,6 +380,68 @@ class FlujoDePagoTests(TestCase):
         respuesta = self.client.post(reverse("api_pagos_resumen"), self.datos(regalo=otra.pk), content_type="application/json")
         self.assertIn("regalo", respuesta.json())
 
+    def test_reintento_no_duplica_la_cotizacion(self):
+        orden = self.pagar().json()["orden"]
+        respuesta = self.pagar(orden_previa=orden)
+        self.assertEqual(respuesta.status_code, 201)
+        self.assertEqual(respuesta.json()["orden"], orden)
+        self.assertEqual(LeadCotizacion.objects.count(), 1)
+        self.assertEqual(PagoHito.objects.count(), 1)
+
+    def test_reintento_conserva_bienvenida_y_beneficio(self):
+        usuario = get_user_model().objects.create_user(username="ana", email="ana@example.com", password="clave-de-prueba-123")
+        self.client.force_login(usuario)
+        entrega = RegaloEntregado.objects.create(regalo=Regalo.objects.create(titulo="15%", mensaje="Para ti.", descuento_pct=15), usuario=usuario)
+        orden = self.pagar(regalo=entrega.pk).json()["orden"]
+        # El navegador puede seguir mandando el beneficio (ya usado) o no mandarlo.
+        for regalo in (entrega.pk, None):
+            resumen = self.client.post(reverse("api_pagos_resumen"), self.datos(regalo=regalo, orden_previa=orden), content_type="application/json")
+            self.assertEqual(resumen.json()["total"], "1377.00")
+            self.assertEqual(self.pagar(regalo=regalo, orden_previa=orden).json()["orden"], orden)
+        self.assertEqual(LeadCotizacion.objects.count(), 1)
+
+    def test_reintento_con_otros_datos_anula_la_orden_anterior(self):
+        orden = self.pagar().json()["orden"]
+        nueva = self.pagar(orden_previa=orden, pasajeros=3, nombre="Ana María Pérez").json()
+        self.assertNotEqual(nueva["orden"], orden)
+        self.assertEqual(nueva["total"], "2700.00")
+        lead = LeadCotizacion.objects.get()
+        self.assertEqual((lead.numero_pasajeros, lead.nombre_cliente), (3, "Ana María Pérez"))
+        self.assertEqual(PagoHito.objects.get(orden_externa=orden).estado_transaccion, Estado.FALLIDA)
+        self.assertEqual(self.capturar(orden).status_code, 409)  # la anulada ya no se cobra
+        self.assertEqual(self.capturar(nueva["orden"]).json()["estado"], "APROBADA")
+
+    def test_tras_un_rechazo_se_retoma_con_orden_nueva(self):
+        orden = self.pagar().json()["orden"]
+        with mock.patch.object(SimuladaAdapter, "capturar_orden", return_value=ResultadoCaptura(EstadoCaptura.RECHAZADA)):
+            self.capturar(orden)
+        self.assertNotEqual(self.pagar(orden_previa=orden).json()["orden"], orden)
+        self.assertEqual(LeadCotizacion.objects.count(), 1)
+
+    def test_no_se_retoma_lo_cobrado_lo_vencido_ni_lo_de_otro_tour(self):
+        cobrada = self.pagar().json()["orden"]
+        self.capturar(cobrada)
+        self.pagar(orden_previa=cobrada)
+        self.assertEqual(LeadCotizacion.objects.count(), 2)
+
+        vencida = self.pagar().json()["orden"]
+        LeadCotizacion.objects.filter(pagos__orden_externa=vencida).update(created_at=timezone.now() - timedelta(hours=4))
+        self.pagar(orden_previa=vencida)
+        self.assertEqual(LeadCotizacion.objects.count(), 4)
+
+        self.otro.pago_en_linea = True
+        self.otro.save()
+        self.pagar(orden_previa=self.pagar().json()["orden"], tour=self.otro.pk)
+        self.assertEqual(LeadCotizacion.objects.count(), 6)
+
+    @override_settings(PAGOS_PASARELA="paypal")
+    def test_paypal_no_comparte_referencia_entre_entornos(self):
+        fake = FakePayPal()
+        with mock.patch("integrations.pagos.api.obtener_pasarela", return_value=paypal_de_prueba(fake)):
+            orden = self.pagar().json()["orden"]
+        pago = PagoHito.objects.get()
+        self.assertRegex(fake.ordenes[orden]["request_id"], rf"^quinana-pago-{pago.pk}-[0-9a-f]{{8}}$")
+
     def test_resumen_redondea(self):
         resumen = services.resumen(self.tour, 1, bienvenida=10, regalo=Regalo(descuento_pct=33))
         self.assertEqual(resumen.total, Decimal("542.70"))
