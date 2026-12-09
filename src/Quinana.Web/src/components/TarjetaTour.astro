@@ -1,6 +1,6 @@
 ---
 // Tarjeta de un tour: foto (la del tour o la de su destino), tipos de viaje, corazón de
-// favoritos, datos y botón para cotizar. La usan la portada (destacados y las copias de
+// favoritos, datos, botón para cotizar y, si tiene pago en línea, «Pagar ahora». La usan la portada (destacados y las copias de
 // «Para ti») y la página de todos los tours. Tocar el título abre la ventana del tour.
 import { Image } from "astro:assets";
 import { t, type Lang } from "../i18n/ui";
@@ -112,12 +112,24 @@ const tourLang = lang === "es" ? undefined : "es";
 			</span>
 			{text.tours.perPerson}
 		</p>
-		<a
-			href={cotizarHref}
-			data-cotizar-tour={tour.id}
-			class="relative z-10 rounded-full border border-selva px-4 py-2 text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
-		>
-			{text.tours.ask}
-		</a>
+		<div class="relative z-10 flex flex-col items-stretch gap-2">
+			<a
+				href={cotizarHref}
+				data-cotizar-tour={tour.id}
+				class="rounded-full border border-selva px-4 py-2 text-center text-sm font-semibold text-selva transition-colors hover:bg-selva hover:text-white"
+			>
+				{text.tours.ask}
+			</a>
+			{tour.pago_en_linea && (
+				<button
+					type="button"
+					data-pagar-tour={tour.id}
+					aria-haspopup="dialog"
+					class="rounded-full bg-terracota px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-terracota-oscuro"
+				>
+					{text.tours.pay}
+				</button>
+			)}
+		</div>
 	</div>
 </li>

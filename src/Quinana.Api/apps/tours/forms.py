@@ -101,7 +101,7 @@ class TourForm(forms.ModelForm):
         model = Tour
         fields = [
             "title", "subtitulo", "destination", "categorias", "duration_days", "horario", "description",
-            "price_usd", "precio_anterior", "notas_precio", "publicado", "informacion_adicional", "foto", "foto_alt",
+            "price_usd", "precio_anterior", "notas_precio", "publicado", "pago_en_linea", "informacion_adicional", "foto", "foto_alt",
         ]
         labels = {"foto_alt": "Descripción de la foto", "categorias": "Tipo de viaje"}
         help_texts = {

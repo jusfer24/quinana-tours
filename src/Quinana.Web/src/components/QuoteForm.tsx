@@ -13,8 +13,9 @@ import { useForm } from "react-hook-form";
 import { trackOrigin } from "../lib/attribution";
 import { z } from "zod";
 import { ApiError, post } from "../lib/api";
+import { isoDate, telefonoCompleto } from "../lib/formulario";
 import { cargarSesion, EVENTO_REGALO, recargarSesion, type RegaloElegido } from "../lib/sesion";
-import SelectorPais, { codigoDe, paisDelNavegador } from "./SelectorPais";
+import SelectorPais, { paisDelNavegador } from "./SelectorPais";
 import type { ui } from "../i18n/ui";
 
 type Texts = (typeof ui)["es"]["quote"] | (typeof ui)["en"]["quote"];
@@ -26,24 +27,6 @@ interface Props {
 }
 
 const MAX_TRAVELERS = 30;
-
-/** Número con su prefijo internacional: «+593 99 123 4567». Si ya empieza con «+», tal cual. */
-function telefonoCompleto(numero: string, pais: string): string {
-	const limpio = numero.trim();
-	if (!limpio) return "";
-	if (limpio.startsWith("+")) return limpio;
-	// Sin el 0 inicial de los números nacionales (099… en Ecuador → +593 99…).
-	return `+${codigoDe(pais)} ${limpio.replace(/^0+/, "")}`;
-}
-
-
-/** Fecha en formato AAAA-MM-DD (hora local), a `days` días de hoy. */
-function isoDate(days: number): string {
-	const date = new Date();
-	date.setDate(date.getDate() + days);
-	const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-	return local.toISOString().slice(0, 10);
-}
 
 function buildSchema(errors: Texts["errors"]) {
 	return z.object({

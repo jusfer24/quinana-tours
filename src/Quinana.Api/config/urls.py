@@ -9,6 +9,7 @@
 - /api/auth/  API de acceso de los viajeros del sitio público (Astro).
 - /api/tours/, /api/destinos/ y /api/categorias/  Catálogo público de solo lectura para el sitio Astro.
 - /api/cotizaciones/ Formulario "Solicitar cotización" del sitio público (crea un lead en el CRM).
+- /api/pagos/        «Pagar ahora» de los tours con pago en línea (integrations/pagos, patrón Adapter).
 """
 
 from django.conf import settings
@@ -32,6 +33,7 @@ urlpatterns = [
     path("api/destinos/", PublicDestinationListView.as_view(), name="api_destinos"),
     path("api/categorias/", PublicCategoriaListView.as_view(), name="api_categorias"),
     path("api/cotizaciones/", SolicitudCotizacionView.as_view(), name="api_cotizaciones"),
+    path("api/pagos/", include("integrations.pagos.urls")),
 ]
 
 # En local Django sirve las fotos subidas desde el CRM (/media/). En producción no: ver MEDIA_ROOT.

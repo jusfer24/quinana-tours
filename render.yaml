@@ -39,3 +39,12 @@ services:
         sync: false
       - key: HUBSPOT_DEAL_STAGE_ID
         sync: false
+      # Pago en línea (integrations/pagos). PAYPAL_ENTORNO: sandbox para probar, live para cobrar.
+      - key: PAGOS_PASARELA
+        value: paypal
+      - key: PAYPAL_ENTORNO
+        value: sandbox
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_SECRET
+        sync: false
