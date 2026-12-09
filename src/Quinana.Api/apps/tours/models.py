@@ -188,6 +188,11 @@ class Tour(models.Model):
         default=True,
         help_text="Desmárcalo para guardarlo como borrador: no aparece en el sitio hasta publicarlo.",
     )
+    pago_en_linea = models.BooleanField(
+        "pago en línea",
+        default=False,
+        help_text="Muestra «Pagar ahora» en el sitio. Solo para tours publicados con precio fijo por persona.",
+    )
     subtitulo = models.CharField(
         "subtítulo",
         max_length=200,
@@ -274,8 +279,19 @@ class Tour(models.Model):
             errores["price_usd"] = "Pon el precio para publicar el tour (o desmarca «Publicado» para dejarlo como borrador)."
         if self.precio_anterior is not None and self.price_usd is not None and self.precio_anterior <= self.price_usd:
             errores["precio_anterior"] = "El precio anterior debe ser mayor que el precio actual (es el precio antes de la oferta)."
+        if self.pago_en_linea and not self.admite_pago_en_linea:
+            errores["pago_en_linea"] = "El pago en línea necesita un tour publicado y con precio."
         if errores:
             raise ValidationError(errores)
+
+    @property
+    def admite_pago_en_linea(self):
+        return self.publicado and self.price_usd is not None
+
+    @property
+    def se_puede_pagar_en_linea(self):
+        # Se vuelve a mirar al cobrar: cargar_catalogo despublica sin pasar por clean().
+        return self.pago_en_linea and self.admite_pago_en_linea
 
     @property
     def duration_label(self):
@@ -995,11 +1011,16 @@ class PagoHito(models.Model):
 
     pasarela = models.CharField("pasarela", max_length=100, blank=True)
 
+    moneda = models.CharField("moneda", max_length=3, default="USD")
+
     # Guardar solo referencias seguras del proveedor; nunca CVV ni PAN.
     token_referencia = models.CharField(
         "referencia/token del proveedor",
         max_length=255,
     )
+
+    # Orden en la pasarela (pagos en línea). Vacía en los pagos que el equipo anota a mano.
+    orden_externa = models.CharField("orden en la pasarela", max_length=100, blank=True)
 
     fecha_pago = models.DateTimeField(
         "fecha de pago",
@@ -1019,6 +1040,11 @@ class PagoHito(models.Model):
             models.CheckConstraint(
                 condition=Q(monto__gt=0),
                 name="payment_amount_gt_0",
+            ),
+            models.UniqueConstraint(
+                fields=["pasarela", "orden_externa"],
+                condition=~Q(orden_externa=""),
+                name="pago_orden_unica_por_pasarela",
             ),
         ]
 
