@@ -1,0 +1,50 @@
+name: Sincronizar HubSpot
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # cada 15 minutos, en hora UTC
+  workflow_dispatch:           # permite lanzarlo a mano desde la pestaña Actions
+
+concurrency:
+  group: sincronizar-hubspot
+  cancel-in-progress: false    # si una corrida sigue activa, la siguiente espera en lugar de pisarla
+
+permissions:
+  contents: read
+
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: src/Quinana.Api
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+      HUBSPOT_ACCESS_TOKEN: ${{ secrets.HUBSPOT_ACCESS_TOKEN }}
+      HUBSPOT_DEAL_STAGE_ID: ${{ secrets.HUBSPOT_DEAL_STAGE_ID }}
+      HUBSPOT_PROP_CANAL_ORIGEN: ${{ secrets.HUBSPOT_PROP_CANAL_ORIGEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"   # usa el mismo valor de PYTHON_VERSION en render.yaml
+          cache: pip
+          cache-dependency-path: src/Quinana.Api/requirements.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Verificar secretos
+        run: |
+          for var in DATABASE_URL HUBSPOT_ACCESS_TOKEN HUBSPOT_DEAL_STAGE_ID; do
+            if [ -z "${!var}" ]; then
+              echo "Falta el secreto $var; no se sincroniza nada."
+              exit 1
+            fi
+          done
+
+      - name: Sincronizar con HubSpot
+        run: python manage.py sincronizar_hubspot
