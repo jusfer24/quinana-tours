@@ -31,8 +31,10 @@ from tours.models import (
 
 from . import mapper, services
 from .client import HubSpotClient
+from .facade_Hubspot import CONTACTOS, COTIZACIONES, SincronizadorHubSpot
 from .exceptions import (
     DatosInvalidosError,
+    HubSpotConfigError,
     HubSpotRequestError,
     HubSpotTimeoutError,
 )
@@ -401,7 +403,7 @@ class LotesYComandoTests(Base):
     def test_comando_muestra_resumen(self):
         self.crear_lead()
         out = StringIO()
-        with mock.patch("integrations.hubspot.management.commands.sincronizar_hubspot.HubSpotClient",
+        with mock.patch("integrations.hubspot.facade_Hubspot.HubSpotClient",
                         return_value=FakeHubSpot()):
             call_command("sincronizar_hubspot", stdout=out)
         self.assertIn("Pendientes: 1 | Procesados: 1 | Completados: 1 | Errores: 0", out.getvalue())
@@ -414,6 +416,36 @@ class LotesYComandoTests(Base):
             call_command("sincronizar_hubspot", stdout=StringIO())
         lead.refresh_from_db()
         self.assertEqual(lead.estado_sincronizacion, Sync.PENDIENTE)
+
+
+class FachadaTests(Base):
+    """SincronizadorHubSpot: un solo punto de entrada para las dos colas."""
+
+    def test_sincronizar_todo_procesa_las_dos_colas(self):
+        self.crear_lead()
+        SincronizacionContacto.objects.create(usuario=self.crear_viajero(email="otro@example.com"))
+        resumenes = SincronizadorHubSpot(FakeHubSpot()).sincronizar_todo()
+        self.assertEqual(list(resumenes), [COTIZACIONES, CONTACTOS])
+        self.assertEqual(resumenes[COTIZACIONES]["completados"], 1)
+        self.assertEqual(resumenes[CONTACTOS]["completados"], 1)
+
+    def test_solo_una_cola(self):
+        lead = self.crear_lead()
+        resumenes = SincronizadorHubSpot(FakeHubSpot()).sincronizar_todo(solo=CONTACTOS)
+        self.assertEqual(list(resumenes), [CONTACTOS])
+        lead.refresh_from_db()
+        self.assertEqual(lead.estado_sincronizacion, Sync.PENDIENTE)
+
+    def test_lote_invalido_se_corrige_a_uno(self):
+        self.crear_lead(email="uno@example.com")
+        self.crear_lead(email="dos@example.com")
+        resumen = SincronizadorHubSpot(FakeHubSpot()).sincronizar_cotizaciones(lote=0)
+        self.assertEqual(resumen["completados"], 2)
+
+    @override_settings(HUBSPOT_ACCESS_TOKEN="")
+    def test_sin_token_falla_al_crearse(self):
+        with self.assertRaises(HubSpotConfigError):
+            SincronizadorHubSpot()
 
 
 class ClienteHTTPTests(TestCase):
@@ -599,7 +631,7 @@ class ColaDeContactosTests(Base):
         self.crear_lead()
         SincronizacionContacto.objects.create(usuario=self.crear_viajero(email="otro@example.com"))
         out = StringIO()
-        with mock.patch("integrations.hubspot.management.commands.sincronizar_hubspot.HubSpotClient",
+        with mock.patch("integrations.hubspot.facade_Hubspot.HubSpotClient",
                         return_value=FakeHubSpot()):
             call_command("sincronizar_hubspot", stdout=out)
         salida = out.getvalue()
@@ -609,7 +641,7 @@ class ColaDeContactosTests(Base):
     def test_comando_puede_procesar_solo_una_cola(self):
         lead = self.crear_lead()
         fila = SincronizacionContacto.objects.create(usuario=self.crear_viajero(email="otro@example.com"))
-        with mock.patch("integrations.hubspot.management.commands.sincronizar_hubspot.HubSpotClient",
+        with mock.patch("integrations.hubspot.facade_Hubspot.HubSpotClient",
                         return_value=FakeHubSpot()):
             call_command("sincronizar_hubspot", solo="contactos", stdout=StringIO())
         lead.refresh_from_db()
