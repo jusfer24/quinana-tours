@@ -15,6 +15,7 @@ Código en `src/Quinana.Api/apps/integrations/hubspot/` (app Django `integration
 | `client.py` | HTTP (requests), token Bearer, timeout de 10 s, rutas de la API y traducción de errores |
 | `mapper.py` | `LeadCotizacion`/`Contacto` → propiedades de HubSpot; normaliza y valida el email |
 | `services.py` | Sincronización de Contact, Deal, asociación y persistencia del estado; procesamiento por lotes |
+| `facade_Hubspot.py` | Fachada `SincronizadorHubSpot`: punto de entrada único que crea el cliente y procesa las colas de cotizaciones y viajeros delegando en `services.py` |
 | `exceptions.py` | `HubSpotError` y subclases (config, HTTP, timeout, conexión, datos inválidos) |
 | `management/commands/sincronizar_hubspot.py` | Comando de ejecución manual o por cron |
 | `tests.py` | Pruebas con HubSpot simulado (sin red ni token) |
