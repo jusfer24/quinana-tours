@@ -3,6 +3,8 @@ from django.core.validators import FileExtensionValidator
 from django.db.models import Q
 from django.utils.text import slugify
 
+from crm.criterios import Contiene, FiltroPorCriteriosMixin, Igual, Opciones
+
 from . import iconos
 from .models import Categoria, DiaItinerario, Destination, FotoTour, InclusionExclusion, Tour
 
@@ -340,7 +342,7 @@ class FotoTourForm(forms.ModelForm):
 GaleriaFormSet = forms.inlineformset_factory(Tour, FotoTour, form=FotoTourForm, extra=0, can_delete=True)
 
 
-class TourFiltroForm(forms.Form):
+class TourFiltroForm(FiltroPorCriteriosMixin, forms.Form):
     DURACIONES = {"1": (1, 1), "2-3": (2, 3), "4-7": (4, 7), "8+": (8, 99)}
     ORDENES = {
         "recientes": ("-created_at",),
@@ -374,29 +376,28 @@ class TourFiltroForm(forms.Form):
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-input")
 
+    # Patrón (Specification): los mismos criterios que usa el CRM; ordenar no es filtrar y queda en filtrar().
+    criterios = [
+        Contiene("q", "title", "description", "subtitulo"),
+        Igual("destino", "destination"),
+        Igual("categoria", "categorias"),
+        Opciones("estado", {
+            "publicados": Q(publicado=True),
+            "borradores": Q(publicado=False),
+            "sin-precio": Q(price_usd__isnull=True),
+            "oferta": Q(precio_anterior__isnull=False),
+        }),
+        Opciones("duracion", {
+            clave: Q(duration_days__gte=minimo, duration_days__lte=maximo)
+            for clave, (minimo, maximo) in DURACIONES.items()
+        }),
+    ]
+
     def filtrar(self, queryset):
         if not self.is_valid():
             return queryset.order_by("-created_at")
-        data = self.cleaned_data
-        if data["q"]:
-            queryset = queryset.filter(Q(title__icontains=data["q"]) | Q(description__icontains=data["q"]) | Q(subtitulo__icontains=data["q"]))
-        if data["destino"]:
-            queryset = queryset.filter(destination=data["destino"])
-        if data["categoria"]:
-            queryset = queryset.filter(categorias=data["categoria"])
-        estado = data["estado"]
-        if estado == "publicados":
-            queryset = queryset.filter(publicado=True)
-        elif estado == "borradores":
-            queryset = queryset.filter(publicado=False)
-        elif estado == "sin-precio":
-            queryset = queryset.filter(price_usd__isnull=True)
-        elif estado == "oferta":
-            queryset = queryset.filter(precio_anterior__isnull=False)
-        if data["duracion"] in self.DURACIONES:
-            minimo, maximo = self.DURACIONES[data["duracion"]]
-            queryset = queryset.filter(duration_days__gte=minimo, duration_days__lte=maximo)
-        return queryset.order_by(*self.ORDENES.get(data["orden"] or "recientes"))
+        queryset = self.aplicar_criterios(queryset)
+        return queryset.order_by(*self.ORDENES.get(self.cleaned_data["orden"] or "recientes"))
 
     @property
     def activo(self):

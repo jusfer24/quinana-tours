@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from tours.models import Categoria, Destination, LeadCotizacion, Regalo, Tour
 
+from .criterios import Contiene, FiltroPorCriteriosMixin, Igual, Opciones
 from .forms import EstiloPanelMixin
 
 
@@ -12,7 +13,15 @@ def clientes():
     return get_user_model().objects.filter(is_staff=False, is_active=True)
 
 
-class ClienteFiltroForm(EstiloPanelMixin, forms.Form):
+# Tiene perfil y al menos un dato en él: intereses, destino preferido o frecuencia de viaje.
+CON_PREFERENCIAS = (
+    Q(perfil_viajero__intereses__isnull=False)
+    | Q(perfil_viajero__destino_preferido__isnull=False)
+    | ~Q(perfil_viajero__frecuencia_viaje="")
+) & Q(perfil_viajero__isnull=False)
+
+
+class ClienteFiltroForm(EstiloPanelMixin, FiltroPorCriteriosMixin, forms.Form):
     ORDENES = [
         ("-date_joined", "Más recientes"),
         ("date_joined", "Más antiguos"),
@@ -28,6 +37,14 @@ class ClienteFiltroForm(EstiloPanelMixin, forms.Form):
     preferencias = forms.ChoiceField(label="Preferencias", required=False, choices=PREFERENCIAS)
     orden = forms.ChoiceField(label="Ordenar por", required=False, choices=ORDENES)
 
+    # Patrón (Specification): «con» y «sin» preferencias son la misma condición, una afirmada y otra negada con ~.
+    criterios = [
+        Contiene("q", "first_name", "last_name", "email"),
+        Igual("interes", "perfil_viajero__intereses"),
+        Igual("destino", "perfil_viajero__destino_preferido"),
+        Opciones("preferencias", {"con": CON_PREFERENCIAS, "sin": ~CON_PREFERENCIAS}),
+    ]
+
     def filtrar(self, queryset):
         queryset = queryset.annotate(
             n_favoritos=Count("favoritos", distinct=True),
@@ -39,25 +56,8 @@ class ClienteFiltroForm(EstiloPanelMixin, forms.Form):
         )
         orden = "-date_joined"
         if self.is_valid():
-            data = self.cleaned_data
-            if data["q"]:
-                queryset = queryset.filter(
-                    Q(first_name__icontains=data["q"]) | Q(last_name__icontains=data["q"]) | Q(email__icontains=data["q"])
-                )
-            if data["interes"]:
-                queryset = queryset.filter(perfil_viajero__intereses=data["interes"])
-            if data["destino"]:
-                queryset = queryset.filter(perfil_viajero__destino_preferido=data["destino"])
-            con_preferencias = (
-                Q(perfil_viajero__intereses__isnull=False)
-                | Q(perfil_viajero__destino_preferido__isnull=False)
-                | ~Q(perfil_viajero__frecuencia_viaje="")
-            ) & Q(perfil_viajero__isnull=False)
-            if data["preferencias"] == "con":
-                queryset = queryset.filter(con_preferencias)
-            elif data["preferencias"] == "sin":
-                queryset = queryset.exclude(con_preferencias)
-            orden = data["orden"] or orden
+            queryset = self.aplicar_criterios(queryset)
+            orden = self.cleaned_data["orden"] or orden
         campo = {
             "nombre": "first_name", "-favoritos": "-n_favoritos", "-cotizaciones": "-n_cotizaciones",
         }.get(orden, orden)

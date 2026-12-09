@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from django.contrib.auth import get_user_model
 
+from crm import notificadores
 from crm import services as crm_services
 from tours.models import (
     INTERESES_HUBSPOT,
@@ -26,8 +27,12 @@ from tours.models import (
     Tour,
 )
 
-from . import mapper, services
+from . import mapper, reintentos, services
 from .client import HubSpotClient
+from .fachada import CONTACTOS, COTIZACIONES, SincronizadorHubSpot
+from .notificador import NotificadorHubSpot
+from .reintentos import SincronizadorConReintentos
+from .interfaces import ClienteContactos, ClienteDeals
 from .exceptions import (
     DatosInvalidosError,
     HubSpotRequestError,
@@ -38,11 +43,11 @@ Sync = LeadCotizacion.EstadoSincronizacion
 HUBSPOT = dict(HUBSPOT_ACCESS_TOKEN="token-de-prueba", HUBSPOT_PIPELINE_ID="default", HUBSPOT_DEAL_STAGE_ID="appointmentscheduled")
 
 
-class FakeHubSpot:
+class FakeContactos(ClienteContactos):
+    """Solo sabe de personas: prueba que quien solo envía Contacts no necesita nada de Deals."""
+
     def __init__(self):
         self.contactos = {}  # id -> props
-        self.deals = {}  # id -> props
-        self.asociaciones = set()
         self.fallar_en = {}  # nombre de método -> excepción
         self._n = 0
 
@@ -72,6 +77,15 @@ class FakeHubSpot:
         self._quizas_fallar("actualizar_contacto")
         self.contactos[cid].update(props)
         return {"id": cid}
+
+
+class FakeHubSpot(FakeContactos, ClienteDeals):
+    """HubSpot completo en memoria: personas (heredado) + oportunidades de venta."""
+
+    def __init__(self):
+        super().__init__()
+        self.deals = {}  # id -> props
+        self.asociaciones = set()
 
     def buscar_deal_por_lead_id(self, lead_id):
         self._quizas_fallar("buscar_deal_por_lead_id")
@@ -191,7 +205,7 @@ class DealTests(Base):
     @override_settings(HUBSPOT_DEAL_STAGE_ID="")
     def test_sin_etapa_configurada_es_error(self):
         lead = self.crear_lead()
-        services.sincronizar_pendientes(FakeHubSpot())
+        services.SincronizadorLeads(FakeHubSpot()).sincronizar_lote()
         lead.refresh_from_db()
         self.assertEqual(lead.estado_sincronizacion, Sync.ERROR)
 
@@ -208,22 +222,22 @@ class EtapasDelEmbudoTests(Base):
         }
         for estado, etapa in esperado.items():
             lead.estado_embudo = estado
-            self.assertEqual(mapper.etapa_para(lead, "appointmentscheduled"), etapa)
+            self.assertEqual(mapper.MapperDeal(lead).etapa("appointmentscheduled"), etapa)
 
     def test_cerrada_distingue_ganada_de_perdida(self):
         lead = self.crear_lead()
         lead.estado_embudo = LeadCotizacion.EstadoEmbudo.CERRADA
         lead.resultado_cierre = LeadCotizacion.ResultadoCierre.GANADA
-        self.assertEqual(mapper.etapa_para(lead, "x"), "closedwon")
+        self.assertEqual(mapper.MapperDeal(lead).etapa("x"), "closedwon")
         for perdida in [LeadCotizacion.ResultadoCierre.PERDIDA, LeadCotizacion.ResultadoCierre.CANCELADA]:
             lead.resultado_cierre = perdida
-            self.assertEqual(mapper.etapa_para(lead, "x"), "closedlost")
+            self.assertEqual(mapper.MapperDeal(lead).etapa("x"), "closedlost")
 
     @override_settings(HUBSPOT_ETAPAS={LeadCotizacion.EstadoEmbudo.SEGUIMIENTO: "mi_etapa"})
     def test_se_puede_sobreescribir_el_mapa(self):
         lead = self.crear_lead()
         lead.estado_embudo = LeadCotizacion.EstadoEmbudo.SEGUIMIENTO
-        self.assertEqual(mapper.etapa_para(lead, "x"), "mi_etapa")
+        self.assertEqual(mapper.MapperDeal(lead).etapa("x"), "mi_etapa")
 
     def test_crea_el_deal_en_la_etapa_del_estado_actual(self):
         hs = FakeHubSpot()
@@ -231,21 +245,21 @@ class EtapasDelEmbudoTests(Base):
         LeadCotizacion.objects.filter(pk=lead.pk).update(
             estado_embudo=LeadCotizacion.EstadoEmbudo.NEGOCIACION,
         )
-        services.sincronizar_lead(hs, lead.pk)
+        services.SincronizadorLeads(hs).sincronizar(lead.pk)
         (props,) = hs.deals.values()
         self.assertEqual(props["dealstage"], "contractsent")
 
     def test_resincronizar_actualiza_la_etapa_sin_crear_otro_deal(self):
         hs = FakeHubSpot()
         lead = self.crear_lead()
-        services.sincronizar_lead(hs, lead.pk)
+        services.SincronizadorLeads(hs).sincronizar(lead.pk)
         lead.refresh_from_db()
         deal_id = lead.hubspot_id
 
         crm_services.cambiar_estado(lead, LeadCotizacion.EstadoEmbudo.COTIZADA, None)
         lead.refresh_from_db()
         self.assertEqual(lead.estado_sincronizacion, Sync.PENDIENTE)
-        self.assertEqual(services.sincronizar_lead(hs, lead.pk), Sync.COMPLETADO)
+        self.assertEqual(services.SincronizadorLeads(hs).sincronizar(lead.pk), Sync.COMPLETADO)
 
         self.assertEqual(len(hs.deals), 1)
         self.assertEqual(hs.deals[deal_id]["dealstage"], "decisionmakerboughtin")
@@ -255,11 +269,11 @@ class EtapasDelEmbudoTests(Base):
     def test_cerrar_en_el_panel_cierra_el_deal_como_ganado(self):
         hs = FakeHubSpot()
         lead = self.crear_lead()
-        services.sincronizar_lead(hs, lead.pk)
+        services.SincronizadorLeads(hs).sincronizar(lead.pk)
         lead.refresh_from_db()
         crm_services.cerrar(lead, LeadCotizacion.ResultadoCierre.GANADA, "", None)
         lead.refresh_from_db()
-        services.sincronizar_lead(hs, lead.pk)
+        services.SincronizadorLeads(hs).sincronizar(lead.pk)
         self.assertEqual(hs.deals[lead.hubspot_id]["dealstage"], "closedwon")
 
     def test_usa_el_hubspot_id_guardado_sin_volver_a_buscar(self):
@@ -289,7 +303,7 @@ class OrigenEnHubSpotTests(Base):
         lead = self.crear_lead()
         LeadCotizacion.objects.filter(pk=lead.pk).update(origen_lead="Instagram")
         lead.refresh_from_db()
-        props = mapper.propiedades_deal(lead, "default", "appointmentscheduled")
+        props = mapper.MapperDeal(lead).propiedades_nuevo("default", "appointmentscheduled")
         self.assertNotIn("Instagram", props.values())
 
     @override_settings(HUBSPOT_PROP_CANAL_ORIGEN="canal_de_captacion")
@@ -297,7 +311,7 @@ class OrigenEnHubSpotTests(Base):
         lead = self.crear_lead()
         LeadCotizacion.objects.filter(pk=lead.pk).update(origen_lead="Instagram")
         lead.refresh_from_db()
-        props = mapper.propiedades_deal(lead, "default", "appointmentscheduled")
+        props = mapper.MapperDeal(lead).propiedades_nuevo("default", "appointmentscheduled")
         self.assertEqual(props["canal_de_captacion"], "Instagram")
 
 
@@ -307,7 +321,7 @@ class SincronizacionLeadTests(Base):
         hs = FakeHubSpot()
         lead = self.crear_lead()
         antes = timezone.now()
-        self.assertEqual(services.sincronizar_lead(hs, lead.pk), Sync.COMPLETADO)
+        self.assertEqual(services.SincronizadorLeads(hs).sincronizar(lead.pk), Sync.COMPLETADO)
         lead.refresh_from_db()
         (deal_id,) = hs.deals
         self.assertEqual(lead.hubspot_id, deal_id)
@@ -318,7 +332,7 @@ class SincronizacionLeadTests(Base):
         hs = FakeHubSpot()
         hs.fallar_en["crear_deal"] = HubSpotRequestError(500, "boom")
         lead = self.crear_lead()
-        self.assertEqual(services.sincronizar_lead(hs, lead.pk), Sync.ERROR)
+        self.assertEqual(services.SincronizadorLeads(hs).sincronizar(lead.pk), Sync.ERROR)
         lead.refresh_from_db()
         self.assertEqual(lead.estado_sincronizacion, Sync.ERROR)
         self.assertEqual(lead.hubspot_id, "")
@@ -330,26 +344,26 @@ class SincronizacionLeadTests(Base):
         hs = FakeHubSpot()
         hs.fallar_en["buscar_contacto_por_email"] = HubSpotTimeoutError("timeout")
         lead = self.crear_lead()
-        self.assertEqual(services.sincronizar_lead(hs, lead.pk), Sync.ERROR)
+        self.assertEqual(services.SincronizadorLeads(hs).sincronizar(lead.pk), Sync.ERROR)
 
     def test_email_invalido_marca_error(self):
         lead = self.crear_lead(email="sin-arroba")
-        self.assertEqual(services.sincronizar_lead(FakeHubSpot(), lead.pk), Sync.ERROR)
+        self.assertEqual(services.SincronizadorLeads(FakeHubSpot()).sincronizar(lead.pk), Sync.ERROR)
 
     def test_no_procesa_leads_que_no_estan_pendientes(self):
         lead = self.crear_lead()
         LeadCotizacion.objects.filter(pk=lead.pk).update(estado_sincronizacion=Sync.COMPLETADO)
-        self.assertIsNone(services.sincronizar_lead(FakeHubSpot(), lead.pk))
+        self.assertIsNone(services.SincronizadorLeads(FakeHubSpot()).sincronizar(lead.pk))
 
     def test_fallo_parcial_no_duplica_deal(self):
         hs = FakeHubSpot()
         hs.fallar_en["asociar_deal_con_contacto"] = HubSpotRequestError(502, "bad gateway")
         lead = self.crear_lead()
-        services.sincronizar_lead(hs, lead.pk)
+        services.SincronizadorLeads(hs).sincronizar(lead.pk)
         self.assertEqual(len(hs.deals), 1)
         LeadCotizacion.objects.filter(pk=lead.pk).update(estado_sincronizacion=Sync.PENDIENTE)
         hs.fallar_en.clear()
-        self.assertEqual(services.sincronizar_lead(hs, lead.pk), Sync.COMPLETADO)
+        self.assertEqual(services.SincronizadorLeads(hs).sincronizar(lead.pk), Sync.COMPLETADO)
         self.assertEqual(len(hs.deals), 1)
         lead.refresh_from_db()
         self.assertEqual(lead.hubspot_id, next(iter(hs.deals)))
@@ -357,9 +371,9 @@ class SincronizacionLeadTests(Base):
     def test_ejecuciones_repetidas_no_duplican(self):
         hs = FakeHubSpot()
         lead = self.crear_lead()
-        services.sincronizar_pendientes(hs)
+        services.SincronizadorLeads(hs).sincronizar_lote()
         LeadCotizacion.objects.filter(pk=lead.pk).update(estado_sincronizacion=Sync.PENDIENTE)
-        services.sincronizar_pendientes(hs)
+        services.SincronizadorLeads(hs).sincronizar_lote()
         self.assertEqual(len(hs.deals), 1)
         self.assertEqual(len(hs.contactos), 1)
 
@@ -371,7 +385,7 @@ class LotesYComandoTests(Base):
         ok1 = self.crear_lead(email="uno@example.com")
         malo = self.crear_lead(email="malo")
         ok2 = self.crear_lead(email="dos@example.com")
-        resumen = services.sincronizar_pendientes(hs, tamano_lote=1)
+        resumen = services.SincronizadorLeads(hs).sincronizar_lote(tamano_lote=1)
         self.assertEqual(resumen, {"pendientes": 3, "procesados": 3, "completados": 2, "errores": 1, "omitidos": 0})
         estados = dict(LeadCotizacion.objects.values_list("pk", "estado_sincronizacion"))
         self.assertEqual(estados, {ok1.pk: Sync.COMPLETADO, malo.pk: Sync.ERROR, ok2.pk: Sync.COMPLETADO})
@@ -381,7 +395,7 @@ class LotesYComandoTests(Base):
         hs.fallar_en["crear_deal"] = RuntimeError("inesperado")
         self.crear_lead(email="uno@example.com")
         self.crear_lead(email="dos@example.com")
-        resumen = services.sincronizar_pendientes(hs)
+        resumen = services.SincronizadorLeads(hs).sincronizar_lote()
         self.assertEqual(resumen["errores"], 2)
         self.assertEqual(LeadCotizacion.objects.filter(estado_sincronizacion=Sync.ERROR).count(), 2)
 
@@ -389,7 +403,7 @@ class LotesYComandoTests(Base):
         hs = FakeHubSpot()
         real = self.crear_lead(email="uno@example.com")
         demo = self.crear_lead(email="emily.carter@Demo.Quinana.Test")
-        resumen = services.sincronizar_pendientes(hs)
+        resumen = services.SincronizadorLeads(hs).sincronizar_lote()
         self.assertEqual(resumen["pendientes"], 1)
         self.assertEqual([p["email"] for p in hs.contactos.values()], ["uno@example.com"])
         real.refresh_from_db()
@@ -400,7 +414,7 @@ class LotesYComandoTests(Base):
     def test_comando_muestra_resumen(self):
         self.crear_lead()
         out = StringIO()
-        with mock.patch("integrations.hubspot.management.commands.sincronizar_hubspot.HubSpotClient",
+        with mock.patch("integrations.hubspot.fachada.HubSpotClient",
                         return_value=FakeHubSpot()):
             call_command("sincronizar_hubspot", stdout=out)
         self.assertIn("Pendientes: 1 | Procesados: 1 | Completados: 1 | Errores: 0", out.getvalue())
@@ -413,6 +427,42 @@ class LotesYComandoTests(Base):
             call_command("sincronizar_hubspot", stdout=StringIO())
         lead.refresh_from_db()
         self.assertEqual(lead.estado_sincronizacion, Sync.PENDIENTE)
+
+
+@override_settings(**HUBSPOT)
+class FachadaTests(Base):
+    def test_sincronizar_todo_procesa_las_dos_colas(self):
+        self.crear_lead()
+        SincronizacionContacto.objects.get_or_create(usuario=self.crear_viajero(email="otro@example.com"))
+        resumenes = SincronizadorHubSpot(FakeHubSpot()).sincronizar_todo()
+        self.assertEqual(list(resumenes), [COTIZACIONES, CONTACTOS])
+        self.assertEqual(resumenes[COTIZACIONES]["completados"], 1)
+        self.assertEqual(resumenes[CONTACTOS]["completados"], 1)
+
+    def test_solo_una_cola(self):
+        lead = self.crear_lead()
+        resumenes = SincronizadorHubSpot(FakeHubSpot()).sincronizar_todo(solo=CONTACTOS)
+        self.assertEqual(list(resumenes), [CONTACTOS])
+        lead.refresh_from_db()
+        self.assertEqual(lead.estado_sincronizacion, Sync.PENDIENTE)
+
+    def test_lote_invalido_se_corrige_a_uno(self):
+        self.crear_lead(email="uno@example.com")
+        self.crear_lead(email="dos@example.com")
+        resumen = SincronizadorHubSpot(FakeHubSpot()).sincronizar_cotizaciones(lote=0)
+        self.assertEqual(resumen["completados"], 2)
+
+    def test_enviar_ahora_solo_toca_ese_registro(self):
+        uno, dos = self.crear_lead(email="uno@example.com"), self.crear_lead(email="dos@example.com")
+        self.assertEqual(SincronizadorHubSpot(FakeHubSpot()).enviar_ahora(COTIZACIONES, uno.pk), Sync.COMPLETADO)
+        dos.refresh_from_db()
+        self.assertEqual(dos.estado_sincronizacion, Sync.PENDIENTE)
+
+    @override_settings(HUBSPOT_ACCESS_TOKEN="")
+    def test_sin_token_falla_al_crearse(self):
+        from .exceptions import HubSpotConfigError
+        with self.assertRaises(HubSpotConfigError):
+            SincronizadorHubSpot()
 
 
 class ClienteHTTPTests(TestCase):
@@ -486,7 +536,7 @@ class PerfilEnPropiedadesTests(Base):
     def test_sin_perfil_no_envia_propiedades_de_preferencias(self):
         self.assertEqual(mapper.propiedades_perfil(None), {})
         usuario = self.crear_viajero()
-        self.assertEqual(mapper.propiedades_contacto_registrado(usuario), {
+        self.assertEqual(mapper.MapperContactoRegistrado(usuario).propiedades(), {
             "email": "ana.perez@example.com", "firstname": "Ana", "lastname": "María Pérez",
         })
 
@@ -520,7 +570,7 @@ class ColaDeContactosTests(Base):
         fila = SincronizacionContacto.objects.create(usuario=usuario)
         hs = FakeHubSpot()
         antes = timezone.now()
-        self.assertEqual(services.sincronizar_contacto_registrado(hs, fila.pk), Sync.COMPLETADO)
+        self.assertEqual(services.SincronizadorContactos(hs).sincronizar(fila.pk), Sync.COMPLETADO)
         fila.refresh_from_db()
         (contact_id,) = hs.contactos
         self.assertEqual(fila.hubspot_id, contact_id)
@@ -533,7 +583,7 @@ class ColaDeContactosTests(Base):
         fila = SincronizacionContacto.objects.create(usuario=usuario)
         hs = FakeHubSpot()
         hs.contactos["42"] = {"email": "ana.perez@example.com", "firstname": "Viejo"}
-        services.sincronizar_contacto_registrado(hs, fila.pk)
+        services.SincronizadorContactos(hs).sincronizar(fila.pk)
         self.assertEqual(len(hs.contactos), 1)
         self.assertEqual(hs.contactos["42"]["intereses_de_viaje"], "lujo")
         self.assertEqual(hs.contactos["42"]["firstname"], "Ana")
@@ -543,7 +593,7 @@ class ColaDeContactosTests(Base):
         fila = SincronizacionContacto.objects.create(usuario=usuario)
         hs = FakeHubSpot()
         hs.fallar_en["crear_contacto"] = HubSpotRequestError(500, "boom")
-        self.assertEqual(services.sincronizar_contacto_registrado(hs, fila.pk), Sync.ERROR)
+        self.assertEqual(services.SincronizadorContactos(hs).sincronizar(fila.pk), Sync.ERROR)
         fila.refresh_from_db()
         self.assertEqual(fila.estado_sincronizacion, Sync.ERROR)
         self.assertEqual(fila.hubspot_id, "")
@@ -554,24 +604,24 @@ class ColaDeContactosTests(Base):
         fila = SincronizacionContacto.objects.create(usuario=self.crear_viajero())
         hs = FakeHubSpot()
         hs.fallar_en["buscar_contacto_por_email"] = HubSpotTimeoutError("timeout")
-        self.assertEqual(services.sincronizar_contacto_registrado(hs, fila.pk), Sync.ERROR)
+        self.assertEqual(services.SincronizadorContactos(hs).sincronizar(fila.pk), Sync.ERROR)
 
     def test_email_invalido_marca_error(self):
         usuario = self.crear_viajero(email="sin-arroba")
         fila = SincronizacionContacto.objects.create(usuario=usuario)
-        self.assertEqual(services.sincronizar_contacto_registrado(FakeHubSpot(), fila.pk), Sync.ERROR)
+        self.assertEqual(services.SincronizadorContactos(FakeHubSpot()).sincronizar(fila.pk), Sync.ERROR)
 
     def test_no_reprocesa_lo_ya_completado(self):
         fila = SincronizacionContacto.objects.create(
             usuario=self.crear_viajero(), estado_sincronizacion=Sync.COMPLETADO,
         )
-        self.assertIsNone(services.sincronizar_contacto_registrado(FakeHubSpot(), fila.pk))
+        self.assertIsNone(services.SincronizadorContactos(FakeHubSpot()).sincronizar(fila.pk))
 
     def test_continua_cuando_un_contacto_falla(self):
         for email, intereses in [("uno@example.com", ["playa"]), ("malo", []), ("dos@example.com", [])]:
             usuario = self.crear_viajero(email=email, **({"intereses": intereses} if intereses else {}))
             SincronizacionContacto.objects.create(usuario=usuario)
-        resumen = services.sincronizar_contactos_pendientes(FakeHubSpot(), tamano_lote=1)
+        resumen = services.SincronizadorContactos(FakeHubSpot()).sincronizar_lote(tamano_lote=1)
         self.assertEqual(resumen, {
             "pendientes": 3, "procesados": 3, "completados": 2, "errores": 1, "omitidos": 0,
         })
@@ -580,18 +630,18 @@ class ColaDeContactosTests(Base):
         usuario = self.crear_viajero(intereses=["playa"])
         SincronizacionContacto.objects.create(usuario=usuario)
         hs = FakeHubSpot()
-        services.sincronizar_contactos_pendientes(hs)
+        services.SincronizadorContactos(hs).sincronizar_lote()
         SincronizacionContacto.objects.filter(usuario=usuario).update(
             estado_sincronizacion=Sync.PENDIENTE,
         )
-        services.sincronizar_contactos_pendientes(hs)
+        services.SincronizadorContactos(hs).sincronizar_lote()
         self.assertEqual(len(hs.contactos), 1)
 
     def test_comando_informa_las_dos_colas(self):
         self.crear_lead()
         SincronizacionContacto.objects.create(usuario=self.crear_viajero(email="otro@example.com"))
         out = StringIO()
-        with mock.patch("integrations.hubspot.management.commands.sincronizar_hubspot.HubSpotClient",
+        with mock.patch("integrations.hubspot.fachada.HubSpotClient",
                         return_value=FakeHubSpot()):
             call_command("sincronizar_hubspot", stdout=out)
         salida = out.getvalue()
@@ -601,7 +651,7 @@ class ColaDeContactosTests(Base):
     def test_comando_puede_procesar_solo_una_cola(self):
         lead = self.crear_lead()
         fila = SincronizacionContacto.objects.create(usuario=self.crear_viajero(email="otro@example.com"))
-        with mock.patch("integrations.hubspot.management.commands.sincronizar_hubspot.HubSpotClient",
+        with mock.patch("integrations.hubspot.fachada.HubSpotClient",
                         return_value=FakeHubSpot()):
             call_command("sincronizar_hubspot", solo="contactos", stdout=StringIO())
         lead.refresh_from_db()
@@ -687,7 +737,7 @@ class EnvioInmediatoTests(Base):
         self.hs = FakeHubSpot()
         patcher = mock.patch(
             "integrations.hubspot.inmediato.en_segundo_plano",
-            side_effect=lambda sincronizar, modelo, pk: sincronizar(self.hs, pk),
+            side_effect=lambda cola, pk: SincronizadorHubSpot(self.hs).enviar_ahora(cola, pk, intentos=1),
         )
         self.en_segundo_plano = patcher.start()
         self.addCleanup(patcher.stop)
@@ -735,13 +785,13 @@ class EnvioInmediatoTests(Base):
         with self.captureOnCommitCallbacks(execute=True):
             lead = self.crear_lead(email="emily.carter@demo.quinana.test")
         self.en_segundo_plano.assert_not_called()
-        self.assertIsNone(services.sincronizar_lead(self.hs, lead.pk))
+        self.assertIsNone(services.SincronizadorLeads(self.hs).sincronizar(lead.pk))
         self.assertEqual(self.hs.contactos, {})
 
     def _ejecutar_hilo(self, lead):
-        from . import inmediato
-        with mock.patch.object(inmediato, "HubSpotClient", return_value=self.hs),                 mock.patch.object(inmediato.time, "sleep"),                 mock.patch.object(inmediato, "connection"):
-            inmediato._ejecutar(services.sincronizar_lead, LeadCotizacion, lead.pk)
+        from . import inmediato, reintentos
+        with mock.patch("integrations.hubspot.fachada.HubSpotClient", return_value=self.hs),                 mock.patch.object(reintentos.time, "sleep"),                 mock.patch.object(inmediato, "connection"):
+            inmediato._ejecutar(COTIZACIONES, lead.pk)
         lead.refresh_from_db()
 
     def test_un_fallo_pasajero_se_reintenta_una_vez(self):
@@ -773,3 +823,76 @@ class EnvioInmediatoTests(Base):
         with self.captureOnCommitCallbacks(execute=True):
             self.crear_lead()
         self.en_segundo_plano.assert_not_called()
+
+
+@override_settings(**HUBSPOT)
+class InterfacesDelClienteTests(Base):
+    """Cada sincronizador exige solo la interfaz que usa."""
+
+    def test_los_contactos_funcionan_con_un_cliente_que_solo_sabe_de_personas(self):
+        fila = SincronizacionContacto.objects.create(usuario=self.crear_viajero())
+        cliente = FakeContactos()
+        self.assertEqual(services.SincronizadorContactos(cliente).sincronizar(fila.pk), Sync.COMPLETADO)
+        self.assertEqual(len(cliente.contactos), 1)
+
+    def test_las_cotizaciones_rechazan_un_cliente_sin_deals(self):
+        with self.assertRaisesMessage(TypeError, "ClienteDeals"):
+            services.SincronizadorLeads(FakeContactos())
+
+    def test_el_cliente_real_cumple_las_dos_interfaces(self):
+        cliente = HubSpotClient(token="x")
+        self.assertIsInstance(cliente, ClienteContactos)
+        self.assertIsInstance(cliente, ClienteDeals)
+
+
+class InversionDeDependenciasTests(TestCase):
+    def test_hubspot_se_enchufa_al_crm_al_arrancar(self):
+        self.assertIsInstance(notificadores.actual(), NotificadorHubSpot)
+
+
+class SincronizadorDeMentira(services.Sincronizable):
+    """Devuelve los resultados que se le indiquen, uno por llamada."""
+
+    modelo = LeadCotizacion
+
+    def __init__(self, *resultados):
+        self.resultados = list(resultados)
+        self.llamadas = 0
+
+    def sincronizar(self, registro_id):
+        self.llamadas += 1
+        return self.resultados.pop(0)
+
+
+# Patrón (Decorator): se prueba el envoltorio solo, sin HubSpot ni base de datos de por medio.
+class ReintentosTests(TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(reintentos.time, "sleep")
+        self.dormir = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_si_sale_bien_no_reintenta(self):
+        envuelto = SincronizadorDeMentira(Sync.COMPLETADO)
+        self.assertEqual(SincronizadorConReintentos(envuelto).sincronizar(1), Sync.COMPLETADO)
+        self.assertEqual(envuelto.llamadas, 1)
+        self.dormir.assert_not_called()
+
+    def test_un_error_se_reintenta_y_espera_entre_intentos(self):
+        envuelto = SincronizadorDeMentira(Sync.ERROR, Sync.COMPLETADO)
+        self.assertEqual(SincronizadorConReintentos(envuelto, espera_segundos=3).sincronizar(1), Sync.COMPLETADO)
+        self.assertEqual(envuelto.llamadas, 2)
+        self.dormir.assert_called_once_with(3)
+
+    def test_no_pasa_del_maximo_de_intentos(self):
+        envuelto = SincronizadorDeMentira(Sync.ERROR, Sync.ERROR, Sync.ERROR)
+        self.assertEqual(SincronizadorConReintentos(envuelto, intentos=2).sincronizar(1), Sync.ERROR)
+        self.assertEqual(envuelto.llamadas, 2)
+
+    def test_se_ve_igual_que_lo_que_envuelve(self):
+        decorado = SincronizadorConReintentos(SincronizadorDeMentira())
+        self.assertIsInstance(decorado, services.Sincronizable)
+        self.assertIs(decorado.modelo, LeadCotizacion)
+
+    def test_solo_envuelve_sincronizables(self):
+        with self.assertRaises(TypeError):
+            SincronizadorConReintentos(object())

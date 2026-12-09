@@ -9,6 +9,10 @@ from django.utils import timezone
 
 from tours.models import Categoria, Destination, Favorito, LeadCotizacion, PerfilViajero, Regalo, RegaloEntregado, Tour
 
+from .acciones import AccionLead
+from .acciones_beneficio import AccionBeneficio, AccionReactivarBeneficio, AccionRetirarBeneficio
+from .registro import RegistroPorClave
+
 PASSWORD = "Quinana-2026!"
 
 
@@ -215,3 +219,38 @@ class RegalosUsadosYRetiradosTests(Base):
         respuesta = self.client.get(reverse("cliente_detail", args=[self.ana.pk]), {"panel": "1", "volver": "https://otro.sitio/"})
         self.assertNotContains(respuesta, "otro.sitio")
 
+
+
+# Patrón (Command): cada comando se prueba solo, sin pasar por la vista.
+class AccionesBeneficioTests(Base):
+    def setUp(self):
+        regalo = Regalo.objects.create(titulo="Traslado gratis", mensaje="Al aeropuerto.")
+        self.entrega = RegaloEntregado.objects.create(regalo=regalo, usuario=self.ana)
+
+    def test_cada_clave_tiene_su_comando(self):
+        self.assertIs(AccionBeneficio.buscar("retirar"), AccionRetirarBeneficio)
+        self.assertIs(AccionBeneficio.buscar("reactivar"), AccionReactivarBeneficio)
+        self.assertIsNone(AccionBeneficio.buscar("borrar"))
+
+    def test_retirar_y_reactivar_devuelven_su_mensaje(self):
+        mensaje = AccionRetirarBeneficio(self.entrega).ejecutar()
+        self.assertIsNotNone(self.entrega.retirado)
+        self.assertEqual(mensaje, "«Traslado gratis» ya no aparece en las notificaciones de Ana Pérez.")
+        mensaje = AccionReactivarBeneficio(self.entrega).ejecutar()
+        self.assertIsNone(self.entrega.retirado)
+        self.assertIn("vuelve a aparecer", mensaje)
+
+    def test_las_familias_de_acciones_no_se_mezclan(self):
+        self.assertIsNone(AccionLead.buscar("retirar"))
+        self.assertIsNone(AccionBeneficio.buscar("cerrar"))
+        self.assertIsNotNone(AccionLead.buscar("cerrar"))
+
+    def test_una_accion_desconocida_no_cambia_nada(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse("regalo_entrega_accion", args=[self.entrega.pk]), {"accion": "borrar"})
+        self.entrega.refresh_from_db()
+        self.assertIsNone(self.entrega.retirado)
+
+    def test_una_familia_sin_su_propia_lista_falla_al_crearse(self):
+        with self.assertRaises(TypeError):
+            type("FamiliaOlvidadiza", (RegistroPorClave,), {"clave": "x"})

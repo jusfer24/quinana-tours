@@ -224,6 +224,25 @@ class CatalogoEnElCrmTestCase(TestCase):
         self.assertRedirects(response, reverse("tour_list"))
         self.assertTrue(Tour.objects.filter(pk=self.tour.pk).exists())
 
+    def test_eliminar_un_tour_borra_su_foto_y_avisa(self):
+        self.editar_tour(foto=foto(), foto_alt="Laguna turquesa")
+        self.tour.refresh_from_db()
+        archivo = self.tour.foto.name
+        response = self.client.post(reverse("tour_delete", args=[self.tour.pk]), follow=True)
+        self.assertFalse(Tour.objects.filter(pk=self.tour.pk).exists())
+        self.assertFalse(self.tour.foto.storage.exists(archivo))
+        avisos = [str(m) for m in response.context["messages"]]
+        self.assertEqual(avisos[-1], f"Eliminado correctamente\nTour «{self.tour.title}»")  # el anterior es el de la edición
+
+    def test_el_borrado_seguro_exige_un_mensaje(self):
+        from .views import BorradoSeguroMixin
+
+        class SinMensaje(BorradoSeguroMixin):
+            pass
+
+        with self.assertRaises(TypeError):
+            SinMensaje()
+
     def test_sin_permiso_no_edita_destinos(self):
         self.client.force_login(self.lector)
         self.assertEqual(self.client.get(reverse("destino_list")).status_code, 200)

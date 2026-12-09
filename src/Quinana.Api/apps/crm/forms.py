@@ -4,6 +4,7 @@ from django.db.models import Q
 
 from tours.models import Contacto, LeadCotizacion, PagoHito, Tour
 
+from .criterios import Contiene, FiltroPorCriteriosMixin, Igual, Opciones
 from .origenes import ORIGENES
 from .services import ESTADOS_ABIERTOS
 
@@ -27,7 +28,7 @@ class EstiloPanelMixin:
             field.widget.attrs.setdefault("class", "form-input")
 
 
-class LeadFiltroForm(EstiloPanelMixin, forms.Form):
+class LeadFiltroForm(EstiloPanelMixin, FiltroPorCriteriosMixin, forms.Form):
     RESPONSABLE_YO = "yo"
     RESPONSABLE_SIN = "sin"
 
@@ -52,31 +53,25 @@ class LeadFiltroForm(EstiloPanelMixin, forms.Form):
             (self.RESPONSABLE_SIN, "Sin responsable"),
         ] + [(str(u.pk), u.get_full_name() or u.get_username()) for u in personal()]
 
+    # Patrón (Specification): un criterio por campo, en el mismo orden que el formulario; ver docs/patron-specification.md
+    criterios = [
+        Contiene("q", "nombre_cliente", "email_cliente"),
+        Opciones("estado", {"abiertas": ~Q(estado_embudo=Estado.CERRADA)}, resto="estado_embudo"),
+        Opciones(
+            "responsable",
+            # «Asignadas a mí» depende de quién mira: por eso es una función que recibe al usuario.
+            {RESPONSABLE_YO: lambda usuario: Q(responsable=usuario), RESPONSABLE_SIN: Q(responsable__isnull=True)},
+            resto="responsable_id",
+        ),
+        Igual("tour"),
+        Igual("desde", "fecha_estimada__gte"),
+        Igual("hasta", "fecha_estimada__lte"),
+    ]
+
     def filtrar(self, queryset, user):
         if not self.is_valid():
             return queryset
-        data = self.cleaned_data
-        if data["q"]:
-            queryset = queryset.filter(
-                Q(nombre_cliente__icontains=data["q"]) | Q(email_cliente__icontains=data["q"])
-            )
-        if data["estado"] == "abiertas":
-            queryset = queryset.exclude(estado_embudo=Estado.CERRADA)
-        elif data["estado"]:
-            queryset = queryset.filter(estado_embudo=data["estado"])
-        if data["responsable"] == self.RESPONSABLE_YO:
-            queryset = queryset.filter(responsable=user)
-        elif data["responsable"] == self.RESPONSABLE_SIN:
-            queryset = queryset.filter(responsable__isnull=True)
-        elif data["responsable"]:
-            queryset = queryset.filter(responsable_id=data["responsable"])
-        if data["tour"]:
-            queryset = queryset.filter(tour=data["tour"])
-        if data["desde"]:
-            queryset = queryset.filter(fecha_estimada__gte=data["desde"])
-        if data["hasta"]:
-            queryset = queryset.filter(fecha_estimada__lte=data["hasta"])
-        return queryset
+        return self.aplicar_criterios(queryset, user)
 
     @property
     def activo(self):

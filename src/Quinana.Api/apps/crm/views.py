@@ -13,7 +13,8 @@ from django.views.generic import CreateView, DetailView, ListView, TemplateView
 from tours.models import LeadCotizacion, PagoHito
 
 from . import metricas, services
-from .forms import AsignarForm, CerrarForm, EstadoForm, LeadFiltroForm, LeadForm, NotaForm, PagoForm
+from .acciones import AccionLead
+from .forms import LeadFiltroForm, LeadForm
 from .mixins import FichaFlotanteMixin, FiltroMixin, StaffRequiredMixin, destino_seguro
 
 Estado = LeadCotizacion.EstadoEmbudo
@@ -25,11 +26,11 @@ class InicioView(StaffRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update(metricas.panel(
+        context.update(metricas.PanelMetricas(
             self.request.user,
             self.request.GET.get("periodo", metricas.PERIODO_INICIAL),
             mes=self.request.GET.get("mes"),
-        ))
+        ).contexto())
         return context
 
 
@@ -107,16 +108,6 @@ class LeadDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
     seccion = "cotizaciones"
     context_object_name = "lead"
 
-    # SOLID (O): una acción nueva se agrega aquí y en un método _accion, sin tocar post().
-    ACCIONES = {
-        "estado": (EstadoForm, "tours.change_leadcotizacion"),
-        "asignar": (AsignarForm, "tours.change_leadcotizacion"),
-        "cerrar": (CerrarForm, "tours.change_leadcotizacion"),
-        "reabrir": (None, "tours.change_leadcotizacion"),
-        "nota": (NotaForm, "tours.change_leadcotizacion"),
-        "pago": (PagoForm, "tours.add_pagohito"),
-    }
-
     def get_queryset(self):
         return LeadCotizacion.objects.select_related("tour__destination", "responsable")
 
@@ -138,30 +129,28 @@ class LeadDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
             "siguiente": services.siguiente_estado(lead),
             "viaje_pasado": lead.fecha_estimada < timezone.localdate(),
         })
-        context.setdefault("form_estado", EstadoForm(initial={"estado": lead.estado_embudo}))
-        context.setdefault("form_asignar", AsignarForm(initial={"responsable": lead.responsable_id}))
-        context.setdefault("form_cerrar", CerrarForm())
-        context.setdefault("form_nota", NotaForm())
-        context.setdefault("form_pago", PagoForm())
+        for clase in AccionLead.todas():  # recorre la lista de acciones, sean cuales sean
+            form = clase.form_inicial(lead)
+            if form is not None:
+                context.setdefault(f"form_{clase.clave}", form)
         return context
 
     def post(self, request, *args, **kwargs):
         self.object = lead = self.get_object()
-        accion = request.POST.get("accion")
-        if accion not in self.ACCIONES:
+        clase = AccionLead.buscar(request.POST.get("accion"))  # 1. ¿existe esa acción?
+        if clase is None:
             return HttpResponseBadRequest("Acción no válida.")
-        form_class, permiso = self.ACCIONES[accion]
-        if not request.user.has_perm(permiso):
+        if not request.user.has_perm(clase.permiso):  # 2. el permiso lo dice la propia acción
             raise PermissionDenied
 
-        form = form_class(request.POST) if form_class else None
-        if form is not None and not form.is_valid():
+        accion = clase(lead, request.user, request.POST)  # 3. la prepara con los datos enviados
+        if not accion.es_valida():  # 4. ¿los datos están bien?
             messages.error(request, "Revisa los datos del formulario.")
-            context = self.get_context_data(object=lead, **{f"form_{accion}": form})
+            context = self.get_context_data(object=lead, **{f"form_{clase.clave}": accion.form})
             return self.render_to_response(context, status=400)
 
         try:
-            mensaje = getattr(self, f"_{accion}")(lead, form, request.user)
+            mensaje = accion.ejecutar()  # 5. ¡hazlo!, cada acción a su manera (sin ningún if por acción)
         except ValueError as error:
             messages.error(request, str(error))
         else:
@@ -170,28 +159,4 @@ class LeadDetailView(StaffRequiredMixin, FichaFlotanteMixin, DetailView):
         if request.POST.get("volver") == "embudo":
             return redirect(reverse("lead_embudo") + "?" + request.POST.get("filtros", ""))
         return redirect(destino_seguro(request, reverse("lead_detail", args=[lead.pk])))
-
-    def _estado(self, lead, form, user):
-        services.cambiar_estado(lead, form.cleaned_data["estado"], user)
-        return f"{lead.nombre_cliente}: ahora «{lead.get_estado_embudo_display()}»."
-
-    def _asignar(self, lead, form, user):
-        services.asignar(lead, form.cleaned_data["responsable"], user)
-        return f"Responsable: {services.nombre_de(lead.responsable)}."
-
-    def _cerrar(self, lead, form, user):
-        services.cerrar(lead, form.cleaned_data["resultado"], form.cleaned_data["motivo"].strip(), user)
-        return f"Cotización cerrada como {lead.get_resultado_cierre_display().lower()}."
-
-    def _reabrir(self, lead, form, user):
-        services.reabrir(lead, user)
-        return "Cotización reabierta: vuelve a «En seguimiento»."
-
-    def _nota(self, lead, form, user):
-        services.agregar_nota(lead, form.cleaned_data["texto"], user)
-        return "Nota agregada al historial."
-
-    def _pago(self, lead, form, user):
-        services.registrar_pago(lead, form.save(commit=False), user)
-        return "Pago registrado."
 

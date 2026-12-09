@@ -3,10 +3,9 @@
 from django.db import transaction
 from django.utils import timezone
 
-from integrations.hubspot import inmediato as hubspot
 from tours.models import ActividadLead, Contacto, LeadCotizacion, bienvenida_pendiente
 
-from . import origenes
+from . import notificadores, origenes
 
 Estado = LeadCotizacion.EstadoEmbudo
 
@@ -31,12 +30,11 @@ def _registrar(lead, autor, tipo, texto):
 
 
 # SOLID (S): las vistas del CRM no conocen HubSpot; solo llaman a estas acciones.
-def _reencolar_para_hubspot(lead):
-    """El envío va en un hilo tras el commit: el panel no espera a HubSpot. update() para no pisar update_fields ni una sincronización en curso."""
-    LeadCotizacion.objects.filter(pk=lead.pk).update(
-        estado_sincronizacion=LeadCotizacion.EstadoSincronizacion.PENDIENTE
-    )
-    hubspot.enviar_lead(lead)
+# SOLID (D): el CRM avisa a la abstracción NotificadorCotizaciones y no importa nada de integrations.hubspot.
+# Antes: _reencolar_para_hubspot marcaba PENDIENTE y llamaba a hubspot.enviar_lead; ver docs/principios-solid-d.md (D.1)
+def _avisar_cambio(lead):
+    # actual() devuelve lo que se haya registrado: HubSpot en producción o SinNotificador si no hay integración.
+    notificadores.actual().cotizacion_cambiada(lead)
 
 
 def _usar_regalo(entrega, lead):
@@ -101,7 +99,7 @@ def cambiar_estado(lead, nuevo, autor):
         lead, autor, ActividadLead.Tipo.ESTADO,
         f"Estado: {anterior} → {lead.get_estado_embudo_display()}.",
     )
-    _reencolar_para_hubspot(lead)
+    _avisar_cambio(lead)
 
 
 @transaction.atomic
@@ -127,7 +125,7 @@ def cerrar(lead, resultado, motivo, autor):
     if motivo:
         texto += f" Motivo: {motivo}"
     _registrar(lead, autor, ActividadLead.Tipo.ESTADO, texto)
-    _reencolar_para_hubspot(lead)
+    _avisar_cambio(lead)
 
 
 @transaction.atomic
@@ -144,7 +142,7 @@ def reabrir(lead, autor):
         lead, autor, ActividadLead.Tipo.ESTADO,
         f"Reabierta (antes: cerrada como {anterior.lower()}). Estado: En seguimiento.",
     )
-    _reencolar_para_hubspot(lead)
+    _avisar_cambio(lead)
 
 
 @transaction.atomic

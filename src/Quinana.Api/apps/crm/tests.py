@@ -6,13 +6,16 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
+from django.db.models import Q
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from tours.models import ActividadLead, Destination, LeadCotizacion, PagoHito, Tour
 
-from . import services
+from . import metricas, notificadores, services
+from .agrupaciones import AgrupacionMensual, AgrupacionSemanal
+from .criterios import Contiene, Igual, Opciones
 
 PASSWORD = "Quinana-2026!"
 
@@ -123,6 +126,100 @@ class LeadServicesTests(LeadTestCase):
         self.assertIsNone(services.siguiente_estado(self.lead))
 
 
+class CriteriosTests(LeadTestCase):
+    """Patrón (Specification): cada criterio se prueba solo, contra cotizaciones reales."""
+
+    def setUp(self):
+        super().setUp()
+        self.cerrada = LeadCotizacion.objects.create(
+            nombre_cliente="Liam Brown", email_cliente="liam@test.com", tour=self.tour, numero_pasajeros=1,
+            fecha_estimada=timezone.localdate() + timedelta(days=90), estado_embudo=Estado.CERRADA,
+            resultado_cierre=LeadCotizacion.ResultadoCierre.PERDIDA, fecha_cierre=timezone.now(),
+            responsable=self.admin,
+        )
+
+    def filtrar(self, criterio, valor, usuario=None):
+        return set(criterio.aplicar(LeadCotizacion.objects.all(), {criterio.campo: valor}, usuario))
+
+    def test_un_campo_vacio_no_filtra(self):
+        self.assertEqual(self.filtrar(Igual("tour"), None), {self.lead, self.cerrada})
+
+    def test_contiene_busca_en_cualquiera_de_las_columnas(self):
+        criterio = Contiene("q", "nombre_cliente", "email_cliente")
+        self.assertEqual(self.filtrar(criterio, "emily"), {self.lead})
+        self.assertEqual(self.filtrar(criterio, "LIAM@"), {self.cerrada})
+
+    def test_igual_admite_comparaciones(self):
+        hasta = Igual("hasta", "fecha_estimada__lte")
+        self.assertEqual(self.filtrar(hasta, timezone.localdate() + timedelta(days=60)), {self.lead})
+
+    def test_opciones_especiales_valores_normales_y_usuario(self):
+        estado = Opciones("estado", {"abiertas": ~Q(estado_embudo=Estado.CERRADA)}, resto="estado_embudo")
+        self.assertEqual(self.filtrar(estado, "abiertas"), {self.lead})
+        self.assertEqual(self.filtrar(estado, Estado.CERRADA), {self.cerrada})
+        mias = Opciones("responsable", {"yo": lambda usuario: Q(responsable=usuario)})
+        self.assertEqual(self.filtrar(mias, "yo", self.admin), {self.cerrada})
+        self.assertEqual(self.filtrar(mias, "otra-cosa"), {self.lead, self.cerrada})
+
+
+class AgrupacionTests(TestCase):
+    """Patrón (Strategy): cada estrategia se prueba sola, sin el panel."""
+
+    def test_semanal_parte_en_lunes_y_cada_tramo_dura_7_dias(self):
+        hasta = timezone.now()
+        tramos = AgrupacionSemanal().tramos(hasta - timedelta(days=30), hasta)
+        self.assertEqual(timezone.localtime(tramos[0][0]).weekday(), 0)
+        self.assertTrue(all(fin - inicio == timedelta(days=7) for inicio, fin, _ in tramos))
+        self.assertLess(tramos[-1][0], hasta)
+
+    def test_mensual_son_los_ultimos_12_meses_con_el_actual(self):
+        hasta = timezone.now()
+        tramos = AgrupacionMensual().tramos(hasta - timedelta(days=365), hasta)
+        self.assertEqual(len(tramos), 12)
+        ultimo = timezone.localtime(tramos[-1][0])
+        local = timezone.localtime(hasta)
+        self.assertEqual((ultimo.year, ultimo.month, ultimo.day), (local.year, local.month, 1))
+
+    def test_cada_periodo_del_panel_usa_su_estrategia(self):
+        user = get_user_model().objects.create_user(username="panel", password=PASSWORD, is_staff=True)
+        self.assertIsInstance(metricas.PanelMetricas(user, "90").agrupacion, AgrupacionSemanal)
+        self.assertIsInstance(metricas.PanelMetricas(user, "365").agrupacion, AgrupacionMensual)
+
+
+class NotificadorEspia(notificadores.NotificadorCotizaciones):
+    def __init__(self):
+        self.avisados = []
+
+    def cotizacion_cambiada(self, lead):
+        self.avisados.append(lead.pk)
+
+
+# SOLID (D): el CRM se prueba con un notificador falso, sin HubSpot ni hilos; ver docs/principios-solid-d.md (D.2)
+class NotificadorTests(LeadTestCase):
+    def setUp(self):
+        super().setUp()
+        anterior = notificadores.actual()
+        self.addCleanup(notificadores.registrar, anterior)
+
+    def test_el_crm_avisa_al_notificador_registrado(self):
+        espia = NotificadorEspia()
+        notificadores.registrar(espia)
+        services.cambiar_estado(self.lead, Estado.COTIZADA, self.admin)
+        services.cerrar(self.lead, LeadCotizacion.ResultadoCierre.GANADA, "", self.admin)
+        services.reabrir(self.lead, self.admin)
+        self.assertEqual(espia.avisados, [self.lead.pk] * 3)
+
+    def test_sin_integracion_el_crm_sigue_funcionando(self):
+        notificadores.registrar(notificadores.SinNotificador())
+        services.cambiar_estado(self.lead, Estado.COTIZADA, self.admin)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.estado_embudo, Estado.COTIZADA)
+
+    def test_solo_acepta_quien_cumple_el_contrato(self):
+        with self.assertRaises(TypeError):
+            notificadores.registrar(object())
+
+
 class LeadListTests(LeadTestCase):
     def test_lista_y_filtros(self):
         LeadCotizacion.objects.create(
@@ -212,6 +309,13 @@ class LeadDetailActionsTests(LeadTestCase):
         self.assertEqual(PagoHito.objects.get(lead=self.lead).monto, Decimal("300.00"))
         response = self.client.get(reverse("lead_detail", args=[self.lead.pk]))
         self.assertEqual(response.context["total_aprobado"], Decimal("300.00"))
+
+    def test_reabrir_una_cerrada(self):
+        self.accion("cerrar", resultado="PERDIDA", motivo="Sin respuesta")
+        self.accion("reabrir")
+        self.lead.refresh_from_db()
+        self.assertFalse(self.lead.esta_cerrada)
+        self.assertEqual(self.lead.estado_embudo, Estado.SEGUIMIENTO)
 
     def test_accion_desconocida(self):
         self.assertEqual(self.accion("borrar").status_code, 400)

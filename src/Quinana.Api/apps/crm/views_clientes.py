@@ -4,13 +4,13 @@ from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
-from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, ListView
 
 from accounts.services import favoritos_de, recomendados_para
 from tours.models import DESCUENTO_BIENVENIDA, Favorito, LeadCotizacion, Regalo, RegaloEntregado, Tour, bienvenida_pendiente
 
+from .acciones_beneficio import AccionBeneficio
 from .forms_clientes import ClienteFiltroForm, RegaloForm, clientes
 from .mixins import FichaFlotanteMixin, FiltroMixin, StaffRequiredMixin, destino_seguro
 
@@ -166,17 +166,11 @@ class RegaloEntregaAccionView(StaffRequiredMixin, PermissionRequiredMixin, View)
 
     def post(self, request, pk):
         entrega = get_object_or_404(RegaloEntregado.objects.select_related("regalo", "usuario"), pk=pk)
-        accion = request.POST.get("accion")
-        nombre = entrega.usuario.first_name or entrega.usuario.email
+        # Patrón (Command): la vista busca el comando por su clave y lo ejecuta; no sabe qué hace cada uno.
+        clase = AccionBeneficio.buscar(request.POST.get("accion"))
         if entrega.usado:
             messages.error(request, "Ese beneficio ya se usó en una cotización: no se puede cambiar.")
-        elif accion == "retirar":
-            entrega.retirado = timezone.now()
-            entrega.save(update_fields=["retirado"])
-            messages.success(request, f"«{entrega.regalo.titulo}» ya no aparece en las notificaciones de {nombre}.")
-        elif accion == "reactivar":
-            entrega.retirado = None
-            entrega.save(update_fields=["retirado"])
-            messages.success(request, f"«{entrega.regalo.titulo}» vuelve a aparecer en las notificaciones de {nombre}.")
+        elif clase:  # una clave desconocida no hace nada, igual que antes
+            messages.success(request, clase(entrega).ejecutar())
         # Clean Code (DRY): reutiliza la validación de «next» en vez de repetirla.
         return redirect(destino_seguro(request, reverse("cliente_detail", args=[entrega.usuario_id])))

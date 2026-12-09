@@ -1,3 +1,5 @@
+from abc import ABC, abstractmethod
+
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
@@ -9,28 +11,45 @@ from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from crm.mixins import FiltroMixin, StaffRequiredMixin
 
+from .almacen import AlmacenFotos
 from .forms import CategoriaForm, DestinationForm, GaleriaFormSet, ItinerarioFormSet, TourFiltroForm, TourForm
 from .models import Categoria, Destination, Tour
 
 
-# Clean Code (DRY): el borrado de fotos se repetía en cuatro vistas.
-def borrar_archivos(*archivos):
-    for archivo in archivos:
-        if archivo:
-            archivo.storage.delete(archivo.name)
+almacen = AlmacenFotos()
 
 
 class FotoMixin:
-    """Django no borra archivos: sin esto, cada cambio de foto dejaría la vieja."""
-
     def form_valid(self, form):
-        anterior = ""
-        if form.instance.pk:
-            anterior = type(form.instance).objects.filter(pk=form.instance.pk).values_list("foto", flat=True).first() or ""
-        response = super().form_valid(form)
-        if anterior and anterior != self.object.foto.name:
-            self.object.foto.storage.delete(anterior)
+        anterior = almacen.guardada(form.instance)  # 1. ¿qué foto había?
+        response = super().form_valid(form)  # 2. guarda el formulario (lo normal de Django)
+        almacen.reemplazar(anterior, self.object)  # 3. si cambió, el encargado borra la vieja
         return response
+
+
+# Patrón (Template Method): el orden del borrado es fijo aquí; cada vista solo responde las preguntas que cambian.
+# Antes: Tour, Destino y Categoría repetían su propio form_valid con el mismo flujo; ver docs/patron-template-method.md
+class BorradoSeguroMixin(ABC):
+    def form_valid(self, form):
+        motivo = self.motivo_bloqueo()  # 1. ¿hay algo que impida borrarlo?
+        if motivo:
+            messages.error(self.request, motivo)
+            return redirect(self.get_success_url())
+        fotos = self.fotos_a_borrar()  # 2. se piden ANTES: borrado el registro, ya no se sabe cuáles eran
+        messages.success(self.request, self.mensaje_exito())  # 3. el aviso verde
+        response = super().form_valid(form)  # 4. el borrado normal de Django
+        almacen.borrar(*fotos)  # 5. recién ahora se limpian los archivos
+        return response
+
+    def motivo_bloqueo(self):  # gancho opcional: texto vacío = nada impide borrarlo
+        return ""
+
+    def fotos_a_borrar(self):  # gancho opcional: por defecto no tiene fotos
+        return []
+
+    @abstractmethod
+    def mensaje_exito(self):
+        """OBLIGATORIO: el texto del aviso, p. ej. «Eliminado correctamente\\nTour «Quilotoa»»."""
 
 
 class TourDetalleMixin:
@@ -78,7 +97,7 @@ class TourDetalleMixin:
                 formset.save()
             if "incluye" in self.request.POST or "no_incluye" in self.request.POST:
                 form.guardar_inclusiones(self.object)
-        borrar_archivos(*archivos_viejos)
+        almacen.borrar(*archivos_viejos)
         return response
 
 
@@ -131,7 +150,7 @@ class TourUpdateView(TourFormularioMixin, UpdateView):
     success_message = "Actualizado correctamente\nTour «%(title)s»"
 
 
-class TourDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
+class TourDeleteView(StaffRequiredMixin, PermissionRequiredMixin, BorradoSeguroMixin, DeleteView):
     seccion = "tours"
     permission_required = "tours.delete_tour"
     model = Tour
@@ -146,19 +165,16 @@ class TourDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
     def get_success_url(self):
         return url_lista_tours(self.request)
 
-    def form_valid(self, form):
+    def motivo_bloqueo(self):
         if self.object.cotizaciones.exists():
-            messages.error(
-                self.request,
-                f"«{self.object.title}» tiene cotizaciones y no se puede eliminar.",
-            )
-            return redirect(url_lista_tours(self.request))
-        foto = self.object.foto
-        galeria = [f.foto for f in self.object.galeria.all()]
-        messages.success(self.request, f"Eliminado correctamente\nTour «{self.object.title}»")
-        response = super().form_valid(form)
-        borrar_archivos(foto, *galeria)
-        return response
+            return f"«{self.object.title}» tiene cotizaciones y no se puede eliminar."
+        return ""
+
+    def fotos_a_borrar(self):
+        return almacen.del_tour(self.object)  # la portada y toda la galería
+
+    def mensaje_exito(self):
+        return f"Eliminado correctamente\nTour «{self.object.title}»"
 
 
 class DestinationListView(StaffRequiredMixin, ListView):
@@ -192,7 +208,7 @@ class DestinationUpdateView(StaffRequiredMixin, PermissionRequiredMixin, FotoMix
     success_message = "Actualizado correctamente\nDestino «%(name)s»"
 
 
-class DestinationDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
+class DestinationDeleteView(StaffRequiredMixin, PermissionRequiredMixin, BorradoSeguroMixin, DeleteView):
     seccion = "destinos"
     permission_required = "tours.delete_destination"
     model = Destination
@@ -200,16 +216,17 @@ class DestinationDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteV
     context_object_name = "destino"
     success_url = reverse_lazy("destino_list")
 
-    def form_valid(self, form):
+    def motivo_bloqueo(self):
         # Un destino con tours no se borra (on_delete=PROTECT): primero hay que moverlos.
         if self.object.tours.exists():
-            messages.error(self.request, f"«{self.object.name}» tiene tours. Muévelos a otro destino antes de eliminarlo.")
-            return redirect("destino_list")
-        foto = self.object.foto
-        messages.success(self.request, f"Eliminado correctamente\nDestino «{self.object.name}»")
-        response = super().form_valid(form)
-        borrar_archivos(foto)
-        return response
+            return f"«{self.object.name}» tiene tours. Muévelos a otro destino antes de eliminarlo."
+        return ""
+
+    def fotos_a_borrar(self):
+        return [self.object.foto]
+
+    def mensaje_exito(self):
+        return f"Eliminado correctamente\nDestino «{self.object.name}»"
 
 
 class CategoriaListView(StaffRequiredMixin, ListView):
@@ -242,7 +259,7 @@ class CategoriaUpdateView(StaffRequiredMixin, PermissionRequiredMixin, SuccessMe
     success_message = "Actualizada correctamente\nCategoría «%(nombre)s»"
 
 
-class CategoriaDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteView):
+class CategoriaDeleteView(StaffRequiredMixin, PermissionRequiredMixin, BorradoSeguroMixin, DeleteView):
     seccion = "categorias"
     permission_required = "tours.delete_categoria"
     model = Categoria
@@ -250,6 +267,6 @@ class CategoriaDeleteView(StaffRequiredMixin, PermissionRequiredMixin, DeleteVie
     context_object_name = "categoria"
     success_url = reverse_lazy("categoria_list")
 
-    def form_valid(self, form):
-        messages.success(self.request, f"Eliminada correctamente\nCategoría «{self.object.nombre}»")
-        return super().form_valid(form)
+    # Sin bloqueo ni fotos: hereda los ganchos por defecto y solo da su mensaje.
+    def mensaje_exito(self):
+        return f"Eliminada correctamente\nCategoría «{self.object.nombre}»"

@@ -7,6 +7,7 @@ from .exceptions import (
     HubSpotRequestError,
     HubSpotTimeoutError,
 )
+from .interfaces import ClienteContactos, ClienteDeals
 
 BASE_URL = "https://api.hubapi.com"
 TIMEOUT_SEGUNDOS = 10
@@ -15,7 +16,8 @@ DEAL_PROPERTIES = ["dealname", "quinana_lead_id", "pipeline", "dealstage"]
 
 
 # SOLID (S): solo habla HTTP con HubSpot. (D): token y session se inyectan, así los tests no llaman a la API real.
-class HubSpotClient:
+# SOLID (I): implementa las dos interfaces pequeñas; quien solo envía personas lo ve como ClienteContactos.
+class HubSpotClient(ClienteContactos, ClienteDeals):
     def __init__(self, token=None, timeout=TIMEOUT_SEGUNDOS, session=None):
         self.token = token if token is not None else settings.HUBSPOT_ACCESS_TOKEN
         if not self.token:

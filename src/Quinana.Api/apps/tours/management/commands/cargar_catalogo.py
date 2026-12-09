@@ -10,6 +10,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from PIL import Image, ImageOps
 
+from tours.almacen import AlmacenFotos
 from tours.datos import DESTINOS, completar_categorias, completar_destinos, completar_iconos
 from tours.models import Categoria, DiaItinerario, Destination, FotoTour, InclusionExclusion, LeadCotizacion, PagoHito, Tour
 
@@ -167,9 +168,8 @@ class Command(BaseCommand):
                 conservados += 1
                 self.stderr.write(f"  «{tour.title}» tiene cotizaciones reales: queda como borrador.")
                 continue
-            for archivo in [tour.foto, *[f.foto for f in tour.galeria.all()]]:
-                if archivo:
-                    archivo.storage.delete(archivo.name)
+            almacen = AlmacenFotos()
+            almacen.borrar(*almacen.del_tour(tour))
             tour.delete()
             borrados += 1
         self.stdout.write(f"Tours de ejemplo: {borrados} borrados, {conservados} conservados; {n_demo} cotizaciones de demostración borradas.")

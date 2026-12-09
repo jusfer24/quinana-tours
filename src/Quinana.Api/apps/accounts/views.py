@@ -1,6 +1,6 @@
 """Sesión de Django (cookie httpOnly) en vez de tokens; todo POST exige X-CSRFToken."""
 
-from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth import logout
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -12,17 +12,14 @@ from rest_framework.views import APIView
 
 from tours.models import Favorito, RegaloEntregado, Tour, bienvenida_pendiente
 
+from .autenticacion import AutenticadorEquipo, AutenticadorViajero
 from .serializers import (
-    LoginSerializer,
     PerfilViajeroSerializer,
     RegisterSerializer,
-    StaffLoginSerializer,
     datos_perfil,
     guardar_preferencias,
 )
 from .services import favoritos_de, perfil_de, recomendados_para, regalos_de
-
-User = get_user_model()
 
 
 def user_data(user):
@@ -37,51 +34,24 @@ class CsrfView(APIView):
 
 
 @method_decorator(csrf_protect, name="dispatch")
-class LoginView(APIView):
+class LoginBaseView(APIView):
     permission_classes = [AllowAny]
+    autenticador_class = None  # cada hija dice qué Autenticador usa
 
     def post(self, request):
-        serializer = LoginSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-
-        account = User.objects.filter(email__iexact=data["email"]).first()
-        user = account and authenticate(
-            request, username=account.username, password=data["password"]
-        )
-        if not user:
-            # Mismo mensaje en ambos casos: no revela qué cuentas existen.
-            return Response(
-                {"detail": "Correo o contraseña incorrectos."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        login(request, user)
-        if not data["remember"]:
-            request.session.set_expiry(0)  # la sesión termina al cerrar el navegador
+        autenticador = self.autenticador_class(request)  # no sabe si es de viajeros o del equipo
+        user = autenticador.entrar(request.data)
+        if user is None:
+            return Response({"detail": autenticador.mensaje_error}, status=status.HTTP_400_BAD_REQUEST)
         return Response(user_data(user))
 
 
-@method_decorator(csrf_protect, name="dispatch")
-class StaffLoginView(APIView):
-    permission_classes = [AllowAny]
+class LoginView(LoginBaseView):
+    autenticador_class = AutenticadorViajero
 
-    def post(self, request):
-        serializer = StaffLoginSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
 
-        user = authenticate(request, username=data["username"], password=data["password"])
-        if not user or not user.is_staff:
-            # Mismo mensaje: no revela qué cuentas existen.
-            return Response(
-                {"detail": "Usuario o contraseña incorrectos, o la cuenta no es del equipo."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        login(request, user)
-        request.session.set_expiry(0)  # expira al cerrar el navegador
-        return Response(user_data(user))
+class StaffLoginView(LoginBaseView):
+    autenticador_class = AutenticadorEquipo
 
 
 @method_decorator(csrf_protect, name="dispatch")

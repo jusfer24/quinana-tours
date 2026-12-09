@@ -1,11 +1,9 @@
 from django.core.management.base import BaseCommand, CommandError
 
-from integrations.hubspot.client import HubSpotClient
 from integrations.hubspot.exceptions import HubSpotConfigError
-from integrations.hubspot.services import (
-    sincronizar_contactos_pendientes,
-    sincronizar_pendientes,
-)
+from integrations.hubspot.fachada import CONTACTOS, COTIZACIONES, SincronizadorHubSpot
+
+TITULOS = {COTIZACIONES: "Cotizaciones", CONTACTOS: "Viajeros registrados"}
 
 
 class Command(BaseCommand):
@@ -16,7 +14,7 @@ class Command(BaseCommand):
             "--lote", type=int, default=100, help="Registros por consulta a la BD (por defecto 100).",
         )
         parser.add_argument(
-            "--solo", choices=["cotizaciones", "contactos"], default=None,
+            "--solo", choices=list(TITULOS), default=None,
             help="Procesa solo una de las dos colas (por defecto, las dos).",
         )
 
@@ -30,19 +28,13 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         try:
-            client = HubSpotClient()
+            fachada = SincronizadorHubSpot()
         except HubSpotConfigError as exc:
             raise CommandError(str(exc))
 
-        lote = max(1, options["lote"])
-        solo = options["solo"]
-        errores = 0
-        if solo != "contactos":
-            errores += self._informe("Cotizaciones", sincronizar_pendientes(client, tamano_lote=lote))
-        if solo != "cotizaciones":
-            errores += self._informe(
-                "Viajeros registrados", sincronizar_contactos_pendientes(client, tamano_lote=lote),
-            )
+        # Patrón (Facade): el comando pide las colas y solo se ocupa de imprimir el informe.
+        resumenes = fachada.sincronizar_todo(lote=options["lote"], solo=options["solo"])
+        errores = sum(self._informe(TITULOS[cola], resumen) for cola, resumen in resumenes.items())
 
         if errores:
             self.stdout.write(self.style.WARNING(
